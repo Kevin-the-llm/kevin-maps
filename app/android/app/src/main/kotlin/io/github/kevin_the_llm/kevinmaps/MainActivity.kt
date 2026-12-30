@@ -9,6 +9,7 @@ class MainActivity : KevinActivity() {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         tripChannel = TripChannel(this, flutterEngine.dartExecutor.binaryMessenger)
+        AlarmChannel(this, flutterEngine.dartExecutor.binaryMessenger)
     }
 
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {

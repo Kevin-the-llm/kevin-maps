@@ -7,6 +7,7 @@ import '../data/kevin_api.dart';
 import '../data/location_access.dart';
 import '../data/models.dart';
 import '../data/my_places.dart';
+import '../data/phone_alarm.dart';
 import '../data/places_api.dart';
 import '../data/routes_api.dart';
 import '../data/search_api.dart';
@@ -37,6 +38,7 @@ class MapScreen extends StatefulWidget {
     required this.onSignOut,
     this.tripGuide,
     this.recorder,
+    this.alarm,
     this.buildMap = MapView.new,
     this.locationAccess = const DeviceLocationAccess(),
   });
@@ -55,6 +57,9 @@ class MapScreen extends StatefulWidget {
 
   /// Null where people can only type to Kevin: on the website and in the demo.
   final SentenceRecorder? recorder;
+
+  /// Null where the app can't set an alarm.
+  final PhoneAlarm? alarm;
   final BuildMap buildMap;
   final LocationAccess locationAccess;
 
@@ -150,7 +155,8 @@ class _MapScreenState extends State<MapScreen> {
     );
     final result = await Navigator.of(context).push<KevinResult>(
       MaterialPageRoute(
-        builder: (_) => AskKevinScreen(askKevin: askKevin, recorder: widget.recorder),
+        builder: (_) =>
+            AskKevinScreen(askKevin: askKevin, recorder: widget.recorder, alarm: widget.alarm),
       ),
     );
     if (result == null || !mounted) return;

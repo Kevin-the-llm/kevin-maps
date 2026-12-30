@@ -14,15 +14,20 @@ EVENTS_LOOKED_AT = 5
 
 
 def post_calendar_places(request):
-    """POST /v1/calendar/places"""
+    """POST /v1/calendar/places
+
+    Without words it looks at the next events."""
     body = request.read_json()
     words = read_text(body, "words", MAX_WORDS_LENGTH)
     latitude = read_degrees(body, "latitude", 90)
     longitude = read_degrees(body, "longitude", 180)
     services = request.server.services
-    if services.calendar is None or not words.strip():
+    if services.calendar is None:
         return 200, {"events": []}
-    events = services.calendar.find_coming(words, request.token)
+    if words.strip():
+        events = services.calendar.find_coming(words, request.token)
+    else:
+        events = services.calendar.list_coming(request.token)
     if not os.path.exists(services.search_file):
         raise no_map_yet()
     found = []

@@ -21,7 +21,8 @@ Ask Kevin takes a sentence like "coffee on the way home", typed or, on the phone
 Kevin only reads what you want, and the app finds the places and the way itself. Your own
 server turns the sound into words, and nobody keeps it.
 "Take me to the dentist" finds the address in Kevin Calendar and shows it. The trip starts
-only after your tap.
+only after your tap. "When do I have to leave?" works out the time for your next event and can
+set an alarm in the phone's clock app.
 You can save places like home and work, encrypted on your own server.
 The map shows where you are once you allow it, and starts at downtown Des Moines until then.
 Your position stays on your phone, except in the searches and trips you ask your own server for.
@@ -85,14 +86,14 @@ form that a search answers, `/v1/places/saved/remove` takes an `id`, and
 `/v1/places/recent/clear` empties the list.
 
 `POST /v1/kevin/ask` takes a `sentence` and answers what it asks for: `do` is `find`,
-`along`, `go` or empty, with `what` to look for, where `to` go, and the `mode`. The app does
-the rest, so Kevin sees only the sentence. `POST /v1/kevin/hear` takes a recorded sentence,
+`along`, `go`, `leave` or empty, with `what` to look for, where `to` go, and the `mode`. The
+app does the rest, so Kevin sees only the sentence. `POST /v1/kevin/hear` takes a recorded sentence,
 a .wav file of at most 20 seconds as base64 text in `sound`, and answers its `text`. The
 speech program is at home too, and nobody keeps the sound.
 
 `POST /v1/calendar/places` takes `words` and a position, and answers the person's coming
-`events` with these words that have a place on the map: the `title`, the `start` and the
-`place`. The service asks Kevin Calendar with the person's own login and keeps nothing.
+`events` with these words, or the next ones without words. Each has a place on the map: the
+`title`, the `start` and the `place`. The service asks Kevin Calendar with the person's own login and keeps nothing.
 
 The map under `/v1/map/` needs no login either: its tiles, fonts and icons. The tiles are
 public OpenStreetMap data, and the map view can't renew a login that ends during a trip.

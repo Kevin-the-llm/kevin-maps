@@ -19,6 +19,10 @@ class ReadWishTest(unittest.TestCase):
         answer = 'Sure!\n**DO:** Go\nwhat: None.\nTO: "home"\nMODE: Walk.\nTO: work'
         self.assertEqual(read_wish(answer), {"do": "go", "what": "", "to": "home", "mode": "walk"})
 
+    def test_leaving_needs_no_place(self):
+        wish = read_wish("DO: leave\nWHAT: none\nTO: none\nMODE: none")
+        self.assertEqual((wish["do"], wish["to"]), ("leave", ""))
+
     def test_something_else_is_no_job(self):
         self.assertEqual(read_wish("DO: none\nWHAT: none\nTO: none\nMODE: none")["do"], "")
 

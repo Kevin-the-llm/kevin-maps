@@ -8,8 +8,10 @@ import '../data/ask_kevin.dart';
 import '../data/kevin_api.dart';
 import '../data/maps_server.dart';
 import '../data/models.dart';
+import '../data/phone_alarm.dart';
 import '../data/sentence_recorder.dart';
 import 'close_for_sign_in.dart';
+import 'departure_card.dart';
 import 'duration_words.dart';
 import 'kevin_mark.dart';
 import 'place_row.dart';
@@ -21,6 +23,7 @@ const _maxSentenceLength = 500;
 const _examples = [
   'Take me home',
   'Take me to the dentist',
+  'When do I have to leave?',
   'Coffee on the way to work',
   'Find a park',
 ];
@@ -28,12 +31,15 @@ const _examples = [
 /// One sentence to Kevin, and what the app found for it. Closes with the
 /// [KevinResult] that the person chose.
 class AskKevinScreen extends StatefulWidget {
-  const AskKevinScreen({super.key, required this.askKevin, this.recorder});
+  const AskKevinScreen({super.key, required this.askKevin, this.recorder, this.alarm});
 
   final AskKevin askKevin;
 
   /// Null when the person can only type.
   final SentenceRecorder? recorder;
+
+  /// Null where the app can't set an alarm.
+  final PhoneAlarm? alarm;
 
   @override
   State<AskKevinScreen> createState() => _AskKevinScreenState();
@@ -173,8 +179,12 @@ class _AskKevinScreenState extends State<AskKevinScreen> {
     if (_isListening) return [_buildWords("I'm listening.")];
     if (_isWaiting) return [_buildWords('One moment.'), const LinearProgressIndicator()];
     if (answer == null) return [_buildWords(_problem ?? 'What do you need?'), _buildExamples()];
+    final departure = answer.departure;
     return [
-      _buildWords(answer.words),
+      if (departure == null)
+        _buildWords(answer.words)
+      else
+        DepartureCard(departure: departure, alarm: widget.alarm),
       for (final choice in answer.choices)
         PlaceRow(
           place: choice.place,

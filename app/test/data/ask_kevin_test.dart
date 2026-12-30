@@ -109,6 +109,19 @@ void main() {
     expect(choice.place.name, 'Home');
   });
 
+  test('says when to leave for an event', () async {
+    final event = CalendarPlace(place: _house.named('Dentist'), start: DateTime(2027, 1, 2, 15));
+    const wish = KevinWish(job: KevinJob.leave, destination: 'the dentist');
+    final answer = await _ask(wish, events: [event]);
+    final departure = answer.departure!;
+    expect(departure.leaveAt.add(departure.tripTime), event.start);
+    expect(answer.choices.single.isTrip, isTrue);
+    expect((await _ask(wish)).words, contains('no event'));
+    expect((await _ask(wish, events: [event], myLocation: null)).words, contains('where you are'));
+    final wholeDay = CalendarPlace(place: _house, start: DateTime(2027), isAllDay: true);
+    expect((await _ask(wish, events: [wholeDay])).departure, isNull);
+  });
+
   test('reads an event as the server sends it', () {
     final json = {'title': 'Dentist', 'start': '2027-01-02T21:00:00Z', 'place': _placeJson};
     final event = CalendarPlace.fromJson(json);

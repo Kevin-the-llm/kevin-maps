@@ -6,7 +6,7 @@ import 'models.dart';
 import 'routes_api.dart';
 
 /// What the app has to do. Kevin only chooses one of these.
-enum KevinJob { find, along, go, nothing }
+enum KevinJob { find, along, go, leave, nothing }
 
 /// What a sentence asks for, as Kevin understood it.
 class KevinWish {
@@ -35,6 +35,7 @@ class KevinWish {
       'find' => KevinJob.find,
       'along' => KevinJob.along,
       'go' => KevinJob.go,
+      'leave' => KevinJob.leave,
       _ => KevinJob.nothing,
     };
   }
@@ -71,7 +72,7 @@ abstract class KevinApi {
   Future<String> hear(Uint8List sound);
 
   /// Returns the person's coming events with these [words] and a place on the
-  /// map, the next one first. Throws like [read].
+  /// map, the next one first. No words find the next events. Throws like [read].
   Future<List<CalendarPlace>> findEvents(String words, GeoPoint center);
 }
 

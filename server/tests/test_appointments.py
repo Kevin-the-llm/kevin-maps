@@ -17,8 +17,9 @@ def make_event(title, location, status="confirmed"):
 
 
 class HomeCalendarTest(unittest.TestCase):
-    def find(self, answer):
-        """Looks for the dentist. The calendar's answer is bytes or an error."""
+    def find(self, answer, words="dentist & co"):
+        """Looks for the words, or for the next events without them. The
+        calendar's answer is bytes or an error."""
         self.requests = []
 
         def open_url(request, timeout):
@@ -28,7 +29,11 @@ class HomeCalendarTest(unittest.TestCase):
             return io.BytesIO(answer)
 
         with contextlib.redirect_stdout(io.StringIO()) as log:
-            events = HomeCalendar(CALENDAR_URL, open_url).find_coming("dentist & co", "their-login")
+            calendar = HomeCalendar(CALENDAR_URL, open_url)
+            if words:
+                events = calendar.find_coming(words, "their-login")
+            else:
+                events = calendar.list_coming("their-login")
         self.log = log.getvalue()
         return events
 
@@ -43,6 +48,15 @@ class HomeCalendarTest(unittest.TestCase):
         [request] = self.requests
         self.assertEqual(request.full_url, CALENDAR_URL + "/v1/search?q=dentist+%26+co")
         self.assertEqual(request.get_header("Authorization"), "Bearer their-login")
+
+    def test_lists_only_what_did_not_start_yet(self):
+        started = {**make_event("Started", "Ames"), "start": "2020-01-01T10:00:00Z"}
+        coming = {**make_event("Coming", "Ames"), "start": "2999-01-01T10:00:00Z"}
+        whole_day = {**make_event("Whole day", "Ames"), "start": "2999-01-01"}
+        answer = {"instances": [started, coming, whole_day]}
+        events = self.find(json.dumps(answer).encode(), words="")
+        self.assertEqual([event.title for event in events], ["Coming"])
+        self.assertIn("/v1/instances?from=", self.requests[0].full_url)
 
     def test_any_trouble_means_no_events(self):
         refusal = urllib.error.HTTPError(CALENDAR_URL, 502, "", {}, io.BytesIO())
