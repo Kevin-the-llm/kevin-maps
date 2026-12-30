@@ -94,8 +94,7 @@ class _MapScreenState extends State<MapScreen> {
     _myLocation = myLocation;
     if (!_waitsForMyLocation) return;
     _waitsForMyLocation = false;
-    // A place that the person chose in the meantime stays in view.
-    if (_place == null) setState(() => _move = MapMove(myLocation, _myLocationZoom));
+    setState(() => _move = MapMove(myLocation, _myLocationZoom));
   }
 
   Future<void> _openSearch() async {
@@ -108,6 +107,8 @@ class _MapScreenState extends State<MapScreen> {
     setState(() {
       _place = place;
       _move = MapMove(place.point, _placeZoom);
+      // The chosen place stays in view, unless they ask for their own again.
+      _waitsForMyLocation = false;
     });
   }
 

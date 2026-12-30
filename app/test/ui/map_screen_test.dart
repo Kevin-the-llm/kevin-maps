@@ -96,6 +96,17 @@ void main() {
     expect(_map(tester).move, same(placeMove));
   });
 
+  testWidgets('a tap goes to the person, even with a place chosen', (tester) async {
+    await _openMap(tester, FakeLocationAccess(allowsWhenAsked: true));
+    await _searchFor(tester, 'Cedar');
+    await tester.tap(find.text('Cedar Creek Coffee'));
+    await tester.pumpAndSettle();
+    await _tapLocate(tester);
+    _map(tester).onMyLocation(_home);
+    await tester.pump();
+    expect(_map(tester).move!.point, _home);
+  });
+
   testWidgets('without the permission the app says how to allow it', (tester) async {
     await _openMap(tester, FakeLocationAccess());
     await _tapLocate(tester);
