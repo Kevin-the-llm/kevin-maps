@@ -2,6 +2,7 @@ import 'package:kevin_sign_in/kevin_sign_in.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../data/app_links.dart';
+import '../data/car_desk.dart';
 import '../data/demo_places_api.dart';
 import '../data/demo_routes_api.dart';
 import '../data/demo_search_api.dart';
@@ -28,6 +29,19 @@ const appTitle = 'Kevin Maps';
 /// What the sign-in has to know about this app. Kevin's server lists the address
 /// of this app's own server under the name in serviceName.
 const signInSettings = SignInSettings(appName: appTitle, serviceName: 'maps');
+
+/// What the car's screen can use, or null while nobody is signed in.
+CarServices? carServices(KevinSession? session) {
+  final guide = phoneTripGuide(session?.serviceAddress);
+  if (session == null || guide == null) return null;
+  final server = MapsServer(session);
+  return CarServices(
+    places: HttpPlacesApi(server),
+    search: HttpSearchApi(server),
+    routes: HttpRoutesApi(server),
+    guide: guide,
+  );
+}
 
 /// The whole app: its theme, light and dark, and its first screen.
 class KevinApp extends StatelessWidget {

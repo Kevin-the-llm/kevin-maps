@@ -19,6 +19,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.rule.GrantPermissionRule
+import io.github.kevin_the_llm.kevinmaps.MapsEngine
 import io.github.kevin_the_llm.kevinmaps.TripGuide
 import java.io.File
 import kotlin.math.abs
@@ -34,11 +35,15 @@ private const val HEIGHT = 480
 private const val DOTS_PER_INCH = 160
 private const val TIMEOUT_MILLISECONDS = 60_000L
 
+/** Comes from car_desk.dart, so it shows that the app's Dart side runs without a screen. */
+private const val SIGN_IN_FIRST = "Sign in to Kevin Maps on your phone first."
+
 /** The line of the route is much more than this, and the arrow or a letter much less. */
 private const val PIXELS_OF_A_ROUTE = 1000
 
 /**
- * Starts a trip as the phone does, and looks at what the car would show. There is no server, so
+ * Opens the car's screen while the phone's app is closed, starts a trip as the Dart side does, and
+ * looks at what the car would show. There is no server, so
  * the map has the route and no roads. scripts/qa-phone.sh puts the phone at the route's start.
  */
 @RunWith(AndroidJUnit4::class)
@@ -58,26 +63,25 @@ class TripCarScreenTest {
 
     @Before
     fun openScreen() = onMainThread {
-        guide = TripGuide(instrumentation.targetContext)
+        val engine = MapsEngine.get(instrumentation.targetContext)
+        guide = engine.tripGuide
         car = TestCarContext.createCarContext(instrumentation.targetContext)
-        controller = ScreenController(TripCarScreen(car))
+        controller = ScreenController(TripCarScreen(car, guide, engine.carLine))
         controller.moveToState(Lifecycle.State.RESUMED)
     }
 
     @After
     fun closeScreen() = onMainThread {
         controller.moveToState(Lifecycle.State.DESTROYED)
-        CarTrip.guide.value = null
-        guide.close()
+        guide.stop()
         surface.close()
     }
 
     @Test
     fun showsTheTripOfThePhone() {
-        assertTrue(currentTemplate() is MessageTemplate)
+        waitUntil("the app answers that nobody is signed in") { problem() == SIGN_IN_FIRST }
 
         onMainThread {
-            CarTrip.guide.value = guide
             guide.start(SHORT_ROUTE, mapServer = "http://127.0.0.1:9")
             val callback = (car.getCarService(AppManager::class.java) as TestAppManager).surfaceCallback!!
             callback.onSurfaceAvailable(SurfaceContainer(surface.surface, WIDTH, HEIGHT, DOTS_PER_INCH))
@@ -88,8 +92,10 @@ class TripCarScreenTest {
         waitUntil("the route shows on the map") { countRoutePixels() > PIXELS_OF_A_ROUTE }
 
         onMainThread { guide.stop() }
-        waitUntil("the trip is gone") { currentTemplate() is MessageTemplate }
+        waitUntil("the trip is gone") { problem() == SIGN_IN_FIRST }
     }
+
+    private fun problem(): String? = (currentTemplate() as? MessageTemplate)?.message?.toString()
 
     private fun nextTurn(): String? {
         val template = currentTemplate() as? NavigationTemplate ?: return null

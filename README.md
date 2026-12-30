@@ -29,7 +29,8 @@ until then. Your position stays on your phone, except in the searches and trips 
 your own server for.
 
 A trip that you start on your phone also shows on the car's screen with Android Auto: the
-next turn, the map and the arrival time. Cars [show such apps](https://developer.android.com/training/cars/testing)
+next turn, the map and the arrival time. You can also start one in the car, with a tap on a
+saved place or a search, while the phone stays in your pocket. Cars [show such apps](https://developer.android.com/training/cars/testing)
 only when they come from Google Play, and Kevin Maps is not there yet.
 
 ## Where the code goes
