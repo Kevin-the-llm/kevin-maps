@@ -232,8 +232,8 @@ packages:
     dependency: transitive
     description:
       path: plugin
-      ref: "94c4a1e47a243cc6ba53e7b8b9793be7c0805480"
-      resolved-ref: "94c4a1e47a243cc6ba53e7b8b9793be7c0805480"
+      ref: "5a06bc80fae2a604597cc55fdc6fd7ce856622a6"
+      resolved-ref: "5a06bc80fae2a604597cc55fdc6fd7ce856622a6"
       url: "https://github.com/kevin-the-llm/kevin-shared-login"
     source: git
     version: "0.1.0"
@@ -241,8 +241,8 @@ packages:
     dependency: "direct main"
     description:
       path: sign_in
-      ref: "94c4a1e47a243cc6ba53e7b8b9793be7c0805480"
-      resolved-ref: "94c4a1e47a243cc6ba53e7b8b9793be7c0805480"
+      ref: "5a06bc80fae2a604597cc55fdc6fd7ce856622a6"
+      resolved-ref: "5a06bc80fae2a604597cc55fdc6fd7ce856622a6"
       url: "https://github.com/kevin-the-llm/kevin-shared-login"
     source: git
     version: "0.1.0"
