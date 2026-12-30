@@ -1,8 +1,11 @@
 #!/usr/bin/env bash
-# Runs the QA test (app/integration_test/qa_test.dart), and then a trip with the
-# phone's own guide (trip_test.dart), on a test phone: an Android emulator that
-# this script makes, starts and stops. Needs Flutter, the Android SDK in
-# ANDROID_HOME, and a machine with KVM (/dev/kvm).
+# Runs these tests on a test phone:
+# - the QA test (app/integration_test/qa_test.dart);
+# - a trip with the phone's own guide (trip_test.dart);
+# - the trip on a car's screen (TripCarScreenTest.kt).
+# The phone is an Android emulator that this script makes, starts and stops.
+# Needs Flutter, the Android SDK in ANDROID_HOME, and a machine with KVM
+# (/dev/kvm).
 #   scripts/qa-phone.sh
 set -euo pipefail
 
@@ -127,6 +130,15 @@ run_test_on_phone() {
   exit 1
 }
 
+# What Android Auto would show. Gradle takes the app off the phone afterwards, so
+# this comes last.
+test_car_screen() {
+  if ! android/gradlew --project-dir android app:connectedDebugAndroidTest -Ptarget-platform=android-x64; then
+    print_phone_log
+    exit 1
+  fi
+}
+
 main() {
   cd "$(dirname "$0")/.."
   if [ ! -f app/integration_test/qa_test.dart ]; then
@@ -147,6 +159,7 @@ main() {
   run_test_on_phone integration_test/qa_test.dart
   stand_at_the_start_of_the_trip
   run_test_on_phone integration_test/trip_test.dart
+  test_car_screen
 }
 
 main "$@"

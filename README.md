@@ -28,6 +28,10 @@ server. The map shows where you are once you allow it, and starts at downtown De
 until then. Your position stays on your phone, except in the searches and trips you ask
 your own server for.
 
+A trip that you start on your phone also shows on the car's screen with Android Auto: the
+next turn, the map and the arrival time. Cars [show such apps](https://developer.android.com/training/cars/testing)
+only when they come from Google Play, and Kevin Maps is not there yet.
+
 ## Where the code goes
 
 | Path | What |
@@ -219,7 +223,7 @@ To see the map when you run the website from your computer, get that copy first 
 | `app` | `scripts/validate-app.sh`: the analyzer and the Dart tests | yes |
 | `android` | `scripts/build-debug-apk.sh` | yes |
 | `images` | `scripts/build-images.sh`, build only, and `scripts/test-map-build.sh` | yes |
-| `qa-phone` | `scripts/qa-phone.sh`: uses the real app on a test phone, and starts a trip there | yes |
+| `qa-phone` | `scripts/qa-phone.sh`: uses the real app on a test phone, starts a trip there, and looks at the car's screen | yes |
 | `qa-website` | `scripts/qa-website.sh`: uses the real website in Chrome | yes |
 | `review / review` | Claude code review. Clean: the merge bot approves and turns on auto-merge | yes |
 | `security-review / security-review` | Claude security review. Clean: the security bot approves | yes |

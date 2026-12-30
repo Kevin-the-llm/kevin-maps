@@ -38,8 +38,13 @@ class TripGuide(context: Context) : AndroidTtsStatusListener {
 
     val state get() = ferrostar.state
 
+    /** Where the map of the trip comes from. The car's screen draws its own. */
+    var mapServer = ""
+        private set
+
     /** Starts a trip on the first route in [routeAnswer], in Valhalla's OSRM format. */
-    fun start(routeAnswer: String) {
+    fun start(routeAnswer: String, mapServer: String) {
+        this.mapServer = mapServer
         val route = readRoute(routeAnswer)
         // The voice outlives a trip, and the screen of a new trip shows it as on.
         voice.setMuted(false)
