@@ -73,6 +73,7 @@ class JamsTest(unittest.TestCase):
         self.assertAlmostEqual(jam.first_spot.latitude, 41.65, places=3)
         # 3 km at 50 km/h and not at 100.
         self.assertAlmostEqual(jam.added_seconds, 108, delta=1)
+        self.assertAlmostEqual(jam.km_long, 1.5, delta=0.01)
 
     def test_usual_traffic_is_no_jam(self):
         self.assertEqual(self.jams(make_speed(41.65, 80)), [])
@@ -89,6 +90,8 @@ class JamsTest(unittest.TestCase):
         [jam] = self.jams(make_speed(41.65, 50), make_speed(41.66, 25))
         self.assertIn("16 mph", jam.event.summary)
         self.assertEqual(len(jam.spot_numbers), 2)
+        # 1.11 km between the sensors, and 1.5 km after the last one.
+        self.assertAlmostEqual(jam.km_long, 2.61, delta=0.05)
 
     def test_free_road_between_makes_two_jams(self):
         jams = self.jams(make_speed(41.64, 50), make_speed(41.65, 100), make_speed(41.66, 50))

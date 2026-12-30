@@ -240,7 +240,12 @@ class _TripScreenState extends State<TripScreen> {
         onClose: _closeVoice,
       );
     }
-    return TripBar(update: update, destination: _trip.destination.name, onEnd: widget.onEnd);
+    return TripBar(
+      update: update,
+      timeLeft: update.timeLeft + _trip.news.timeAdded(update.metersLeft),
+      destination: _trip.destination.name,
+      onEnd: widget.onEnd,
+    );
   }
 
   Widget _buildMap() {

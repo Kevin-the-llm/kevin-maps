@@ -6,9 +6,18 @@ import 'duration_words.dart';
 
 /// The bottom of a trip: when the person arrives, what is left, and the end button.
 class TripBar extends StatelessWidget {
-  const TripBar({super.key, required this.update, required this.destination, required this.onEnd});
+  const TripBar({
+    super.key,
+    required this.update,
+    required this.timeLeft,
+    required this.destination,
+    required this.onEnd,
+  });
 
   final TripUpdate update;
+
+  /// With the traffic of now, which the time in [update] leaves out.
+  final Duration timeLeft;
   final String destination;
   final VoidCallback onEnd;
 
@@ -48,10 +57,9 @@ class TripBar extends StatelessWidget {
   }
 
   String _arrivalTime(BuildContext context) {
-    final arrival = DateTime.now().add(update.timeLeft);
+    final arrival = DateTime.now().add(timeLeft);
     return TimeOfDay.fromDateTime(arrival).format(context);
   }
 
-  String _whatIsLeft() =>
-      '${durationText(update.timeLeft)}, ${milesText(update.metersLeft / 1000)}';
+  String _whatIsLeft() => '${durationText(timeLeft)}, ${milesText(update.metersLeft / 1000)}';
 }

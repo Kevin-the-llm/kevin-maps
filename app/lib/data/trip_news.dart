@@ -32,6 +32,24 @@ class TripNews {
     return null;
   }
 
+  /// How much longer the rest of the trip takes in the traffic of now. Inside a
+  /// jam, only its part that is still ahead counts.
+  Duration timeAdded(double metersLeft) {
+    var timeAdded = Duration.zero;
+    for (final tripEvent in _events) {
+      timeAdded += tripEvent.event.addedTime * _partAhead(tripEvent, metersLeft);
+    }
+    return timeAdded;
+  }
+
+  double _partAhead(_TripEvent tripEvent, double metersLeft) {
+    final metersInside = tripEvent.metersFromEnd - metersLeft;
+    if (metersInside <= 0) return 1;
+    final metersLong = tripEvent.event.kmLong * 1000;
+    if (metersInside >= metersLong) return 0;
+    return 1 - metersInside / metersLong;
+  }
+
   /// Returns the next closed road, however far it is, or null.
   RoadEvent? nextClosure(double metersLeft) {
     for (final tripEvent in _events) {

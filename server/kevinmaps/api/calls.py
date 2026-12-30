@@ -106,7 +106,7 @@ def event_on_route_json(found):
     return {
         "id": found.event.id, "kind": found.event.kind, "road": found.event.road, "summary": found.event.summary,
         "latitude": spot.latitude, "longitude": spot.longitude, "km_ahead": round(spot.km_ahead, 2),
-        "added_seconds": round(found.added_seconds)}
+        "added_seconds": round(found.added_seconds), "km_long": round(found.km_long, 2)}
 
 
 def known_road_events(services, mode):
