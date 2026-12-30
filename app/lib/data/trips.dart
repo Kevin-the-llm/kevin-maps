@@ -15,9 +15,16 @@ class Trips extends ChangeNotifier {
     // Two taps on the button would start two trips.
     if (_isStarting) return null;
     end();
+    final String? problem;
     _isStarting = true;
-    final problem = await trip.start();
-    _isStarting = false;
+    try {
+      problem = await trip.start();
+    } catch (_) {
+      trip.dispose();
+      rethrow;
+    } finally {
+      _isStarting = false;
+    }
     if (problem != null) {
       trip.dispose();
       return problem;
