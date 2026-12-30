@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.27.0](https://github.com/Kevin-the-llm/kevin-maps/compare/v0.26.0...v0.27.0) (2026-12-30)
+
+
+### Features
+
+* go on with another saved way without a connection ([#63](https://github.com/Kevin-the-llm/kevin-maps/issues/63)) ([1d0dacb](https://github.com/Kevin-the-llm/kevin-maps/commit/1d0dacb7489e791208d3a81ca8c785987fe2ce17))
+
 ## [0.26.0](https://github.com/Kevin-the-llm/kevin-maps/compare/v0.25.0...v0.26.0) (2026-12-30)
 
 
