@@ -1,7 +1,9 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kevin_sign_in/kevin_sign_in.dart';
+import 'package:kevinmaps/data/app_links.dart';
 import 'package:kevinmaps/data/demo_places_api.dart';
 import 'package:kevinmaps/data/demo_routes_api.dart';
 import 'package:kevinmaps/data/demo_search_api.dart';
@@ -13,6 +15,7 @@ import 'package:kevinmaps/ui/directions_screen.dart';
 import 'package:kevinmaps/ui/map_screen.dart';
 import 'package:kevinmaps/ui/map_view.dart';
 import 'package:kevinmaps/ui/search_screen.dart';
+import 'package:kevinmaps/ui/trip_screen.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../data/ask_kevin_test.dart' show FixedKevinApi;
@@ -37,12 +40,24 @@ Future<void> _startToSpeak(WidgetTester tester) async {
   await tester.pump();
 }
 
+/// Another app, which opens one link.
+class FakeAppLinks implements AppLinks {
+  late void Function(String link) open;
+
+  @override
+  void listen(void Function(String link) open) => this.open = open;
+
+  @override
+  void stopListening() {}
+}
+
 Future<void> _openMap(
   WidgetTester tester,
   FakeLocationAccess locationAccess, {
   SearchApi api = const DemoSearchApi(),
   KevinApi kevinApi = const DemoKevinApi(),
   SentenceRecorder? recorder,
+  AppLinks? links,
 }) async {
   await tester.pumpWidget(
     MaterialApp(
@@ -53,6 +68,7 @@ Future<void> _openMap(
         kevinApi: kevinApi,
         serverAddress: null,
         recorder: recorder,
+        links: links,
         onSignOut: (_) {},
         buildMap: FakeMap.new,
         locationAccess: locationAccess,
@@ -93,6 +109,42 @@ void main() {
     await tester.pumpAndSettle();
     expect(_map(tester).pin, isNotNull);
     expect(find.byTooltip('Close'), findsOneWidget);
+  });
+
+  testWidgets('a link of another app shows its place, and a tap plans the trip', (tester) async {
+    final links = FakeAppLinks();
+    await _openMap(tester, FakeLocationAccess(), links: links);
+    // Whatever screen is open, the link comes first.
+    await tester.tap(find.byTooltip('Ask Kevin'));
+    await tester.pumpAndSettle();
+    links.open('google.navigation:q=bakery&mode=w');
+    await tester.pumpAndSettle();
+    expect(find.text('Is this the right place?'), findsOneWidget);
+    expect(find.byType(DirectionsScreen), findsNothing);
+    await tester.tap(find.text('The Corner Bakery House'));
+    await tester.pumpAndSettle();
+    expect(find.byType(DirectionsScreen), findsOneWidget);
+
+    links.open('geo:42.5,-93.5?q=42.03,-93.63(Library)');
+    await tester.pumpAndSettle();
+    expect(find.byType(DirectionsScreen), findsNothing);
+    expect(find.text('Library'), findsOneWidget);
+    expect(_map(tester).pin!.isSameAs(_home), isTrue);
+  });
+
+  testWidgets('a link does not end a trip', (tester) async {
+    final links = FakeAppLinks();
+    await _openMap(tester, FakeLocationAccess(), links: links);
+    final trip = MaterialPageRoute<void>(
+      settings: const RouteSettings(name: TripScreen.routeName),
+      builder: (_) => const Scaffold(body: Text('A trip')),
+    );
+    unawaited(tester.state<NavigatorState>(find.byType(Navigator)).push(trip));
+    await tester.pumpAndSettle();
+    links.open('geo:0,0?q=bakery');
+    await tester.pumpAndSettle();
+    expect(find.text('A trip'), findsOneWidget);
+    expect(find.textContaining('End this trip first'), findsOneWidget);
   });
 
   testWidgets('a trip that Kevin found opens the directions with its stop', (tester) async {

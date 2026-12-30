@@ -38,6 +38,9 @@ typedef _ChangeStops = List<AddedStop> Function(List<AddedStop> stops);
 
 /// A trip in progress: the next turn, the map around the person, and the time.
 class TripScreen extends StatefulWidget {
+  /// Tells this screen from the others that are open.
+  static const routeName = 'trip';
+
   const TripScreen({
     super.key,
     required this.tripGuide,

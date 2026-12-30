@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import 'kevin_api.dart';
+import 'map_link.dart';
 import 'maps_server.dart';
 import 'models.dart';
 import 'my_places.dart';
@@ -99,6 +100,12 @@ class AskKevin {
       KevinJob.open => _findOpen(wish),
       KevinJob.nothing => const KevinAnswer('I can only find places and plan trips here.'),
     };
+  }
+
+  /// Finds what another app's link names. Kevin isn't asked. Throws like [ask].
+  Future<KevinAnswer> open(MapLink link) {
+    if (!link.isTrip) return _find(KevinWish(job: KevinJob.find, what: link.words));
+    return _go(KevinWish(job: KevinJob.go, destination: link.words, mode: link.mode));
   }
 
   static const _needsLocation = KevinAnswer(

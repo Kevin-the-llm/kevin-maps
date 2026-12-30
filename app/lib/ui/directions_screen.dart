@@ -209,6 +209,7 @@ class _DirectionsScreenState extends State<DirectionsScreen> {
   void _startTrip() {
     Navigator.of(context).push<void>(
       MaterialPageRoute(
+        settings: const RouteSettings(name: TripScreen.routeName),
         builder: (_) => TripScreen(
           tripGuide: widget.tripGuide!,
           searchApi: widget.searchApi,
