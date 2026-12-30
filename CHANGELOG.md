@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.8.0](https://github.com/Kevin-the-llm/kevin-maps/compare/v0.7.0...v0.8.0) (2026-12-30)
+
+
+### Features
+
+* get guided to a place, turn by turn, on Android ([#18](https://github.com/Kevin-the-llm/kevin-maps/issues/18)) ([ecf4ffa](https://github.com/Kevin-the-llm/kevin-maps/commit/ecf4ffaee1f0f4a06536e2b10aae1ed77b788d76))
+
 ## [0.7.0](https://github.com/Kevin-the-llm/kevin-maps/compare/v0.6.0...v0.7.0) (2026-12-30)
 
 
