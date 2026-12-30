@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.0](https://github.com/Kevin-the-llm/kevin-maps/compare/v0.3.0...v0.4.0) (2026-12-30)
+
+
+### Features
+
+* call a place, open its website or share it ([#8](https://github.com/Kevin-the-llm/kevin-maps/issues/8)) ([51514b9](https://github.com/Kevin-the-llm/kevin-maps/commit/51514b92fe3ae8e345fadb85d800984c1e5c04e3))
+
 ## [0.3.0](https://github.com/Kevin-the-llm/kevin-maps/compare/v0.2.0...v0.3.0) (2026-12-30)
 
 
