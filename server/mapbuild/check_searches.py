@@ -56,9 +56,9 @@ def run_search(connection, expected):
     return was_found, first_result, milliseconds
 
 
-def main():
-    """Prints each miss, and fails when there are too many."""
-    connection = open_search_file(sys.argv[1])
+def check(search_file):
+    """Prints each miss, and stops when there are too many."""
+    connection = open_search_file(search_file)
     with open(SEARCHES_FILE, encoding="utf-8") as file:
         searches = json.load(file)
     found = 0
@@ -72,7 +72,12 @@ def main():
             print(f"missed: {expected['search']} (first result: {first_result})")
     print(f"{found} of {len(searches)} found in the first {RESULTS_CHECKED}. The slowest took {slowest:.0f} ms.")
     if found < LEAST_FOUND:
-        sys.exit(1)
+        raise SystemExit("Too many searches missed")
+
+
+def main():
+    """Checks the search file that the command line names."""
+    check(sys.argv[1])
 
 
 if __name__ == "__main__":
