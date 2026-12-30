@@ -21,37 +21,6 @@ List<GeoPoint> routeAhead(List<GeoPoint> route, GeoPoint position, double meters
   return [position, ..._thinnedOut(pointsAhead).reversed];
 }
 
-/// Says whether [place] is on the rest of a route, or within [nearMeters] of it.
-bool isAheadOnRoute(List<GeoPoint> route, double metersLeft, GeoPoint place, double nearMeters) {
-  var metersFromEnd = 0.0;
-  for (var index = route.length - 1; index > 0 && metersFromEnd < metersLeft; index--) {
-    final start = route[index - 1];
-    final end = route[index];
-    if (_metersToRoad(place, start, end) <= nearMeters) return true;
-    metersFromEnd += _metersBetween(start, end);
-  }
-  return false;
-}
-
-/// The distance from [place] to the straight road between two points.
-double _metersToRoad(GeoPoint place, GeoPoint start, GeoPoint end) {
-  final eastScale = cos(start.latitude * pi / 180);
-  final roadNorth = end.latitude - start.latitude;
-  final roadEast = (end.longitude - start.longitude) * eastScale;
-  final placeNorth = place.latitude - start.latitude;
-  final placeEast = (place.longitude - start.longitude) * eastScale;
-  final lengthSquared = roadNorth * roadNorth + roadEast * roadEast;
-  if (lengthSquared == 0) return _metersBetween(place, start);
-  // How far along the road the nearest point is, from 0 to 1.
-  final along = (placeNorth * roadNorth + placeEast * roadEast) / lengthSquared;
-  final part = along.clamp(0.0, 1.0);
-  final nearest = GeoPoint(
-    start.latitude + roadNorth * part,
-    start.longitude + (end.longitude - start.longitude) * part,
-  );
-  return _metersBetween(place, nearest);
-}
-
 /// Keeps every second, third, or later point, always with the first one.
 List<GeoPoint> _thinnedOut(List<GeoPoint> points) {
   final step = max(1, (points.length / (_mostPoints - 1)).ceil());

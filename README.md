@@ -64,6 +64,10 @@ as Valhalla writes them, the best one first. Next to them, `events` has the clos
 and roadwork on each route, `avoided` the closed roads that the routes go around, and
 `knows_events` says whether the service has news about the roads at all.
 
+`POST /v1/routes/events` tells what happens now on a route that somebody already drives. It
+takes the `mode` and `steps`, all steps of the route with their `name`, `ref` and `geometry`,
+and answers `events` and `knows_events`.
+
 `POST /v1/search/along` finds places near the rest of a trip. It takes `text`, `mode` and
 `route`, a list of 2 to 1,000 positions that starts where the person is. It answers up to
 three results in the order the trip reaches them. Their `distance_km` is the way along the

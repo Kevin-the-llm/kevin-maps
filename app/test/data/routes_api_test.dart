@@ -99,6 +99,51 @@ void main() {
     expect(routes.single.news.events.single.kmAhead, 20.5);
   });
 
+  test('sends the roads of the driven route, and reads what happens on them', () async {
+    final step = {'name': 'Union Rd', 'geometry': 'abc', 'maneuver': 'Turn left'};
+    final route = TripRoute(
+      duration: Duration.zero,
+      distanceKm: 5,
+      roads: '',
+      points: const [_start, _destination],
+      json: {
+        'legs': [
+          {
+            'steps': [step],
+          },
+          {
+            'steps': [step],
+          },
+        ],
+      },
+    );
+    final event = {
+      'id': 'IA-1',
+      'kind': 'closed',
+      'road': 'Union Rd',
+      'summary': 'Closed',
+      'latitude': 41.7,
+      'longitude': -93.6,
+      'km_ahead': 2,
+    };
+    final http = FakeHttp(
+      200,
+      jsonEncode({
+        'knows_events': true,
+        'events': [event],
+      }),
+    );
+    final news = await HttpRoutesApi(serverWith(http)).findNews(route, TravelMode.drive);
+    expect(http.url.toString(), 'https://maps.example/v1/routes/events');
+    final sent = {'name': 'Union Rd', 'ref': '', 'geometry': 'abc'};
+    expect(jsonDecode(http.body), {
+      'mode': 'drive',
+      'steps': [sent, sent],
+    });
+    expect(news.isKnown, isTrue);
+    expect(news.events.single.id, 'IA-1');
+  });
+
   test("no way there has the server's words", () async {
     final api = HttpRoutesApi(serverWith(FakeHttp(404, '{"error": "No way there on this map."}')));
     await expectLater(

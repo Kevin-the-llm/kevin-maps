@@ -74,18 +74,25 @@ class CountingRoutesApi implements RoutesApi {
     if (problem != null) throw problem;
     return const DemoRoutesApi().findRoutes(start, destination, mode);
   }
+
+  @override
+  Future<RoadNews> findNews(_, _) async => const RoadNews();
 }
 
-RoadEvent _eventAt(RoadEventKind kind, String road, GeoPoint point) {
-  return RoadEvent(kind: kind, road: road, summary: '', point: point, kmAhead: 3);
+RoadEvent _event(RoadEventKind kind, String road, {double kmAhead = 3}) {
+  return RoadEvent(id: road, kind: kind, road: road, summary: '', point: _here, kmAhead: kmAhead);
 }
 
-/// Answers with one route that has these news.
+/// Has news about the route that the person drives, and finds one other route.
 class NewsRoutesApi implements RoutesApi {
-  NewsRoutesApi(this.news);
+  NewsRoutesApi(this.drivenEvents, {this.freshEvents = const []});
 
-  final RoadNews news;
+  final List<RoadEvent> drivenEvents;
+  final List<RoadEvent> freshEvents;
   int questions = 0;
+
+  @override
+  Future<RoadNews> findNews(_, _) async => RoadNews(isKnown: true, events: drivenEvents);
 
   @override
   Future<List<TripRoute>> findRoutes(
@@ -101,7 +108,7 @@ class NewsRoutesApi implements RoutesApi {
         distanceKm: 13.2,
         roads: 'Oak Street',
         points: [start, destination],
-        news: news,
+        news: RoadNews(isKnown: true, events: freshEvents),
       ),
     ];
   }
@@ -120,7 +127,7 @@ class LosingSearchApi extends DemoSearchApi {
   }
 }
 
-TripUpdate _going({bool isOffRoute = false, int stopsLeft = 1}) {
+TripUpdate _going({bool isOffRoute = false, int stopsLeft = 1, double metersLeft = 13200}) {
   return TripUpdate(
     phase: TripPhase.going,
     position: _here,
@@ -128,7 +135,7 @@ TripUpdate _going({bool isOffRoute = false, int stopsLeft = 1}) {
     isOffRoute: isOffRoute,
     stopsLeft: stopsLeft,
     metersToTurn: 80,
-    metersLeft: 13200,
+    metersLeft: metersLeft,
     timeLeft: const Duration(minutes: 17),
     turn: const Turn(text: 'East 6th Street', type: 'TURN', direction: 'LEFT'),
     turnAfter: const Turn(text: 'Grand Avenue', type: 'TURN', direction: 'RIGHT'),
@@ -226,30 +233,42 @@ void main() {
 
   testWidgets('goes around a road that closed during the trip', (tester) async {
     final guide = FakeTripGuide();
-    // On the demo's way, which goes north first.
-    final closure = _eventAt(RoadEventKind.closed, 'US 63', const GeoPoint(41.595, -93.61));
-    final api = NewsRoutesApi(RoadNews(isKnown: true, avoided: [closure]));
+    // The other route never met the closure, so its own news say nothing of it.
+    final api = NewsRoutesApi([_event(RoadEventKind.closed, 'US 63')]);
     await _openTrip(tester, guide, routesApi: api);
-    await _send(tester, guide, _going());
+    await _send(tester, guide, _going(metersLeft: 3200));
     await tester.pump(timeBetweenRoadNews);
     await tester.pumpAndSettle();
     expect(guide.newRoutes.single.roads, 'Oak Street');
     expect(find.text('US 63 is closed ahead. This way goes around it.'), findsOneWidget);
+    expect(find.byType(RoadEventSign), findsNothing);
   });
 
-  testWidgets('shows what newly happens on the way, and nothing beside it', (tester) async {
+  testWidgets('stays on the route when no way goes around the closure', (tester) async {
     final guide = FakeTripGuide();
-    final crash = _eventAt(RoadEventKind.crash, 'I-29', const GeoPoint(41.595, -93.61));
-    final besides = _eventAt(RoadEventKind.lane, 'US 65', const GeoPoint(41.595, -93.65));
-    final closedElsewhere = _eventAt(RoadEventKind.closed, 'IA 5', const GeoPoint(41.5, -93.65));
-    final news = RoadNews(isKnown: true, events: [besides, crash], avoided: [closedElsewhere]);
-    await _openTrip(tester, guide, routesApi: NewsRoutesApi(news));
-    await _send(tester, guide, _going());
-    expect(find.byType(RoadEventSign), findsNothing);
+    final closure = _event(RoadEventKind.closed, 'US 63');
+    final api = NewsRoutesApi([closure], freshEvents: [closure]);
+    await _openTrip(tester, guide, routesApi: api);
+    await _send(tester, guide, _going(metersLeft: 3200));
     await tester.pump(timeBetweenRoadNews);
     await tester.pumpAndSettle();
     expect(guide.newRoutes, isEmpty);
-    expect(find.text('Crash on I-29, 1.9 mi'), findsOneWidget);
+    expect(find.byType(RoadEventSign), findsOneWidget);
+  });
+
+  testWidgets('shows what newly happens ahead, and nothing behind', (tester) async {
+    final guide = FakeTripGuide();
+    final api = NewsRoutesApi([
+      _event(RoadEventKind.closed, 'IA 5', kmAhead: 0.1),
+      _event(RoadEventKind.crash, 'I-29'),
+    ]);
+    await _openTrip(tester, guide, routesApi: api);
+    await _send(tester, guide, _going(metersLeft: 3000));
+    expect(find.byType(RoadEventSign), findsNothing);
+    await tester.pump(timeBetweenRoadNews);
+    await tester.pumpAndSettle();
+    expect(api.questions, 0);
+    expect(find.text('Crash on I-29, 1.7 mi'), findsOneWidget);
   });
 
   testWidgets('a hand on the map stops following until asked again', (tester) async {

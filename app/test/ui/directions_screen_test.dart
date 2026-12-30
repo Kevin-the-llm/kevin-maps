@@ -55,6 +55,9 @@ const _closureOfUnion = RoadEvent(
 /// Has one route, over a closed road.
 class ClosedRoadApi implements RoutesApi {
   @override
+  Future<RoadNews> findNews(_, _) async => const RoadNews();
+
+  @override
   Future<List<TripRoute>> findRoutes(_, _, _, {List<GeoPoint> via = const []}) async {
     return const [
       TripRoute(
@@ -71,12 +74,18 @@ class ClosedRoadApi implements RoutesApi {
 /// Answers every question as if the login ended.
 class SignedOutRoutesApi implements RoutesApi {
   @override
+  Future<RoadNews> findNews(_, _) async => const RoadNews();
+
+  @override
   Future<List<TripRoute>> findRoutes(_, _, _, {List<GeoPoint> via = const []}) async =>
       throw const SignInAgain();
 }
 
 /// Answers only when the test says so.
 class SlowRoutesApi implements RoutesApi {
+  @override
+  Future<RoadNews> findNews(_, _) async => const RoadNews();
+
   final answers = <(GeoPoint, TravelMode), Completer<List<TripRoute>>>{};
 
   @override

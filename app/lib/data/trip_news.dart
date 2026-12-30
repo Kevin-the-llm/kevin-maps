@@ -1,10 +1,5 @@
-import 'models.dart';
 import 'road_news.dart';
-import 'route_ahead.dart';
 import 'routes_api.dart';
-
-/// How far off the drawn route the point of an event can be.
-const _nearMeters = 60.0;
 
 /// An event on the trip, and how far before the destination it comes.
 class _TripEvent {
@@ -18,20 +13,11 @@ class _TripEvent {
 
 /// The closures, crashes and roadwork on the route of a trip.
 class TripNews {
-  /// The news that came with [route].
-  TripNews.ofRoute(TripRoute route)
+  /// Takes the news about the whole of [route], and not only the rest of it.
+  TripNews(TripRoute route, RoadNews news)
     : _events = [
-        for (final event in route.news.events)
+        for (final event in news.events)
           _TripEvent(event, (route.distanceKm - event.kmAhead) * 1000),
-      ];
-
-  /// The newer news of [fresh], a route from where the person is now. Leaves out
-  /// what is not on [route], the one that they drive.
-  TripNews.newer(TripRoute fresh, List<GeoPoint> route, double metersLeft)
-    : _events = [
-        for (final event in fresh.news.events)
-          if (isAheadOnRoute(route, metersLeft, event.point, _nearMeters))
-            _TripEvent(event, metersLeft - event.kmAhead * 1000),
       ];
 
   final List<_TripEvent> _events;
@@ -44,12 +30,13 @@ class TripNews {
     }
     return null;
   }
-}
 
-/// Returns a closure on the rest of [route] that [fresh] goes around, or null.
-RoadEvent? newClosureAhead(TripRoute fresh, List<GeoPoint> route, double metersLeft) {
-  for (final closure in fresh.news.avoided) {
-    if (isAheadOnRoute(route, metersLeft, closure.point, _nearMeters)) return closure;
+  /// Returns the next closed road, however far it is, or null.
+  RoadEvent? nextClosure(double metersLeft) {
+    for (final tripEvent in _events) {
+      final isAhead = tripEvent.metersFromEnd < metersLeft;
+      if (isAhead && tripEvent.event.kind == RoadEventKind.closed) return tripEvent.event;
+    }
+    return null;
   }
-  return null;
 }

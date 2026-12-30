@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import '../data/maps_server.dart';
 import '../data/models.dart';
 import '../data/places_on_trip.dart';
+import '../data/road_news.dart';
 import '../data/route_ahead.dart';
 import '../data/routes_api.dart';
 import '../data/search_api.dart';
@@ -92,7 +93,7 @@ class _TripScreenState extends State<TripScreen> {
   PlacesOnTrip? _placesOnTrip;
 
   /// What happens on the route.
-  late TripNews _news = TripNews.ofRoute(widget.route);
+  late TripNews _news = TripNews(widget.route, widget.route.news);
   late final Timer _newsTimer;
 
   /// What the search along the route found.
@@ -176,19 +177,20 @@ class _TripScreenState extends State<TripScreen> {
 
   /// Goes on with a new route from here. Returns why there is none, or null.
   /// One change waits for the other, so that none undoes a stop of another.
-  Future<String?> _changeRoute(_ChangeStops changeStops) async {
+  /// With a closure, only a route [around] it will do.
+  Future<String?> _changeRoute(_ChangeStops changeStops, {RoadEvent? around}) async {
     final changeBefore = _lastRouteChange;
     final thisChange = Completer<void>();
     _lastRouteChange = thisChange.future;
     await changeBefore;
     try {
-      return await _useNewRoute(changeStops);
+      return await _useNewRoute(changeStops, around);
     } finally {
       thisChange.complete();
     }
   }
 
-  Future<String?> _useNewRoute(_ChangeStops changeStops) async {
+  Future<String?> _useNewRoute(_ChangeStops changeStops, RoadEvent? around) async {
     if (!mounted || _update?.phase != TripPhase.going) return null;
     final stopsBefore = _stops;
     final stops = changeStops(stopsBefore);
@@ -201,12 +203,13 @@ class _TripScreenState extends State<TripScreen> {
       );
       if (!mounted || _update?.phase != TripPhase.going) return null;
       // The person passed a stop in the meantime, and this route leads back to it.
-      if (_stops != stopsBefore) return await _useNewRoute(changeStops);
+      if (_stops != stopsBefore) return await _useNewRoute(changeStops, around);
+      if (around != null && routes.first.news.has(around)) return 'There is no way around it.';
       await widget.tripGuide.replaceRoute(routes.first);
       if (mounted) {
         setState(() {
           _routes = [routes.first];
-          _news = TripNews.ofRoute(routes.first);
+          _news = TripNews(routes.first, routes.first.news);
           _stops = stops;
         });
         _loadPlacesOnTrip();
@@ -224,38 +227,30 @@ class _TripScreenState extends State<TripScreen> {
     }
   }
 
-  /// Looks for new closures and crashes, and goes around a new closure.
+  /// Looks for new closures and crashes, and goes around a closure.
   Future<void> _refreshNews() async {
     final update = _update;
     // Off the route, a new one is on its way with its own news.
     if (update == null || update.phase != TripPhase.going || update.isOffRoute) return;
-    final route = _routes.single.points;
-    final fresh = await _askFreshRoute(update.position!);
+    final route = _routes.single;
+    final news = await _askNews(route);
     // The route can have changed in the meantime.
-    if (!mounted || route != _routes.single.points) return;
-    if (fresh == null || !fresh.news.isKnown) return;
-    final closure = newClosureAhead(fresh, route, update.metersLeft);
-    if (closure == null) {
-      setState(() => _news = TripNews.newer(fresh, route, update.metersLeft));
-      return;
-    }
-    final problem = await _changeRoute((stops) => stops);
+    if (!mounted || route != _routes.single || news == null || !news.isKnown) return;
+    setState(() => _news = TripNews(route, news));
+    final closure = _news.nextClosure(_update!.metersLeft);
+    if (closure == null) return;
+    // Without a way around it, the sign still tells about the closure.
+    final problem = await _changeRoute((stops) => stops, around: closure);
     if (problem != null || !mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text('${closure.road} is closed ahead. This way goes around it.')),
     );
   }
 
-  /// Returns the best route from here, or null when nobody can tell it now.
-  Future<TripRoute?> _askFreshRoute(GeoPoint position) async {
+  /// Returns what happens on [route], or null when nobody can tell it now.
+  Future<RoadNews?> _askNews(TripRoute route) async {
     try {
-      final routes = await widget.routesApi.findRoutes(
-        position,
-        widget.destination.point,
-        widget.mode,
-        via: [for (final stop in _stops) stop.point],
-      );
-      return routes.first;
+      return await widget.routesApi.findNews(route, widget.mode);
     } on NotHome {
       return null;
     } on SignInAgain {

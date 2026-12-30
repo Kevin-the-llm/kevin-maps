@@ -25,6 +25,20 @@ class HttpRoutesApi implements RoutesApi {
     return server.ask('/v1/routes', body, _readRoutes);
   }
 
+  @override
+  Future<RoadNews> findNews(TripRoute route, TravelMode mode) {
+    final body = {
+      'mode': mode.name,
+      'steps': [for (final step in route.steps) _roadAndLine(step)],
+    };
+    return server.ask('/v1/routes/events', body, RoadNews.ofDrivenRoute);
+  }
+
+  /// Leaves out the turns and spoken words, which are most of a route.
+  Map<String, Object?> _roadAndLine(Map<String, Object?> step) {
+    return {'name': step['name'] ?? '', 'ref': step['ref'] ?? '', 'geometry': step['geometry']};
+  }
+
   List<TripRoute> _readRoutes(Map<String, Object?> answer) {
     final routes = answer['routes'] as List<Object?>;
     return [

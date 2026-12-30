@@ -12,10 +12,11 @@ from kevinmaps.api.routing import compile_routes
 from kevinmaps.api.values import read_degrees, read_text
 from kevinmaps.mapassets import read_letters, read_sprite
 from kevinmaps.mapfile import open_map_file, read_tile
+from kevinmaps.polyline import decode_polyline
 from kevinmaps.routes import COSTINGS, NoRoute, RoutesDown
 from kevinmaps.search.along import distances_ahead, find_along_route
 from kevinmaps.search.find import open_search_file, search
-from kevinmaps.traffic.open_routes import find_open_routes
+from kevinmaps.traffic.open_routes import check_route, find_open_routes
 
 MAX_SEARCH_LENGTH = 200
 MAX_STOPS = 10
@@ -100,8 +101,17 @@ def event_on_route_json(found):
     """Makes the JSON of an event, with where the route comes to it."""
     spot = found.first_spot
     return {
-        "kind": found.event.kind, "road": found.event.road, "summary": found.event.summary,
+        "id": found.event.id, "kind": found.event.kind, "road": found.event.road, "summary": found.event.summary,
         "latitude": spot.latitude, "longitude": spot.longitude, "km_ahead": round(spot.km_ahead, 2)}
+
+
+def known_road_events(services, mode):
+    """Lists the state's road events, or returns None when nobody knows them.
+
+    The state's news is about cars. A walk often passes a closure."""
+    if mode == "walk" or services.road_news is None:
+        return None
+    return services.road_news.events()
 
 
 def post_routes(request):
@@ -117,10 +127,7 @@ def post_routes(request):
     services = request.server.services
     if services.routes is None:
         raise routes_down()
-    # The state's news is about cars. A walk often passes a closure.
-    road_events = None
-    if mode != "walk" and services.road_news is not None:
-        road_events = services.road_news.events()
+    road_events = known_road_events(services, mode)
     try:
         found = find_open_routes(services.routes, stops, mode, road_events or [])
     except NoRoute:
@@ -134,6 +141,53 @@ def post_routes(request):
         "routes": [checked.route for checked in found.routes],
         "events": events_by_route,
         "avoided": [event_on_route_json(closure) for closure in found.avoided],
+        "knows_events": road_events is not None}
+
+
+def read_step(item):
+    """Returns the parts of a route's step that tell its road and its line."""
+    if not isinstance(item, dict):
+        raise bad_request("each of the steps must be an object")
+    step = {}
+    for name in ("name", "ref", "geometry"):
+        value = item.get(name, "")
+        if not isinstance(value, str):
+            raise bad_request(f"{name} of a step must be text")
+        step[name] = value
+    return step
+
+
+def read_steps(body):
+    """Returns the steps of a route that Valhalla wrote, checked."""
+    items = body.get("steps")
+    if not isinstance(items, list) or not items:
+        raise bad_request("steps must be a list with the steps of a route")
+    steps = [read_step(item) for item in items]
+    route_km = 0
+    for step in steps:
+        try:
+            points = decode_polyline(step["geometry"])
+        except (ValueError, IndexError):
+            raise bad_request("geometry of a step must be a packed line") from None
+        route_km += distances_ahead(points)[-1]
+    # The search for events looks at every 25 m of it.
+    if route_km > MAX_ROUTE_KM:
+        raise bad_request(f"the route must be at most {MAX_ROUTE_KM} km long")
+    return steps
+
+
+def post_route_events(request):
+    """POST /v1/routes/events
+
+    Tells what happens on a route that somebody already drives. The best route
+    from here can be another one, so its events would not do."""
+    body = request.read_json()
+    steps = read_steps(body)
+    mode = read_mode(body)
+    road_events = known_road_events(request.server.services, mode)
+    checked = check_route({"legs": [{"steps": steps}]}, road_events or [])
+    return 200, {
+        "events": [event_on_route_json(event) for event in checked.events_on_route],
         "knows_events": road_events is not None}
 
 
@@ -234,6 +288,7 @@ ROUTES = compile_routes([
     ("POST", "/v1/search", post_search, True),
     ("POST", "/v1/search/along", post_search_along, True),
     ("POST", "/v1/routes", post_routes, True),
+    ("POST", "/v1/routes/events", post_route_events, True),
     ("GET", "/v1/places", get_places, True),
     ("POST", "/v1/places/saved", post_saved, True),
     ("POST", "/v1/places/saved/remove", post_remove_saved, True),

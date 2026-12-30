@@ -6,6 +6,7 @@ enum RoadEventKind { closed, crash, lane, roadwork }
 /// A closure, a crash or roadwork on a route.
 class RoadEvent {
   const RoadEvent({
+    this.id = '',
     required this.kind,
     required this.road,
     required this.summary,
@@ -18,6 +19,8 @@ class RoadEvent {
     final kind = RoadEventKind.values.asNameMap()[json['kind']];
     if (kind == null) return null;
     return RoadEvent(
+      // An older server sends none.
+      id: json['id'] as String? ?? '',
       kind: kind,
       road: json['road'] as String,
       summary: json['summary'] as String,
@@ -26,6 +29,7 @@ class RoadEvent {
     );
   }
 
+  final String id;
   final RoadEventKind kind;
 
   /// As the state writes it, like "US 63".
@@ -53,6 +57,11 @@ class RoadNews {
     );
   }
 
+  /// Reads the news for a route that somebody already drives.
+  factory RoadNews.ofDrivenRoute(Map<String, Object?> answer) {
+    return RoadNews(isKnown: answer['knows_events'] == true, events: _readEvents(answer['events']));
+  }
+
   static List<RoadEvent> _readEvents(Object? list) {
     return [
       for (final event in list! as List<Object?>)
@@ -68,4 +77,7 @@ class RoadNews {
 
   /// The closures that the route goes around.
   final List<RoadEvent> avoided;
+
+  /// Whether [event] is on the route.
+  bool has(RoadEvent event) => events.any((other) => other.id == event.id);
 }

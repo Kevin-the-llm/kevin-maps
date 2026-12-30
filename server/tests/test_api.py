@@ -199,8 +199,33 @@ class ApiTest(unittest.TestCase):
         body = self.ask("POST", "/v1/routes", TRIP)[1]
         self.assertTrue(body["knows_events"])
         self.assertEqual(body["events"], [[{
-            "kind": "roadwork", "road": "Elm St", "summary": "Road Construction",
+            "id": "IA-1", "kind": "roadwork", "road": "Elm St", "summary": "Road Construction",
             "latitude": position[0], "longitude": position[1], "km_ahead": 0.0}]])
+
+    def test_tells_what_happens_on_the_route_somebody_drives(self):
+        step = {"name": "Elm Street", "ref": "", "geometry": "_eywnA~xaxqDo}@?"}
+        question = {"mode": "drive", "steps": [step]}
+        body = self.ask("POST", "/v1/routes/events", question)[1]
+        self.assertEqual(body, {"events": [], "knows_events": False})
+        position = decode_polyline(step["geometry"])[0]
+        on_it = RoadEvent("IA-1", ROADWORK, "Elm St", "", "Road Construction", (position,))
+        crossing_it = RoadEvent("IA-2", ROADWORK, "Oak St", "", "Road Construction", (position,))
+        self.services.road_news = FakeRoadNews([on_it, crossing_it])
+        body = self.ask("POST", "/v1/routes/events", question)[1]
+        self.assertTrue(body["knows_events"])
+        self.assertEqual([event["id"] for event in body["events"]], ["IA-1"])
+        self.assertEqual(self.routes.asked, [])
+        self.assertEqual(self.ask("POST", "/v1/routes/events", question, token=None)[0], 401)
+
+    def test_wrong_routes_to_check_are_refused(self):
+        # One line with half a number, one with a huge number, and one around the world.
+        wrong_lines = ["_", "~" * 50 + "?", "??" + "_c`|@_c`|@~b`|@~b`|@" * 200]
+        wrong_steps = [None, [], ["Elm Street"], [{"name": 3}], [{"name": None}]]
+        wrong_steps += [[{"geometry": line}] for line in wrong_lines]
+        for steps in wrong_steps:
+            with self.subTest(steps=steps):
+                question = {"mode": "drive", "steps": steps}
+                self.assertEqual(self.ask("POST", "/v1/routes/events", question)[0], 400)
 
     def test_routes_need_a_login(self):
         self.assertEqual(self.ask("POST", "/v1/routes", TRIP, token=None)[0], 401)

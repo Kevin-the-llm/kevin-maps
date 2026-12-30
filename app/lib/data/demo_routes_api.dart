@@ -1,4 +1,5 @@
 import 'models.dart';
+import 'road_news.dart';
 import 'routes_api.dart';
 
 /// The demo's directions: made-up ways around one corner, and no server.
@@ -27,6 +28,9 @@ class DemoRoutesApi implements RoutesApi {
       ),
     ];
   }
+
+  @override
+  Future<RoadNews> findNews(TripRoute route, TravelMode mode) async => const RoadNews();
 
   Duration _duration(TravelMode mode) {
     return switch (mode) {
