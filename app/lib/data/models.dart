@@ -4,6 +4,8 @@ class GeoPoint {
 
   final double latitude;
   final double longitude;
+
+  bool isSameAs(GeoPoint other) => latitude == other.latitude && longitude == other.longitude;
 }
 
 /// Writes a point as the server reads it.
@@ -63,6 +65,22 @@ class FoundPlace {
   /// An address has its street as its name.
   final bool isAddress;
 
+  /// The same place, seen from somewhere else.
+  FoundPlace withDistance(double newDistanceKm) {
+    return FoundPlace(
+      name: name,
+      categoryName: categoryName,
+      address: address,
+      city: city,
+      state: state,
+      point: point,
+      distanceKm: newDistanceKm,
+      phone: phone,
+      website: website,
+      isAddress: isAddress,
+    );
+  }
+
   /// The same place under the person's own name for it.
   FoundPlace named(String ownName) {
     return FoundPlace(
@@ -116,4 +134,8 @@ class PlaceAhead {
 
   /// How much longer the trip takes with a stop there.
   final Duration addedTime;
+
+  /// The same place, seen from somewhere else on the route.
+  PlaceAhead withDistance(double distanceKm) =>
+      PlaceAhead(place: place.withDistance(distanceKm), addedTime: addedTime);
 }

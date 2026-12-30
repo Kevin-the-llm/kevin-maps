@@ -33,3 +33,46 @@ double _metersBetween(GeoPoint start, GeoPoint end) {
   final east = (end.longitude - start.longitude) * cos(start.latitude * pi / 180);
   return sqrt(north * north + east * east) * _metersPerDegree;
 }
+
+/// How far a stretch goes back into the one before it, so that a place close to
+/// where they meet is ahead in one of them.
+const _overlapMeters = 1000;
+
+/// A part of a route, and how far before the end of the route it starts.
+class RouteStretch {
+  const RouteStretch(this.points, this.metersFromEnd);
+
+  final List<GeoPoint> points;
+  final double metersFromEnd;
+}
+
+/// Cuts a route into stretches of about [stretchMeters], in the order of the trip.
+List<RouteStretch> routeStretches(List<GeoPoint> route, double stretchMeters) {
+  final metersFromEnd = _metersFromEnd(route);
+  final stretches = <RouteStretch>[];
+  var start = 0;
+  while (start < route.length - 1) {
+    var end = start + 1;
+    while (end < route.length - 1 && metersFromEnd[start] - metersFromEnd[end] < stretchMeters) {
+      end++;
+    }
+    stretches.add(RouteStretch(_thinnedOut(route.sublist(start, end + 1)), metersFromEnd[start]));
+    if (end == route.length - 1) break;
+    var nextStart = end;
+    while (nextStart > start + 1 &&
+        metersFromEnd[nextStart] - metersFromEnd[end] < _overlapMeters) {
+      nextStart--;
+    }
+    start = nextStart;
+  }
+  return stretches;
+}
+
+/// Lists how far before the end of the route each of its points is.
+List<double> _metersFromEnd(List<GeoPoint> route) {
+  final distances = List.filled(route.length, 0.0);
+  for (var index = route.length - 2; index >= 0; index--) {
+    distances[index] = distances[index + 1] + _metersBetween(route[index], route[index + 1]);
+  }
+  return distances;
+}
