@@ -89,6 +89,19 @@ class TripRoute {
     ];
   }
 
+  /// The same route with newer [news] about it.
+  TripRoute withNews(RoadNews news) {
+    return TripRoute(
+      duration: duration,
+      distanceKm: distanceKm,
+      roads: roads,
+      points: points,
+      stops: stops,
+      json: json,
+      news: news,
+    );
+  }
+
   /// Closures, crashes and roadwork on the way.
   final RoadNews news;
 }

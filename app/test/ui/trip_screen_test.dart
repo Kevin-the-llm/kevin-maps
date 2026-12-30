@@ -269,6 +269,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(api.questions, 0);
     expect(find.text('Crash on I-29, 1.7 mi'), findsOneWidget);
+    expect(_map(tester).routes.single.news.events.last.road, 'I-29');
   });
 
   testWidgets('a hand on the map stops following until asked again', (tester) async {

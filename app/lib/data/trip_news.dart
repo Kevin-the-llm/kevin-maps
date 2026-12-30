@@ -13,10 +13,9 @@ class _TripEvent {
 
 /// The closures, crashes and roadwork on the route of a trip.
 class TripNews {
-  /// Takes the news about the whole of [route], and not only the rest of it.
-  TripNews(TripRoute route, RoadNews news)
+  TripNews(TripRoute route)
     : _events = [
-        for (final event in news.events)
+        for (final event in route.news.events)
           _TripEvent(event, (route.distanceKm - event.kmAhead) * 1000),
       ];
 

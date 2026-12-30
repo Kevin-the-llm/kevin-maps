@@ -93,7 +93,7 @@ class _TripScreenState extends State<TripScreen> {
   PlacesOnTrip? _placesOnTrip;
 
   /// What happens on the route.
-  late TripNews _news = TripNews(widget.route, widget.route.news);
+  TripNews get _news => TripNews(_routes.single);
   late final Timer _newsTimer;
 
   /// What the search along the route found.
@@ -209,7 +209,6 @@ class _TripScreenState extends State<TripScreen> {
       if (mounted) {
         setState(() {
           _routes = [routes.first];
-          _news = TripNews(routes.first, routes.first.news);
           _stops = stops;
         });
         _loadPlacesOnTrip();
@@ -236,7 +235,8 @@ class _TripScreenState extends State<TripScreen> {
     final news = await _askNews(route);
     // The route can have changed in the meantime.
     if (!mounted || route != _routes.single || news == null || !news.isKnown) return;
-    setState(() => _news = TripNews(route, news));
+    // A new list, so that the map draws the new events too.
+    setState(() => _routes = [route.withNews(news)]);
     final closure = _news.nextClosure(_update!.metersLeft);
     if (closure == null) return;
     // Without a way around it, the sign still tells about the closure.
