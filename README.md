@@ -1,47 +1,25 @@
-# repo-template
+# kevin-maps
 
-A starting point for a new Kevin app: a Flutter app for Android and the web,
-with a small Python server. Its CI and CD are
-[kevin-email](https://github.com/kevin-the-llm/kevin-email)'s, made generic.
-The shared parts live in
-[kevin-the-llm/.github](https://github.com/kevin-the-llm/.github).
+Kevin Maps is a replacement for Google Maps, with a website and a mobile app. It is a
+Flutter app for Android and the web, with a small Python server that you run at home. Your
+server works out every search and every route, so no company learns where you go.
 
-## Start a new repo
-
-1. Click **Use this template** and make the repo in `kevin-the-llm`. Its name
-   becomes the name of the images and the APK, so use lower case.
-2. Clone it and run `./setup.sh kevin-the-llm/NEW-REPO` once, as an admin. It
-   applies the repo settings and the rulesets, and lists missing secrets.
-3. Add the missing secrets. An organization secret may only need the new repo
-   added to its repository list. Install the merge, security and release bots
-   on the repo. After step 2 nothing merges without them.
-4. Give the app its own name with
-   `scripts/rename-app.sh kevincalendar "Kevin Calendar"`. The id becomes the
-   Android application id, which can't change after the first release.
-5. Add the app's id to the lists in
-   [kevin-shared-login](https://github.com/kevin-the-llm/kevin-shared-login).
-   Its README says where. Then pin the new commit in `app/pubspec.yaml`. Until
-   then the app has its own sign-in and doesn't share it.
-6. Fill in `project_context` in the two Claude review workflows, and replace
-   this README and the launcher icons.
+**What works so far:** the app opens on Kevin's sign-in screen and then on an empty first
+screen. The search for places and addresses is written and tested, but the app can't use
+it yet.
 
 ## Where the code goes
-
-The app opens on Kevin's sign-in screen and then on an empty first screen, and
-the server only answers its health check. Everything around them is real: it builds, passes its tests and ships.
 
 | Path | What |
 | --- | --- |
 | `app/` | The Flutter app, for Android and the web. The release APK is built unsigned, and `scripts/build-apk.sh` signs it |
-| `server/` | The Python server, its `requirements.txt`, `requirements-dev.txt` and `tests/` |
+| `server/kevinmaps/` | The Python service. `search/` writes and reads the search file |
+| `server/mapbuild/` | The map build, which turns public map data into the files that the service reads. It isn't in the server image |
+| `server/tests/` | The tests of both |
 | `web/` | The image that serves the app's web build, built from the repo root |
 
 The sign-in screen and the login come from the `sign_in` package of
-kevin-shared-login. On Android, somebody who is signed in to another Kevin app
-is signed in here too. `signInSettings` in `app/lib/ui/app.dart` says what the
-sign-in has to know about the app. Once Kevin's server lists the app's own
-server, set `serviceName` there. The app's screens then call it through the
-`KevinSession` that `SignInGate` hands them.
+[kevin-shared-login](https://github.com/kevin-the-llm/kevin-shared-login).
 
 The web image passes sign-in calls at `/kevin/api/auth/` to Kevin's chat server:
 
@@ -50,11 +28,30 @@ The web image passes sign-in calls at `/kevin/api/auth/` to Kevin's chat server:
 | `KEVIN_CHAT_URL` | The chat server, default `http://librechat:3080`. The image doesn't start when that name can't be found |
 | `KEVIN_INGRESS_NETWORK` | Where the ingress's requests come from, default `10.0.0.0/8`. Only from there is `X-Real-IP` believed, which keeps the limit on sign-in tries per person |
 
-The image writes its nginx config at start, so `/etc/nginx/conf.d` must be
-writable.
+The image writes its nginx config at start, so `/etc/nginx/conf.d` must be writable.
 
-A repo that needs no server or website can delete that folder. Its checks then
-pass with a message.
+## The search file
+
+Places and addresses come from [Overture Maps](https://overturemaps.org). The build writes
+them to one SQLite file:
+
+```sh
+cd server
+pip install -r requirements-build.txt
+python -m mapbuild.build_search --places places.parquet --addresses addresses.parquet \
+  --box=-96.65,40.36,-90.13,43.52 --output search.sqlite
+python -m mapbuild.check_searches search.sqlite
+```
+
+Any app that shows this data has to credit it, as Overture's
+[attribution page](https://docs.overturemaps.org/attribution/) says.
+
+The last command above runs 50 real Iowa searches, and fails when fewer than 45 are found.
+With Overture's data of 2026-12-16 it finds 48.
+
+| Region | File | Build time | Memory for the build |
+| --- | --- | --- | --- |
+| Iowa and its six neighbors | 1.4 GB | 7 minutes | 3.7 GB |
 
 ## What a pull request goes through
 
@@ -104,8 +101,7 @@ A release takes about 12 minutes. What merges in the meantime ships in the next
 one. If it changes a workflow file, GitHub may refuse to create the release
 that is running (HTTP 403), and the next push to `main` makes it instead.
 
-The release workflows do nothing in this repo while it is marked as a
-template, or in a new repo while `VERSION` is 0.0.0.
+The release workflows do nothing while `VERSION` is 0.0.0.
 
 ## License
 

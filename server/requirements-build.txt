@@ -1,0 +1,3 @@
+# Only the monthly map build. Never in the server image.
+# Reads the Parquet files that Overture publishes.
+pyarrow==27.0.0
