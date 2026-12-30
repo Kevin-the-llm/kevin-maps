@@ -53,11 +53,17 @@ class EvaluateTest(unittest.TestCase):
     def test_counts_what_is_right(self):
         said = []
         kevin = MapsKevin(ScriptedKevin(COFFEE))
-        right = {"sentence": "Coffee", "expect": {"do": "along", "what": "coffee"}}
+        right = {"sentence": "Coffee", "expect": {"do": "along", "what": "coffee shop"}}
         wrong = {"sentence": "Home", "expect": {"do": "go"}}
         self.assertTrue(evaluate(kevin, [right], said.append))
         self.assertFalse(evaluate(kevin, [right, wrong], said.append))
         self.assertEqual(said, ["1 of 1 are right.", "Home: do is 'along'", "1 of 2 are right."])
+
+    def test_a_word_too_many_is_wrong(self):
+        said = []
+        kevin = MapsKevin(ScriptedKevin("DO: find\nWHAT: restaurant for a meal\nTO: none\nMODE: none"))
+        case = {"sentence": "I'm hungry", "expect": {"do": "find", "what": "restaurant"}}
+        self.assertFalse(evaluate(kevin, [case], said.append))
 
 
 if __name__ == "__main__":

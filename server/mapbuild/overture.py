@@ -1,10 +1,17 @@
-"""Reads places and addresses from Overture's public files, a batch at a time."""
+"""Reads places, addresses and towns from Overture's public files, a batch at a time."""
 
 import pyarrow.compute as compute
 import pyarrow.dataset as dataset
 
 from kevinmaps.search.index import STATE_NAMES
-from mapbuild.rows import address_from_row, place_from_row, usual_cities, with_cities, without_repeats
+from mapbuild.rows import (
+    address_from_row,
+    place_from_row,
+    town_from_row,
+    usual_cities,
+    with_cities,
+    without_repeats,
+)
 
 PLACE_COLUMNS = [
     "geometry",
@@ -18,6 +25,7 @@ PLACE_COLUMNS = [
     "taxonomy",
 ]
 ADDRESS_COLUMNS = ["geometry", "street", "number", "postcode", "postal_city", "address_levels"]
+TOWN_COLUMNS = ["geometry", "names", "region", "subtype", "class", "population"]
 
 
 def inside_box(box):
@@ -41,6 +49,14 @@ def read_places(path, filesystem, box, states=frozenset(STATE_NAMES)):
         place = place_from_row(row, states)
         if place is not None:
             yield place
+
+
+def read_towns(path, filesystem, box, states=frozenset(STATE_NAMES)):
+    """Yields the towns of some states."""
+    for row in read_rows(path, filesystem, TOWN_COLUMNS, box):
+        town = town_from_row(row, states)
+        if town is not None:
+            yield town
 
 
 def read_raw_addresses(path, filesystem, box, states):

@@ -1,4 +1,4 @@
-"""Runs 50 real Iowa searches, so a bad search file never goes into use.
+"""Runs 55 real Iowa searches, so a bad search file never goes into use.
 
 python -m mapbuild.check_searches search.sqlite
 """
@@ -12,7 +12,7 @@ from kevinmaps.search.find import open_search_file, search
 from kevinmaps.search.words import split_words
 
 SEARCHES_FILE = os.path.join(os.path.dirname(__file__), "iowa_searches.json")
-LEAST_FOUND = 45
+LEAST_FOUND = 50
 RESULTS_CHECKED = 3
 
 CITY_CENTERS = {

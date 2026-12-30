@@ -1,4 +1,4 @@
-"""Writes the search file: one SQLite file with places, addresses and their words."""
+"""Writes the search file: one SQLite file with places, addresses, towns and their words."""
 
 import sqlite3
 from dataclasses import dataclass
@@ -44,8 +44,18 @@ CREATE TABLE addresses (
     latitude REAL NOT NULL,
     longitude REAL NOT NULL
 );
+CREATE TABLE towns (
+    id INTEGER PRIMARY KEY,
+    name TEXT NOT NULL,
+    size_name TEXT NOT NULL,
+    state TEXT NOT NULL,
+    population INTEGER NOT NULL,
+    latitude REAL NOT NULL,
+    longitude REAL NOT NULL
+);
 CREATE VIRTUAL TABLE place_words USING fts5(words, content='', detail=none, columnsize=0);
 CREATE VIRTUAL TABLE address_words USING fts5(words, content='', detail=none, columnsize=0);
+CREATE VIRTUAL TABLE town_words USING fts5(words, content='', detail=none, columnsize=0);
 CREATE VIRTUAL TABLE place_vocabulary USING fts5vocab(place_words, row);
 CREATE VIRTUAL TABLE address_vocabulary USING fts5vocab(address_words, row);
 """
@@ -100,6 +110,19 @@ class Address:
     city: str
     state: str
     postcode: str
+    latitude: float
+    longitude: float
+
+
+@dataclass
+class Town:
+    """A city, town, village or hamlet. The size name is one of these words."""
+
+    name: str
+    size_name: str
+    state: str
+    # Zero when nobody knows it.
+    population: int
     latitude: float
     longitude: float
 
@@ -172,10 +195,22 @@ def add_addresses(connection, addresses):
         connection.execute("INSERT INTO address_words (rowid, words) VALUES (?, ?)", (cursor.lastrowid, words))
 
 
+def add_towns(connection, towns):
+    """Adds towns and their words."""
+    for town in towns:
+        cursor = connection.execute(
+            "INSERT INTO towns VALUES (NULL, ?, ?, ?, ?, ?, ?)",
+            (town.name, town.size_name, town.state, town.population, town.latitude, town.longitude),
+        )
+        words = word_list(town.name, town.state, STATE_NAMES.get(town.state, ""))
+        connection.execute("INSERT INTO town_words (rowid, words) VALUES (?, ?)", (cursor.lastrowid, words))
+
+
 def finish_search_file(connection):
     """Adds the spelling list and makes the file compact."""
     connection.executescript(SPELLING)
     connection.execute("INSERT INTO place_words (place_words) VALUES ('optimize')")
     connection.execute("INSERT INTO address_words (address_words) VALUES ('optimize')")
+    connection.execute("INSERT INTO town_words (town_words) VALUES ('optimize')")
     connection.commit()
     connection.close()

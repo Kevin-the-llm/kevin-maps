@@ -155,7 +155,7 @@ A road that snow and ice make impassable counts as closed in every state of the 
    [Geofabrik](https://download.geofabrik.de).
 2. It builds the map file, the search file and Valhalla's road data in a new folder,
    `/data/maps/<date>/`.
-3. It tries 50 real searches and 5 real trips.
+3. It tries 55 real searches and 5 real trips.
 4. Only then `/data/current` points to the new folder. When any step fails, the old map
    stays in use. The map before the new one stays too.
 
@@ -172,26 +172,26 @@ To make one of the files by hand, see the next two parts.
 
 ## The search file
 
-Places and addresses come from [Overture Maps](https://overturemaps.org). The build writes
+Places, addresses and towns come from [Overture Maps](https://overturemaps.org). The build writes
 them to one SQLite file:
 
 ```sh
 cd server
 pip install -r requirements-build.txt
 python -m mapbuild.build_search --places places.parquet --addresses addresses.parquet \
-  --box=-96.65,40.36,-90.13,43.52 --output search.sqlite
+  --towns divisions.parquet --box=-96.65,40.36,-90.13,43.52 --output search.sqlite
 python -m mapbuild.check_searches search.sqlite
 ```
 
 Any app that shows this data has to credit it, as Overture's
 [attribution page](https://docs.overturemaps.org/attribution/) says.
 
-The last command above runs 50 real Iowa searches, and fails when fewer than 45 are found.
-With Overture's data of 2026-12-16 it finds 48.
+The last command above runs 55 real Iowa searches, and fails when fewer than 50 are found.
+With Overture's data of 2026-12-16 it finds 53.
 
 | Region | File | Build time | Memory for the build |
 | --- | --- | --- | --- |
-| Iowa and its six neighbors | 1.4 GB | 7 minutes | 3.7 GB |
+| Iowa and its six neighbors | 1.5 GB | 7 minutes | 3.7 GB |
 
 ## The map file
 

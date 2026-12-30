@@ -15,11 +15,21 @@ from pathlib import Path
 
 from kevinmaps.kevin import KevinBusy
 from kevinmaps.main import make_kevin
+from kevinmaps.search.words import search_words
 
 EVAL_SET = Path(__file__).parent / "eval_set.json"
 PASS_MARK = 0.9
-# These hold the person's own words, so having the right ones in them is enough.
-WORDY_FIELDS = ("what", "to")
+
+
+def is_right(field, expected, actual):
+    """Tells whether the form holds what the sentence asks for."""
+    if field == "what":
+        # The search looks for every word of it, so one word too many finds nothing.
+        return search_words(actual) == search_words(expected)
+    if field == "to" and expected:
+        # The person's own words, so having the right ones in them is enough.
+        return expected in actual
+    return actual == expected
 
 
 def find_problems(expected, wish):
@@ -27,10 +37,7 @@ def find_problems(expected, wish):
     problems = []
     for field, words in expected.items():
         actual = wish[field].lower()
-        is_right = actual == words
-        if field in WORDY_FIELDS and words:
-            is_right = words in actual
-        if not is_right:
+        if not is_right(field, words, actual):
             problems.append(f"{field} is {actual!r}")
     return problems
 

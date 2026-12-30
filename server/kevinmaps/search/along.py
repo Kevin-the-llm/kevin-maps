@@ -11,7 +11,7 @@ from kevinmaps.search.find import (
     match_expression,
     place_result,
 )
-from kevinmaps.search.words import joined_words, split_words
+from kevinmaps.search.words import joined_words, search_words, split_words
 
 # The route is cut into short pieces, so its nearest point is a good enough
 # distance. The cells are wider than the longest way off the route.
@@ -179,7 +179,7 @@ def without_neighbors(places):
 def find_along_route(connection, text, route, most_km_off_route, most_results):
     """Finds the next places near a route, a list of (latitude, longitude) that
     starts where the person is."""
-    words = split_words(text)
+    words = search_words(text)
     if not words:
         return []
     pieces = cut_route(route)
