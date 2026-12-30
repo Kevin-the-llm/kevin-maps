@@ -17,7 +17,7 @@ RULE = re.compile(rf"\s*(?P<days>{DAY_LIST})?\s*:?\s*(?P<hours>{SPAN_LIST}|24/7|
 # Public holidays, like "PH off" or "Dec 25 off". The app says that they can differ.
 # A dash is a season, which is no holiday.
 MONTH = "(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)"
-HOLIDAY = re.compile(rf"\s*(PH|{MONTH}\s+[^;:,-]+?):?\s+(off|closed)\s*([;,]|$)")
+HOLIDAY = re.compile(rf"\s*(PH|{MONTH}\s+[^;:,-]+?):?\s+(off|closed)\s*(?P<end>[;,]|$)")
 
 
 def list_days(text):
@@ -67,6 +67,7 @@ def read_hours(text):
     while position < len(text):
         holiday = HOLIDAY.match(text, position)
         if holiday:
+            adds_to_day = holiday["end"] == ","
             position = holiday.end()
             continue
         rule = RULE.match(text, position)

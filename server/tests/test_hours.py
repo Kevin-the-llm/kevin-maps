@@ -62,6 +62,10 @@ class ReadHoursTest(unittest.TestCase):
             with self.subTest(text=text):
                 self.assertEqual(read_hours(text), [NINE_TO_FIVE] * 7)
 
+    def test_a_rule_after_a_holiday_still_replaces_the_day(self):
+        sunday = read_hours("Mo-Su 09:00-17:00, PH off; Su 10:00-12:00")[6]
+        self.assertEqual(sunday, [[600, 720]])
+
     def test_anything_else_is_unknown(self):
         texts = [
             "", "sunrise-sunset", "Mo-Fr 09:00+", "Apr-Oct 09:00-17:00", 'Mo-Fr 09:00-17:00 "call first"', "off",
