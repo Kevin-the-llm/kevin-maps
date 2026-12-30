@@ -21,6 +21,7 @@ import uniffi.ferrostar.TripState
 class TripChannel(private val activity: Activity, messenger: BinaryMessenger) :
     MethodChannel.MethodCallHandler, EventChannel.StreamHandler {
     private val guide = TripGuide(activity.applicationContext)
+    private val map = TripMap(activity.applicationContext)
     private val calls = MethodChannel(messenger, "io.github.kevin_the_llm.kevinmaps/trip")
     private val updates = EventChannel(messenger, "io.github.kevin_the_llm.kevinmaps/trip_updates")
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
@@ -40,6 +41,7 @@ class TripChannel(private val activity: Activity, messenger: BinaryMessenger) :
         calls.setMethodCallHandler(null)
         updates.setStreamHandler(null)
         guide.close()
+        map.delete()
     }
 
     override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
@@ -48,7 +50,8 @@ class TripChannel(private val activity: Activity, messenger: BinaryMessenger) :
                 "start" -> start(call.arguments as String)
                 "replaceRoute" -> guide.replaceRoute(call.arguments as String)
                 "setMuted" -> guide.setMuted(call.arguments as Boolean)
-                "stop" -> guide.stop()
+                "saveMap" -> saveMap(call)
+                "stop" -> stop()
                 else -> return result.notImplemented()
             }
             result.success(null)
@@ -74,6 +77,15 @@ class TripChannel(private val activity: Activity, messenger: BinaryMessenger) :
         // Android ends an app that follows the location in the background without it.
         if (permission != PackageManager.PERMISSION_GRANTED) throw SecurityException()
         guide.start(routeAnswer)
+    }
+
+    private fun saveMap(call: MethodCall) {
+        map.save(call.argument("styleAddress")!!, call.argument("style")!!, call.argument("lines")!!)
+    }
+
+    private fun stop() {
+        guide.stop()
+        map.delete()
     }
 
     private fun tripChanged(tripState: TripState) {

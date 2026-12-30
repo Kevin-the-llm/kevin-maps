@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
@@ -6,16 +7,21 @@ import 'package:permission_handler/permission_handler.dart';
 
 import 'routes_api.dart';
 import 'trip_guide.dart';
+import 'trip_map.dart';
 
 /// The guide of this phone, or null on the website, which has none.
-TripGuide? phoneTripGuide() {
+TripGuide? phoneTripGuide(String? serverAddress) {
+  if (serverAddress == null) return null;
   if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return null;
-  return const PhoneTripGuide();
+  return PhoneTripGuide(serverAddress);
 }
 
 /// Guides a trip with Ferrostar. TripChannel.kt is the other side.
 class PhoneTripGuide implements TripGuide {
-  const PhoneTripGuide();
+  const PhoneTripGuide(this.serverAddress);
+
+  /// Where the map comes from.
+  final String serverAddress;
 
   static const _calls = MethodChannel('io.github.kevin_the_llm.kevinmaps/trip');
   static const _updates = EventChannel('io.github.kevin_the_llm.kevinmaps/trip_updates');
@@ -31,18 +37,36 @@ class PhoneTripGuide implements TripGuide {
   Future<void> start(TripRoute route) async {
     // For the notification with the next turn. The trip works without it too.
     await Permission.notification.request();
+    // Asked before the start, so that a stop always comes after it.
+    unawaited(_saveMap(route));
     await _calls.invokeMethod<void>('start', _answerWith(route));
   }
 
   @override
-  Future<void> replaceRoute(TripRoute route) =>
-      _calls.invokeMethod<void>('replaceRoute', _answerWith(route));
+  Future<void> replaceRoute(TripRoute route) async {
+    unawaited(_saveMap(route));
+    await _calls.invokeMethod<void>('replaceRoute', _answerWith(route));
+  }
 
   @override
   Future<void> setMuted(bool isMuted) => _calls.invokeMethod<void>('setMuted', isMuted);
 
   @override
   Future<void> stop() => _calls.invokeMethod<void>('stop');
+
+  /// Saves the map along the route, for where there is no connection. The trip
+  /// works without it too.
+  Future<void> _saveMap(TripRoute route) async {
+    try {
+      await _calls.invokeMethod<void>('saveMap', {
+        'styleAddress': tripMapStyleAddress(serverAddress),
+        'style': tripMapStyle(serverAddress),
+        'lines': linesAroundRoute(route.points),
+      });
+    } on PlatformException {
+      return;
+    }
+  }
 
   /// Ferrostar reads a whole answer of a routing server, so this makes one.
   String _answerWith(TripRoute route) {

@@ -44,6 +44,8 @@ kotlin {
 dependencies {
     // Turn-by-turn navigation. It gets no way to reach the internet: see TripGuide.kt.
     implementation("com.stadiamaps.ferrostar:core:0.61.0")
+    // The map library, as maplibre_gl brings it. TripMap.kt saves the map with it.
+    compileOnly("org.maplibre.gl:android-sdk-opengl:13.7.1")
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
 }
 
