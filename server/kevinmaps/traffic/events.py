@@ -6,6 +6,8 @@ CLOSED = "closed"
 LANE_CLOSED = "lane"
 ROADWORK = "roadwork"
 CRASH = "crash"
+WINTER = "winter"
+NOT_ADVISED = "not_advised"
 
 
 @dataclasses.dataclass(frozen=True)

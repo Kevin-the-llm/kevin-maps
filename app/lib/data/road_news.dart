@@ -1,9 +1,30 @@
 import 'models.dart';
 
-/// What happens on a road. The names are the ones that the server sends.
-enum RoadEventKind { closed, crash, lane, roadwork }
+/// What happens on a road, the worst first.
+enum RoadEventKind {
+  closed('closed'),
+  notAdvised('not_advised'),
+  crash('crash'),
+  winter('winter'),
+  lane('lane'),
+  roadwork('roadwork');
 
-/// A closure, a crash or roadwork on a route.
+  const RoadEventKind(this.serverName);
+
+  final String serverName;
+
+  /// Whether the driver should better not go there.
+  bool get isDangerous => this == closed || this == notAdvised;
+
+  static RoadEventKind? byServerName(Object? name) {
+    for (final kind in values) {
+      if (kind.serverName == name) return kind;
+    }
+    return null;
+  }
+}
+
+/// A closure, a crash, roadwork or a winter road on a route.
 class RoadEvent {
   const RoadEvent({
     this.id = '',
@@ -16,7 +37,7 @@ class RoadEvent {
 
   /// Returns null for a kind that only a newer app knows.
   static RoadEvent? fromJson(Map<String, Object?> json) {
-    final kind = RoadEventKind.values.asNameMap()[json['kind']];
+    final kind = RoadEventKind.byServerName(json['kind']);
     if (kind == null) return null;
     return RoadEvent(
       // An older server sends none.

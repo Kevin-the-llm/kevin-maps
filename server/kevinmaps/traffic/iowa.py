@@ -6,23 +6,34 @@ https://iowadot.gov/travel-tools/iowa-511/511-data-feeds
 
 import http.client
 import json
+import math
 import urllib.parse
 import urllib.request
 
 from kevinmaps.logjson import log
-from kevinmaps.traffic.events import CLOSED, CRASH, LANE_CLOSED, ROADWORK, RoadEvent
+from kevinmaps.search.along import km_between
+from kevinmaps.traffic.events import CLOSED, CRASH, LANE_CLOSED, NOT_ADVISED, ROADWORK, WINTER, RoadEvent
 
 FEEDS = "https://services.arcgis.com/8lRhdTsQyJpO52F1/arcgis/rest/services"
 # Each event as one point.
 POINTS_URL = f"{FEEDS}/CARS511_Iowa_View/FeatureServer/0/query"
 # The part of the road, for events on state highways.
 LINES_URL = f"{FEEDS}/511_IA_Event_Lines_View/FeatureServer/0/query"
+# Snow and ice on state highways.
+WINTER_URL = f"{FEEDS}/511_IA_Road_Conditions_View/FeatureServer/0/query"
 
 USER_AGENT = "kevin-maps"
 TIMEOUT_SECONDS = 60
 MAX_ANSWER_BYTES = 64 * 1024 * 1024
 MOST_PAGES = 20
 DIRECTIONS = ("NB", "SB", "EB", "WB")
+# What the state says about a road in winter. "Seasonal" is a good road.
+GOOD_WINTER_ROAD = "Seasonal"
+WINTER_KINDS = {
+    "Partially Covered": WINTER, "Completely Covered": WINTER,
+    "Travel Not Advised": NOT_ADVISED, "Impassable": CLOSED}
+# A straight road has few points, and a trip can use only its middle.
+MOST_KM_BETWEEN_POSITIONS = 0.25
 CRASH_WORDS = ("crash", "accident", "collision", "overturned", "fire")
 
 
@@ -30,12 +41,12 @@ class FeedDown(Exception):
     """The feed did not answer, or its answer makes no sense."""
 
 
-def download_features(url, open_url):
-    """Returns all features of a layer, page by page."""
+def download_features(url, open_url, where="1=1"):
+    """Returns the features of a layer that fit, page by page."""
     features = []
     for _page in range(MOST_PAGES):
         question = urllib.parse.urlencode({
-            "where": "1=1", "outFields": "*", "outSR": 4326, "f": "geojson",
+            "where": where, "outFields": "*", "outSR": 4326, "f": "geojson",
             "orderByFields": "OBJECTID", "resultOffset": len(features)})
         request = urllib.request.Request(f"{url}?{question}", headers={"User-Agent": USER_AGENT})
         with open_url(request, timeout=TIMEOUT_SECONDS) as response:
@@ -80,12 +91,29 @@ def flip(position):
     return round(latitude, 6), round(longitude, 6)
 
 
+def positions_between(start, end):
+    """Lists the start, and positions on the way to the end when that is far."""
+    pieces = max(1, math.ceil(km_between(*start, *end) / MOST_KM_BETWEEN_POSITIONS))
+    positions = []
+    for piece in range(pieces):
+        latitude = start[0] + (end[0] - start[0]) * piece / pieces
+        longitude = start[1] + (end[1] - start[1]) * piece / pieces
+        positions.append((round(latitude, 6), round(longitude, 6)))
+    return positions
+
+
 def line_positions(geometry):
-    """Lists the positions of a line with one part or more."""
+    """Lists positions all along a line with one part or more."""
     parts = geometry["coordinates"]
     if geometry["type"] == "LineString":
         parts = [parts]
-    return [flip(position) for part in parts for position in part]
+    positions = []
+    for part in parts:
+        points = [flip(position) for position in part]
+        for start, end in zip(points, points[1:]):
+            positions.extend(positions_between(start, end))
+        positions.append(points[-1])
+    return positions
 
 
 def lines_by_event(features):
@@ -129,12 +157,28 @@ def make_events(points, lines):
     return list(events.values())
 
 
+def make_winter_events(features):
+    """Makes an event for each part of a road with snow or ice."""
+    events = []
+    for feature in features:
+        fields = feature["properties"]
+        kind = WINTER_KINDS.get(fields["ROAD_CONDITION"])
+        if kind is None or not fields["ROUTE_NAME"] or feature["geometry"] is None:
+            continue
+        summary = fields["HL_PAVEMENT_CONDITION"] or fields["ROAD_CONDITION"]
+        positions = tuple(line_positions(feature["geometry"]))
+        events.append(RoadEvent(
+            f"winter-{fields['SEGMENT_ID']}", kind, fields["ROUTE_NAME"], "", summary, positions))
+    return events
+
+
 def fetch_events(open_url):
     """Downloads what happens on Iowa's roads now."""
     try:
         points = download_features(POINTS_URL, open_url)
         lines = download_features(LINES_URL, open_url)
-        events = make_events(points, lines)
+        winter = download_features(WINTER_URL, open_url, f"ROAD_CONDITION <> '{GOOD_WINTER_ROAD}'")
+        events = make_events(points, lines) + make_winter_events(winter)
     except (OSError, http.client.HTTPException, ValueError, KeyError, TypeError, AttributeError) as error:
         log("events_failed", state="IA", error=type(error).__name__)
         raise FeedDown() from None

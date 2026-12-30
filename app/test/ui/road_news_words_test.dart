@@ -26,6 +26,15 @@ void main() {
     expect(roadEventsText(const []), isNull);
   });
 
+  test('warns about winter roads', () {
+    final text = roadEventsText([
+      _event(RoadEventKind.winter, 'I-35'),
+      _event(RoadEventKind.notAdvised, 'US 20'),
+    ]);
+    expect(text, 'Travel not advised on US 20. Snow, ice or frost on I-35');
+    expect(RoadEventKind.byServerName('not_advised'), RoadEventKind.notAdvised);
+  });
+
   test('says what is not known', () {
     expect(routesNoteText(const RoadNews()), 'Without traffic and closures.');
     final news = RoadNews(isKnown: true, avoided: [_event(RoadEventKind.closed, 'Union Rd')]);

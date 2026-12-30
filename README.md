@@ -8,7 +8,7 @@ server works out every search and every route, so no company learns where you go
 can search for places and addresses around the middle of the map, and see one of them on it,
 with buttons to call it, open its website or share it. Directions show up to three ways to
 get there by car, on foot or by bike, without traffic yet. In Iowa they go around closed
-roads, and show crashes and roadwork on the way. During a trip, the app looks again every five
+roads, and show crashes, roadwork, snow and ice on the way. During a trip, the app looks again every five
 minutes. On Android, a trip from where you
 are can guide you: it shows and says each turn, and finds a new route when you leave the old
 one. Without a connection it follows the route on your phone and finds no new one.
@@ -97,7 +97,7 @@ The image writes its nginx config at start, so `/etc/nginx/conf.d` must be writa
 
 ## The monthly build
 
-`python -m kevinmaps.traffic.fetcher` downloads closures, crashes and roadwork for all of Iowa
+`python -m kevinmaps.traffic.fetcher` downloads closures, crashes, roadwork and winter roads for all of Iowa
 every five minutes, and hands them to the service on port 8090, or on
 `KEVINMAPS_TRAFFIC_PORT`. They are from the
 [Iowa DOT](https://iowadot.gov/travel-tools/iowa-511/511-data-feeds), under CC BY 4.0. Run it

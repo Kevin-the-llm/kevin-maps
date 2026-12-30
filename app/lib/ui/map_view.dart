@@ -292,7 +292,8 @@ class _MapViewState extends State<MapView> {
     // They changed in the meantime, and draw themselves.
     if (pin != widget.pin || choices != widget.choices || events != _eventsOnRoute) return;
     await controller.addCircles([
-      for (final event in events) _eventCircle(event, colors),
+      for (final event in events)
+        if (event.kind != RoadEventKind.winter) _eventCircle(event, colors),
       if (pin != null) _circle(pin, 10, colors),
       for (final choice in choices) _circle(choice, 16, colors),
     ]);
@@ -318,11 +319,11 @@ class _MapViewState extends State<MapView> {
   }
 
   CircleOptions _eventCircle(RoadEvent event, ColorScheme colors) {
-    final isClosed = event.kind == RoadEventKind.closed;
+    final isDangerous = event.kind.isDangerous;
     return CircleOptions(
       geometry: _latLng(event.point),
-      circleRadius: isClosed ? 9 : 6,
-      circleColor: _hexColor(isClosed ? colors.error : _eventColor),
+      circleRadius: isDangerous ? 9 : 6,
+      circleColor: _hexColor(isDangerous ? colors.error : _eventColor),
       circleStrokeColor: _hexColor(colors.surfaceContainerLowest),
       circleStrokeWidth: 2,
     );
