@@ -22,6 +22,7 @@ class TripMap(private val context: Context) {
 
     /** The map to save once the old one is gone, or null. */
     private var wantedMap: OfflineRegionDefinition? = null
+    private var isTripOver = false
 
     /**
      * Saves the tiles that [lines] cross, a GeoJSON MultiLineString.
@@ -30,6 +31,7 @@ class TripMap(private val context: Context) {
      * files first, so [style] goes there and the server doesn't need to have it.
      */
     fun save(styleAddress: String, style: String, lines: String) {
+        isTripOver = false
         maps.putResourceWithUrl(styleAddress, style.toByteArray(), 0, 0, "", false)
         wantedMap = OfflineGeometryRegionDefinition(
             styleAddress,
@@ -41,8 +43,9 @@ class TripMap(private val context: Context) {
         replaceSavedMap()
     }
 
-    /** Deletes the saved map. */
+    /** Deletes the saved map, and every tile that the map on the screen kept. */
     fun delete() {
+        isTripOver = true
         wantedMap = null
         replaceSavedMap()
     }
@@ -51,6 +54,7 @@ class TripMap(private val context: Context) {
         maps.listOfflineRegions(object : OfflineManager.ListOfflineRegionsCallback {
             override fun onList(offlineRegions: Array<OfflineRegion>?) {
                 offlineRegions?.forEach(::deleteMap)
+                if (isTripOver) deleteLooseTiles()
                 saveWantedMap()
             }
 
@@ -65,6 +69,19 @@ class TripMap(private val context: Context) {
 
             // The next trip tries again.
             override fun onError(error: String) = Unit
+        })
+    }
+
+    /**
+     * MapLibre keeps the tiles of a deleted map for other maps, so they have to go on their own.
+     * It does one thing after the other, so the map is gone by then.
+     */
+    private fun deleteLooseTiles() {
+        maps.clearAmbientCache(object : OfflineManager.FileSourceCallback {
+            override fun onSuccess() = Unit
+
+            // The end of the next trip tries again.
+            override fun onError(message: String) = Unit
         })
     }
 
