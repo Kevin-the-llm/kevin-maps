@@ -143,6 +143,19 @@ void main() {
     expect(guide.isMuted, isTrue);
   });
 
+  testWidgets('the map draws the route again only when it changes', (tester) async {
+    final guide = FakeTripGuide();
+    await _openTrip(tester, guide);
+    await _send(tester, guide, _going());
+    final drawnRoutes = _map(tester).routes;
+    await _send(tester, guide, _going());
+    expect(_map(tester).routes, same(drawnRoutes));
+
+    await _send(tester, guide, _going(isOffRoute: true));
+    expect(_map(tester).routes, isNot(same(drawnRoutes)));
+    await tester.pump(timeBetweenNewRoutes);
+  });
+
   testWidgets('a hand on the map stops following until asked again', (tester) async {
     final guide = FakeTripGuide();
     await _openTrip(tester, guide);

@@ -41,7 +41,9 @@ class TripScreen extends StatefulWidget {
 }
 
 class _TripScreenState extends State<TripScreen> {
-  late TripRoute _route = widget.route;
+  /// The one route of the trip. Always the same list until the route changes,
+  /// because the map draws a new list again.
+  late List<TripRoute> _routes = [widget.route];
   late final StreamSubscription<TripUpdate> _subscription;
 
   /// Null until the trip begins.
@@ -116,7 +118,7 @@ class _TripScreenState extends State<TripScreen> {
       );
       if (!mounted || _update?.phase != TripPhase.going) return;
       await widget.tripGuide.replaceRoute(routes.first);
-      if (mounted) setState(() => _route = routes.first);
+      if (mounted) setState(() => _routes = [routes.first]);
     } on NotHome {
       problem = 'No connection, so no new route.';
     } on SignInAgain {
@@ -200,7 +202,7 @@ class _TripScreenState extends State<TripScreen> {
         serverAddress: widget.serverAddress,
         pin: widget.destination.point,
         move: _move,
-        routes: [_route],
+        routes: _routes,
         showsMyLocation: true,
         onCenterChanged: (_) {},
         onMyLocation: (_) {},
