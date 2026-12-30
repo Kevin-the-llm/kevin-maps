@@ -13,6 +13,8 @@ import unittest
 
 from kevinmaps.api.auth import LoginCheckDown
 from kevinmaps.api.server import Services, make_api_server
+from kevinmaps.kevin.client import ScriptedKevin
+from kevinmaps.kevin.service import MapsKevin
 from kevinmaps.mapfile import add_tile, create_map_file, finish_map_file
 from kevinmaps.models import Person
 from kevinmaps.routes import NoRoute, RoutesDown
@@ -265,6 +267,19 @@ class ApiTest(unittest.TestCase):
         self.server.services.places = None
         status, body = self.ask("POST", "/v1/places/saved", SAVED_BAKERY)
         self.assertEqual((status, body["code"]), (503, "no_store"))
+
+    def test_kevin_says_what_a_sentence_means(self):
+        self.server.services.kevin = MapsKevin(ScriptedKevin("DO: go\nWHAT: none\nTO: my dentist\nMODE: none"))
+        status, body = self.ask("POST", "/v1/kevin/ask", {"sentence": "Take me to my dentist"})
+        self.assertEqual((status, body), (200, {"do": "go", "what": "", "to": "my dentist", "mode": ""}))
+        self.assertNotIn("dentist", self.wait_for_log("/v1/kevin/ask"))
+
+    def test_kevin_can_be_missing_or_busy(self):
+        self.assertEqual(self.ask("POST", "/v1/kevin/ask", {"sentence": "Gas"})[1]["code"], "kevin_busy")
+        self.server.services.kevin = MapsKevin(ScriptedKevin("I like gas."))
+        self.assertEqual(self.ask("POST", "/v1/kevin/ask", {"sentence": "Gas"})[1]["code"], "kevin_busy")
+        self.assertEqual(self.ask("POST", "/v1/kevin/ask", {"sentence": " "})[0], 400)
+        self.assertEqual(self.ask("POST", "/v1/kevin/ask", {"sentence": "Gas"}, token=None)[0], 401)
 
     def test_tile_comes_gzipped(self):
         self.build_map()

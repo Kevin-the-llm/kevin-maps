@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../data/maps_server.dart';
 import '../data/models.dart';
 import 'distance_words.dart';
+import 'duration_words.dart';
 import 'quick_searches.dart';
 
 /// Asks the server for places along the route.
@@ -133,16 +134,11 @@ class _AlongRoutePanelState extends State<AlongRoutePanel> {
               style: const TextStyle(fontSize: 16),
             ),
             trailing: Text(
-              _addedText(found.addedTime),
+              addedTimeText(found.addedTime),
               style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
             ),
           ),
       ],
     );
-  }
-
-  String _addedText(Duration addedTime) {
-    final minutes = (addedTime.inSeconds / 60).round();
-    return minutes == 0 ? 'On the way' : '+$minutes min';
   }
 }

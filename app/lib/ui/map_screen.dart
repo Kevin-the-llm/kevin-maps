@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../data/ask_kevin.dart';
+import '../data/kevin_api.dart';
 import '../data/location_access.dart';
 import '../data/models.dart';
 import '../data/my_places.dart';
@@ -9,7 +11,9 @@ import '../data/places_api.dart';
 import '../data/routes_api.dart';
 import '../data/search_api.dart';
 import '../data/trip_guide.dart';
+import 'ask_kevin_screen.dart';
 import 'directions_screen.dart';
+import 'kevin_mark.dart';
 import 'map_view.dart';
 import 'my_places_screen.dart';
 import 'place_card.dart';
@@ -26,6 +30,7 @@ class MapScreen extends StatefulWidget {
     required this.api,
     required this.routesApi,
     required this.placesApi,
+    required this.kevinApi,
     required this.serverAddress,
     required this.onSignOut,
     this.tripGuide,
@@ -36,6 +41,7 @@ class MapScreen extends StatefulWidget {
   final SearchApi api;
   final RoutesApi routesApi;
   final PlacesApi placesApi;
+  final KevinApi kevinApi;
 
   /// Where the map comes from. Null in the demo.
   final String? serverAddress;
@@ -115,13 +121,33 @@ class _MapScreenState extends State<MapScreen> {
         builder: (_) => SearchScreen(api: widget.api, myPlaces: _myPlaces, center: _center),
       ),
     );
-    if (place == null || !mounted) return;
+    if (place != null && mounted) _showPlace(place);
+  }
+
+  void _showPlace(FoundPlace place) {
     setState(() {
       _place = place;
       _move = MoveToPoint(place.point, _placeZoom);
       // The chosen place stays in view, unless they ask for their own again.
       _waitsForMyLocation = false;
     });
+  }
+
+  Future<void> _askKevin() async {
+    final askKevin = AskKevin(
+      kevinApi: widget.kevinApi,
+      searchApi: widget.api,
+      routesApi: widget.routesApi,
+      myPlaces: _myPlaces,
+      center: _center,
+      myLocation: _myLocation,
+    );
+    final result = await Navigator.of(context)
+        .push<KevinResult>(MaterialPageRoute(builder: (_) => AskKevinScreen(askKevin: askKevin)));
+    if (result == null || !mounted) return;
+    _showPlace(result.destination);
+    final choice = result.choice;
+    if (choice.isTrip) _openDirections(result.destination, mode: choice.mode, stop: choice.stop);
   }
 
   Future<void> _savePlace(FoundPlace place) async {
@@ -143,7 +169,7 @@ class _MapScreenState extends State<MapScreen> {
         .push<void>(MaterialPageRoute(builder: (_) => MyPlacesScreen(myPlaces: _myPlaces)));
   }
 
-  void _openDirections(FoundPlace place) {
+  void _openDirections(FoundPlace place, {TravelMode mode = TravelMode.drive, AddedStop? stop}) {
     final myLocation = _myLocation;
     final start = myLocation == null
         ? null
@@ -157,6 +183,8 @@ class _MapScreenState extends State<MapScreen> {
           serverAddress: widget.serverAddress,
           start: start,
           destination: TripEnd(name: place.name, point: place.point),
+          mode: mode,
+          stop: stop,
           showsMyLocation: _showsMyLocation,
           tripGuide: widget.tripGuide,
           buildMap: widget.buildMap,
@@ -220,6 +248,11 @@ class _MapScreenState extends State<MapScreen> {
           child: Row(
             children: [
               Expanded(child: _buildSearchButton(colors)),
+              IconButton(
+                tooltip: 'Ask Kevin',
+                onPressed: _askKevin,
+                icon: const KevinMark(size: 36),
+              ),
               _buildMenu(),
             ],
           ),
@@ -239,7 +272,7 @@ class _MapScreenState extends State<MapScreen> {
             Icon(Icons.search, color: colors.onSurfaceVariant),
             Expanded(
               child: Text(
-                'Search places and addresses',
+                'Search the map',
                 style: TextStyle(fontSize: 17, color: colors.onSurfaceVariant),
               ),
             ),

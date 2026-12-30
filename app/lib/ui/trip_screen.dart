@@ -22,18 +22,8 @@ const timeBetweenNewRoutes = Duration(seconds: 10);
 /// How much of the map's top the turn banner covers.
 const _coveredTop = 180.0;
 
-/// A stop on the way that the person added.
-class _AddedStop {
-  const _AddedStop({required this.point, required this.metersFromEnd});
-
-  final GeoPoint point;
-
-  /// How far before the destination it comes. Stays the same as the trip goes on.
-  final double metersFromEnd;
-}
-
 /// Makes the stops of a new route from the ones still to come.
-typedef _ChangeStops = List<_AddedStop> Function(List<_AddedStop> stops);
+typedef _ChangeStops = List<AddedStop> Function(List<AddedStop> stops);
 
 /// A trip in progress: the next turn, the map around the person, and the time.
 class TripScreen extends StatefulWidget {
@@ -46,6 +36,7 @@ class TripScreen extends StatefulWidget {
     required this.route,
     required this.destination,
     required this.mode,
+    this.stop,
     required this.buildMap,
   });
 
@@ -56,6 +47,9 @@ class TripScreen extends StatefulWidget {
   final TripRoute route;
   final TripEnd destination;
   final TravelMode mode;
+
+  /// A stop that [route] already has, or null.
+  final AddedStop? stop;
   final BuildMap buildMap;
 
   @override
@@ -80,7 +74,7 @@ class _TripScreenState extends State<TripScreen> {
   Timer? _newRoutePause;
 
   /// The added stops still to come, in the order of the trip.
-  List<_AddedStop> _stops = [];
+  late List<AddedStop> _stops = [?widget.stop];
 
   /// Ends when the last change of the route is done.
   Future<void> _lastRouteChange = Future.value();
@@ -248,7 +242,11 @@ class _TripScreenState extends State<TripScreen> {
   Future<void> _addStop(PlaceAhead found) async {
     final update = _update!;
     final metersFromEnd = update.metersLeft - found.place.distanceKm * 1000;
-    final newStop = _AddedStop(point: found.place.point, metersFromEnd: metersFromEnd);
+    final newStop = AddedStop(
+      name: found.place.name,
+      point: found.place.point,
+      metersFromEnd: metersFromEnd,
+    );
     _closeSearch();
     final problem = await _changeRoute((stops) => _withStop(stops, newStop));
     if (!mounted) return;
@@ -265,13 +263,13 @@ class _TripScreenState extends State<TripScreen> {
   }
 
   /// Puts [newStop] where the trip reaches it.
-  List<_AddedStop> _withStop(List<_AddedStop> stops, _AddedStop newStop) {
+  List<AddedStop> _withStop(List<AddedStop> stops, AddedStop newStop) {
     final allStops = [...stops, newStop];
     allStops.sort((a, b) => b.metersFromEnd.compareTo(a.metersFromEnd));
     return allStops;
   }
 
-  Future<void> _removeStop(_AddedStop stop) async {
+  Future<void> _removeStop(AddedStop stop) async {
     // The person can have passed it, or arrived.
     if (!_stops.contains(stop)) return;
     final problem = await _changeRoute((stops) => [...stops]..remove(stop));

@@ -3,6 +3,7 @@ import 'package:kevin_sign_in/kevin_sign_in.dart';
 import 'package:kevinmaps/data/demo_places_api.dart';
 import 'package:kevinmaps/data/demo_routes_api.dart';
 import 'package:kevinmaps/data/demo_search_api.dart';
+import 'package:kevinmaps/data/kevin_api.dart';
 import 'package:kevinmaps/data/models.dart';
 import 'package:kevinmaps/data/search_api.dart';
 import 'package:kevinmaps/ui/map_screen.dart';
@@ -10,6 +11,7 @@ import 'package:kevinmaps/ui/map_view.dart';
 import 'package:kevinmaps/ui/search_screen.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../data/ask_kevin_test.dart' show FixedKevinApi;
 import 'fake_map.dart';
 
 const _home = GeoPoint(42.03, -93.63);
@@ -27,6 +29,7 @@ Future<void> _openMap(
   WidgetTester tester,
   FakeLocationAccess locationAccess, {
   SearchApi api = const DemoSearchApi(),
+  KevinApi kevinApi = const DemoKevinApi(),
 }) async {
   await tester.pumpWidget(
     MaterialApp(
@@ -34,6 +37,7 @@ Future<void> _openMap(
         api: api,
         routesApi: const DemoRoutesApi(),
         placesApi: DemoPlacesApi(),
+        kevinApi: kevinApi,
         serverAddress: null,
         onSignOut: (_) {},
         buildMap: FakeMap.new,
@@ -52,14 +56,53 @@ Future<void> _tapLocate(WidgetTester tester) async {
 }
 
 Future<void> _searchFor(WidgetTester tester, String text) async {
-  await tester.tap(find.text('Search places and addresses'));
+  await tester.tap(find.text('Search the map'));
   await tester.pumpAndSettle();
   await tester.enterText(find.byType(TextField), text);
   await tester.pump(searchDelay);
   await tester.pumpAndSettle();
 }
 
+Future<void> _askKevin(WidgetTester tester, String sentence) async {
+  await tester.tap(find.byTooltip('Ask Kevin'));
+  await tester.pumpAndSettle();
+  await tester.enterText(find.byType(TextField), sentence);
+  await tester.testTextInput.receiveAction(TextInputAction.send);
+  await tester.pumpAndSettle();
+}
+
 void main() {
+  testWidgets('a place that Kevin found shows on the map', (tester) async {
+    await _openMap(tester, FakeLocationAccess());
+    await _askKevin(tester, 'coffee');
+    await tester.tap(find.text('Cedar Creek Coffee'));
+    await tester.pumpAndSettle();
+    expect(_map(tester).pin, isNotNull);
+    expect(find.byTooltip('Close'), findsOneWidget);
+  });
+
+  testWidgets('a trip that Kevin found opens the directions with its stop', (tester) async {
+    const wish = KevinWish(job: KevinJob.along, what: 'gas', destination: 'bakery');
+    await _openMap(
+      tester,
+      FakeLocationAccess(wasAllowed: true),
+      kevinApi: const FixedKevinApi(wish),
+    );
+    _map(tester).onMyLocation(_home);
+    await _askKevin(tester, 'Gas on the way to the bakery');
+    expect(find.text('+2 min'), findsOneWidget);
+    await tester.tap(find.text('Riverside Gas'));
+    await tester.pumpAndSettle();
+    expect(find.text('With a stop at Riverside Gas'), findsOneWidget);
+    expect(_map(tester).choices, hasLength(1));
+
+    await tester.tap(find.byTooltip('Remove the stop'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('With a stop'), findsNothing);
+    expect(_map(tester).choices, isEmpty);
+    expect(find.text('Elm Street'), findsOneWidget);
+  });
+
   testWidgets('the search closes when the login ends, so sign-in can show', (tester) async {
     await _openMap(tester, FakeLocationAccess(), api: SignedOutSearchApi());
     await _searchFor(tester, 'coffee');
@@ -135,7 +178,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Saved.'), findsOneWidget);
 
-    await tester.tap(find.text('Search places and addresses'));
+    await tester.tap(find.text('Search the map'));
     await tester.pumpAndSettle();
     expect(find.text('Home'), findsOneWidget);
     // The search from before.

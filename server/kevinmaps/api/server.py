@@ -16,6 +16,7 @@ from kevinmaps.api.auth import LibreChatAuth, LoginCheckDown
 from kevinmaps.api.calls import ROUTES, FileAnswer
 from kevinmaps.api.errors import ApiError, bad_request, login_check_down, not_found, sign_in_again
 from kevinmaps.api.routing import find_route
+from kevinmaps.kevin.service import MapsKevin
 from kevinmaps.logjson import hide_id, log
 from kevinmaps.routes import ValhallaRoutes
 from kevinmaps.store.places import PlaceStore
@@ -37,6 +38,8 @@ class Services:
     routes: ValhallaRoutes | None = None
     # None until the home has a key for it.
     places: PlaceStore | None = None
+    # None until the home has a login for Kevin.
+    kevin: MapsKevin | None = None
 
 
 class LimitedServer(ThreadingHTTPServer):

@@ -6,6 +6,8 @@ import threading
 
 from kevinmaps.api.auth import LibreChatAuth, open_without_redirects, parse_owners
 from kevinmaps.api.server import Services, make_api_server
+from kevinmaps.kevin.client import LibreChatKevin
+from kevinmaps.kevin.service import MapsKevin
 from kevinmaps.logjson import log
 from kevinmaps.routes import ValhallaRoutes
 from kevinmaps.store.crypto import KEY_SETTING, Keyring
@@ -42,6 +44,17 @@ def make_place_store(environment):
     return PlaceStore(path, Keyring.from_environment(environment))
 
 
+def make_kevin(environment):
+    """Makes what asks Kevin, or returns None without a login for him."""
+    email = environment.get("KEVINMAPS_LIBRECHAT_EMAIL")
+    password = environment.get("KEVINMAPS_LIBRECHAT_PASSWORD")
+    if not email or not password:
+        return None
+    ca_file = environment.get("KEVINMAPS_CA_FILE") or None
+    open_url = open_without_redirects(ca_file)
+    return MapsKevin(LibreChatKevin(environment["KEVINMAPS_CHAT_URL"], email, password, open_url))
+
+
 def make_services(environment):
     """Makes everything the calls use, from the environment's settings."""
     return Services(
@@ -49,7 +62,8 @@ def make_services(environment):
         search_file=environment.get("KEVINMAPS_SEARCH_FILE") or DEFAULT_SEARCH_FILE,
         map_file=environment.get("KEVINMAPS_MAP_FILE") or DEFAULT_MAP_FILE,
         routes=make_routes(environment),
-        places=make_place_store(environment))
+        places=make_place_store(environment),
+        kevin=make_kevin(environment))
 
 
 def main():

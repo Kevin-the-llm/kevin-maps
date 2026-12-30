@@ -1,0 +1,156 @@
+import 'kevin_api.dart';
+import 'models.dart';
+import 'my_places.dart';
+import 'places_api.dart';
+import 'route_ahead.dart';
+import 'routes_api.dart';
+import 'search_api.dart';
+
+/// What a tap on a place of an answer does: show it, or go there.
+class KevinChoice {
+  const KevinChoice({
+    required this.place,
+    this.addedTime,
+    this.isTrip = false,
+    this.stop,
+    this.mode = TravelMode.drive,
+  });
+
+  /// The place in the list. For a stop on the way, [stop] is the same place.
+  final FoundPlace place;
+
+  /// How much longer the trip takes with it. Null for the other jobs.
+  final Duration? addedTime;
+
+  /// Whether the person asked for a trip, and not only for the place.
+  final bool isTrip;
+  final AddedStop? stop;
+  final TravelMode mode;
+}
+
+/// What the app says, and the places it found.
+class KevinAnswer {
+  const KevinAnswer(this.words, {this.choices = const [], this.destination});
+
+  final String words;
+  final List<KevinChoice> choices;
+
+  /// Where a trip with a stop goes. Null when the choice itself is the place.
+  final FoundPlace? destination;
+}
+
+/// Does what Kevin understood, with the app's own search and directions. So every
+/// place, distance and time comes from the map, and none from Kevin.
+class AskKevin {
+  const AskKevin({
+    required this.kevinApi,
+    required this.searchApi,
+    required this.routesApi,
+    required this.myPlaces,
+    required this.center,
+    required this.myLocation,
+  });
+
+  final KevinApi kevinApi;
+  final SearchApi searchApi;
+  final RoutesApi routesApi;
+  final MyPlaces myPlaces;
+
+  /// The middle of the map, which the search looks around.
+  final GeoPoint center;
+
+  /// Null when the app doesn't know where the person is.
+  final GeoPoint? myLocation;
+
+  /// Throws the same as the servers' calls.
+  Future<KevinAnswer> ask(String sentence) async {
+    final wish = await kevinApi.read(sentence);
+    return switch (wish.job) {
+      KevinJob.find => _find(wish),
+      KevinJob.along => _findAlong(wish),
+      KevinJob.go => _go(wish),
+      KevinJob.nothing => const KevinAnswer('I can only find places and plan trips here.'),
+    };
+  }
+
+  Future<KevinAnswer> _find(KevinWish wish) async {
+    final places = await searchApi.search(wish.what, myLocation ?? center);
+    if (places.isEmpty) return KevinAnswer('I found nothing for “${wish.what}”.');
+    return KevinAnswer(
+      'This is what I found for “${wish.what}”.',
+      choices: [for (final place in places) KevinChoice(place: place)],
+    );
+  }
+
+  Future<KevinAnswer> _go(KevinWish wish) async {
+    final destination = await _findDestination(wish.destination);
+    if (destination == null) return KevinAnswer(_notFoundWords(wish.destination));
+    return KevinAnswer(
+      'Is this the right place?',
+      choices: [KevinChoice(place: destination, isTrip: true, mode: wish.mode ?? TravelMode.drive)],
+    );
+  }
+
+  Future<KevinAnswer> _findAlong(KevinWish wish) async {
+    final start = myLocation;
+    if (start == null) {
+      return const KevinAnswer(
+        'I need to know where you are for that. Tap “Show where I am” first.',
+      );
+    }
+    if (wish.destination.isEmpty) {
+      return KevinAnswer('Where are you going? Say it like “${wish.what} on the way home”.');
+    }
+    final destination = await _findDestination(wish.destination);
+    if (destination == null) return KevinAnswer(_notFoundWords(wish.destination));
+    final mode = wish.mode ?? TravelMode.drive;
+    final routes = await routesApi.findRoutes(start, destination.point, mode);
+    final route = routes.first;
+    final points = routeAhead(route.points, start, double.infinity);
+    final places = await searchApi.searchAlong(wish.what, points, mode);
+    final way = 'on the way to ${destination.name}';
+    if (places.isEmpty) return KevinAnswer('I found no “${wish.what}” $way.');
+    return KevinAnswer(
+      'This is $way.',
+      destination: destination,
+      choices: [
+        for (final found in places)
+          KevinChoice(
+            place: found.place,
+            addedTime: found.addedTime,
+            isTrip: true,
+            mode: mode,
+            stop: AddedStop(
+              name: found.place.name,
+              point: found.place.point,
+              metersFromEnd: (route.distanceKm - found.place.distanceKm) * 1000,
+            ),
+          ),
+      ],
+    );
+  }
+
+  /// Looks in the person's own places first, because "work" means theirs.
+  Future<FoundPlace?> _findDestination(String words) async {
+    final wanted = _withoutSmallWords(words);
+    for (final saved in myPlaces.saved) {
+      if (_withoutSmallWords(saved.title) == wanted) return saved.place.named(saved.title);
+    }
+    // Some shop is called "Home", and that is never the one.
+    if (_isLabel(wanted)) return null;
+    final places = await searchApi.search(wanted, myLocation ?? center);
+    return places.isEmpty ? null : places.first;
+  }
+
+  String _notFoundWords(String destination) {
+    if (_isLabel(_withoutSmallWords(destination))) {
+      return "I don't know where that is yet. Find it on the map, tap Save and choose it there.";
+    }
+    return 'I can’t find “$destination” on the map.';
+  }
+
+  bool _isLabel(String words) => words == PlaceLabel.home.name || words == PlaceLabel.work.name;
+
+  String _withoutSmallWords(String text) =>
+      text.toLowerCase().replaceFirst(RegExp('^(my|the) '), '').trim();
+}
