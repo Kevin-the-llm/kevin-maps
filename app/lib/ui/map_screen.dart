@@ -10,6 +10,7 @@ import '../data/my_places.dart';
 import '../data/places_api.dart';
 import '../data/routes_api.dart';
 import '../data/search_api.dart';
+import '../data/sentence_recorder.dart';
 import '../data/trip_guide.dart';
 import 'ask_kevin_screen.dart';
 import 'directions_screen.dart';
@@ -34,6 +35,7 @@ class MapScreen extends StatefulWidget {
     required this.serverAddress,
     required this.onSignOut,
     this.tripGuide,
+    this.recorder,
     this.buildMap = MapView.new,
     this.locationAccess = const DeviceLocationAccess(),
   });
@@ -49,6 +51,9 @@ class MapScreen extends StatefulWidget {
 
   /// Null where the app can't guide a trip: on the website and in the demo.
   final TripGuide? tripGuide;
+
+  /// Null where people can only type to Kevin: on the website and in the demo.
+  final SentenceRecorder? recorder;
   final BuildMap buildMap;
   final LocationAccess locationAccess;
 
@@ -142,8 +147,11 @@ class _MapScreenState extends State<MapScreen> {
       center: _center,
       myLocation: _myLocation,
     );
-    final result = await Navigator.of(context)
-        .push<KevinResult>(MaterialPageRoute(builder: (_) => AskKevinScreen(askKevin: askKevin)));
+    final result = await Navigator.of(context).push<KevinResult>(
+      MaterialPageRoute(
+        builder: (_) => AskKevinScreen(askKevin: askKevin, recorder: widget.recorder),
+      ),
+    );
     if (result == null || !mounted) return;
     _showPlace(result.destination);
     final choice = result.choice;

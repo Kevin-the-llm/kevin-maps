@@ -16,6 +16,7 @@ from kevinmaps.api.auth import LibreChatAuth, LoginCheckDown
 from kevinmaps.api.calls import ROUTES, FileAnswer
 from kevinmaps.api.errors import ApiError, bad_request, login_check_down, not_found, sign_in_again
 from kevinmaps.api.routing import find_route
+from kevinmaps.kevin.ears import HomeEars
 from kevinmaps.kevin.service import MapsKevin
 from kevinmaps.logjson import hide_id, log
 from kevinmaps.routes import ValhallaRoutes
@@ -43,6 +44,8 @@ class Services:
     kevin: MapsKevin | None = None
     # None until the home fetches road news.
     road_news: RoadNews | None = None
+    # None until the home has a speech program.
+    ears: HomeEars | None = None
 
 
 class LimitedServer(ThreadingHTTPServer):
@@ -93,6 +96,7 @@ class ApiRequest(BaseHTTPRequestHandler):
         """Answers the request, whatever goes wrong, and records it."""
         started_at = time.monotonic()
         self.person = None
+        self.token = None
         self.status = 500
         path = urllib.parse.urlsplit(self.path).path
         route, self.path_values = find_route(ROUTES, self.command, path)
@@ -126,7 +130,8 @@ class ApiRequest(BaseHTTPRequestHandler):
         if scheme != "Bearer":
             raise sign_in_again()
         try:
-            self.person = self.server.services.auth.person_for(token.strip())
+            self.token = token.strip()
+            self.person = self.server.services.auth.person_for(self.token)
         except LoginCheckDown:
             raise login_check_down() from None
         if self.person is None:

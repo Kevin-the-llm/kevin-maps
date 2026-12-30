@@ -1,3 +1,6 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
 import 'maps_server.dart';
 import 'routes_api.dart';
 
@@ -40,6 +43,9 @@ class KevinWish {
 abstract class KevinApi {
   /// Throws ServerRefused, or NotHome when the server can't be reached.
   Future<KevinWish> read(String sentence);
+
+  /// Returns the words in a .wav file, or none. Throws like [read].
+  Future<String> hear(Uint8List sound);
 }
 
 /// The real Kevin, through the maps server.
@@ -51,6 +57,11 @@ class HttpKevinApi implements KevinApi {
   @override
   Future<KevinWish> read(String sentence) =>
       server.ask('/v1/kevin/ask', {'sentence': sentence}, KevinWish.fromJson);
+
+  @override
+  Future<String> hear(Uint8List sound) => server.ask('/v1/kevin/hear', {
+    'sound': base64Encode(sound),
+  }, (answer) => answer['text'] as String);
 }
 
 /// The demo has no Kevin, so it searches for the sentence itself.
@@ -59,4 +70,7 @@ class DemoKevinApi implements KevinApi {
 
   @override
   Future<KevinWish> read(String sentence) async => KevinWish(job: KevinJob.find, what: sentence);
+
+  @override
+  Future<String> hear(Uint8List sound) async => '';
 }

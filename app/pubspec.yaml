@@ -21,6 +21,8 @@ dependencies:
   maplibre_gl: ^0.28.2
   material_ui: ^1.1.0
   permission_handler: ^13.1.1
+  # Records a sentence for Kevin.
+  record: ^7.2.0
   share_plus: ^13.3.1
   url_launcher: ^6.3.3
 

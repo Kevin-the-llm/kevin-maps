@@ -7,6 +7,7 @@ import threading
 from kevinmaps.api.auth import LibreChatAuth, open_without_redirects, parse_owners
 from kevinmaps.api.server import Services, make_api_server
 from kevinmaps.kevin.client import LibreChatKevin
+from kevinmaps.kevin.ears import HomeEars
 from kevinmaps.kevin.service import MapsKevin
 from kevinmaps.logjson import log
 from kevinmaps.routes import ValhallaRoutes
@@ -64,6 +65,14 @@ def make_kevin(environment):
     return MapsKevin(LibreChatKevin(environment["KEVINMAPS_CHAT_URL"], email, password, open_url))
 
 
+def make_ears(environment):
+    """Makes what hears for Kevin, or returns None without a speech program."""
+    voice_url = environment.get("KEVINMAPS_VOICE_URL")
+    if not voice_url:
+        return None
+    return HomeEars(voice_url, open_without_redirects())
+
+
 def make_services(environment):
     """Makes everything the calls use, from the environment's settings."""
     return Services(
@@ -73,7 +82,8 @@ def make_services(environment):
         routes=make_routes(environment),
         places=make_place_store(environment),
         kevin=make_kevin(environment),
-        road_news=make_road_news(environment))
+        road_news=make_road_news(environment),
+        ears=make_ears(environment))
 
 
 def main():
