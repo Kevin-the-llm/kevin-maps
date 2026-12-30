@@ -1,9 +1,13 @@
+import 'dart:async';
+import 'dart:typed_data';
+
 import 'package:kevin_sign_in/kevin_sign_in.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../data/ask_kevin.dart';
 import '../data/maps_server.dart';
 import '../data/models.dart';
+import '../data/sentence_recorder.dart';
 import 'close_for_sign_in.dart';
 import 'duration_words.dart';
 import 'kevin_mark.dart';
@@ -18,9 +22,12 @@ const _examples = ['Take me home', 'Coffee on the way to work', 'Find a park'];
 /// One sentence to Kevin, and what the app found for it. Closes with the
 /// [KevinResult] that the person chose.
 class AskKevinScreen extends StatefulWidget {
-  const AskKevinScreen({super.key, required this.askKevin});
+  const AskKevinScreen({super.key, required this.askKevin, this.recorder});
 
   final AskKevin askKevin;
+
+  /// Null when the person can only type.
+  final SentenceRecorder? recorder;
 
   @override
   State<AskKevinScreen> createState() => _AskKevinScreenState();
@@ -37,18 +44,61 @@ class KevinResult {
 class _AskKevinScreenState extends State<AskKevinScreen> {
   final _textController = TextEditingController();
   bool _isWaiting = false;
+  bool _isListening = false;
   KevinAnswer? _answer;
   String? _problem;
 
   @override
   void dispose() {
+    unawaited(widget.recorder?.stop());
     _textController.dispose();
     super.dispose();
   }
 
   Future<void> _ask() async {
     final sentence = _textController.text.trim();
-    if (sentence.isEmpty || _isWaiting) return;
+    if (sentence.isEmpty) return;
+    await _waitFor(() => widget.askKevin.ask(sentence));
+  }
+
+  /// Records a sentence and asks it. A second tap ends the sentence.
+  Future<void> _listen() async {
+    if (_isListening) return await widget.recorder!.stop();
+    FocusScope.of(context).unfocus();
+    setState(() {
+      _isListening = true;
+      _answer = null;
+      _problem = null;
+    });
+    Uint8List? sound;
+    String? problem;
+    try {
+      sound = await widget.recorder!.record();
+      if (sound == null) problem = "I didn't hear anything. Tap the microphone to try again.";
+    } on NoMicrophone {
+      problem = "I can't use the microphone. You can type it, or allow it in the phone's settings.";
+    }
+    if (!mounted) return;
+    setState(() {
+      _isListening = false;
+      _problem = problem;
+    });
+    if (sound != null) await _waitFor(() => _askSpoken(sound!));
+  }
+
+  /// Shows the words that Kevin heard, so that the person can correct them.
+  Future<KevinAnswer> _askSpoken(Uint8List sound) async {
+    final sentence = await widget.askKevin.hear(sound);
+    if (sentence.isEmpty) {
+      return const KevinAnswer("I didn't understand that. Please say it again.");
+    }
+    if (mounted) _textController.text = sentence;
+    return widget.askKevin.ask(sentence);
+  }
+
+  /// Shows what [ask] returns, or why it didn't work.
+  Future<void> _waitFor(Future<KevinAnswer> Function() ask) async {
+    if (_isWaiting) return;
     setState(() {
       _isWaiting = true;
       _answer = null;
@@ -57,7 +107,7 @@ class _AskKevinScreenState extends State<AskKevinScreen> {
     KevinAnswer? answer;
     String? problem;
     try {
-      answer = await widget.askKevin.ask(sentence);
+      answer = await ask();
     } on SignInAgain {
       if (mounted) closeForSignIn(context);
       return;
@@ -100,7 +150,10 @@ class _AskKevinScreenState extends State<AskKevinScreen> {
                     children: _buildAnswer(),
                   ),
                 ),
-                Padding(padding: const EdgeInsets.fromLTRB(16, 4, 16, 16), child: _buildField()),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+                  child: _buildFieldAndMicrophone(),
+                ),
               ],
             ),
           ),
@@ -111,6 +164,7 @@ class _AskKevinScreenState extends State<AskKevinScreen> {
 
   List<Widget> _buildAnswer() {
     final answer = _answer;
+    if (_isListening) return [_buildWords("I'm listening.")];
     if (_isWaiting) return [_buildWords('One moment.'), const LinearProgressIndicator()];
     if (answer == null) return [_buildWords(_problem ?? 'What do you need?'), _buildExamples()];
     return [
@@ -156,10 +210,29 @@ class _AskKevinScreenState extends State<AskKevinScreen> {
     );
   }
 
+  Widget _buildFieldAndMicrophone() {
+    if (widget.recorder == null) return _buildField();
+    return Row(
+      spacing: 8,
+      children: [
+        Expanded(child: _buildField()),
+        IconButton.filled(
+          tooltip: _isListening ? 'Stop listening' : 'Say it',
+          iconSize: 28,
+          padding: const EdgeInsets.all(12),
+          onPressed: _isWaiting ? null : _listen,
+          icon: Icon(_isListening ? Icons.stop : Icons.mic),
+        ),
+      ],
+    );
+  }
+
   Widget _buildField() {
     return TextField(
       controller: _textController,
-      autofocus: true,
+      // With a microphone the keyboard would only cover the answer.
+      autofocus: widget.recorder == null,
+      enabled: !_isListening,
       maxLength: _maxSentenceLength,
       textInputAction: TextInputAction.send,
       textCapitalization: TextCapitalization.sentences,

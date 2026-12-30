@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'kevin_api.dart';
 import 'models.dart';
 import 'my_places.dart';
@@ -61,6 +63,9 @@ class AskKevin {
 
   /// Null when the app doesn't know where the person is.
   final GeoPoint? myLocation;
+
+  /// Returns the words of a recorded sentence. Throws like [ask].
+  Future<String> hear(Uint8List sound) => kevinApi.hear(sound);
 
   /// Throws the same as the servers' calls.
   Future<KevinAnswer> ask(String sentence) async {

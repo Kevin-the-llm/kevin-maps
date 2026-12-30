@@ -14,6 +14,7 @@ import '../data/phone_trip_guide.dart';
 import '../data/places_api.dart';
 import '../data/routes_api.dart';
 import '../data/search_api.dart';
+import '../data/sentence_recorder.dart';
 import '../data/trip_guide.dart';
 import 'look.dart';
 import 'map_screen.dart';
@@ -57,6 +58,7 @@ class KevinApp extends StatelessWidget {
             HttpKevinApi(server),
             session.serviceAddress,
             tripGuide: phoneTripGuide(session.serviceAddress),
+            recorder: phoneSentenceRecorder(),
           );
         },
         buildDemo: (context) => _buildFirstScreen(
@@ -77,6 +79,7 @@ class KevinApp extends StatelessWidget {
     KevinApi kevinApi,
     String? serverAddress, {
     TripGuide? tripGuide,
+    SentenceRecorder? recorder,
   }) {
     return MapScreen(
       api: api,
@@ -85,6 +88,7 @@ class KevinApp extends StatelessWidget {
       kevinApi: kevinApi,
       serverAddress: serverAddress,
       tripGuide: tripGuide,
+      recorder: recorder,
       buildMap: buildMap,
       locationAccess: locationAccess,
       onSignOut: (context) => askToSignOut(context, signIn),

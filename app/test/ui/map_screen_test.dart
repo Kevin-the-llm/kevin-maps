@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'dart:typed_data';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kevin_sign_in/kevin_sign_in.dart';
 import 'package:kevinmaps/data/demo_places_api.dart';
@@ -6,6 +9,7 @@ import 'package:kevinmaps/data/demo_search_api.dart';
 import 'package:kevinmaps/data/kevin_api.dart';
 import 'package:kevinmaps/data/models.dart';
 import 'package:kevinmaps/data/search_api.dart';
+import 'package:kevinmaps/data/sentence_recorder.dart';
 import 'package:kevinmaps/ui/map_screen.dart';
 import 'package:kevinmaps/ui/map_view.dart';
 import 'package:kevinmaps/ui/search_screen.dart';
@@ -25,11 +29,39 @@ class SignedOutSearchApi implements SearchApi {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
+/// The test ends the sentence.
+class FakeRecorder implements SentenceRecorder {
+  final _sentence = Completer<Uint8List?>();
+  bool isStopped = false;
+
+  void hear(Uint8List? sound) => _sentence.complete(sound);
+
+  @override
+  Future<Uint8List?> record() => _sentence.future;
+
+  @override
+  Future<void> stop() async => isStopped = true;
+}
+
+/// Has no microphone.
+class RefusedRecorder extends FakeRecorder {
+  @override
+  Future<Uint8List?> record() async => throw const NoMicrophone();
+}
+
+Future<void> _startToSpeak(WidgetTester tester) async {
+  await tester.tap(find.byTooltip('Ask Kevin'));
+  await tester.pumpAndSettle();
+  await tester.tap(find.byTooltip('Say it'));
+  await tester.pump();
+}
+
 Future<void> _openMap(
   WidgetTester tester,
   FakeLocationAccess locationAccess, {
   SearchApi api = const DemoSearchApi(),
   KevinApi kevinApi = const DemoKevinApi(),
+  SentenceRecorder? recorder,
 }) async {
   await tester.pumpWidget(
     MaterialApp(
@@ -39,6 +71,7 @@ Future<void> _openMap(
         placesApi: DemoPlacesApi(),
         kevinApi: kevinApi,
         serverAddress: null,
+        recorder: recorder,
         onSignOut: (_) {},
         buildMap: FakeMap.new,
         locationAccess: locationAccess,
@@ -101,6 +134,41 @@ void main() {
     expect(find.textContaining('With a stop'), findsNothing);
     expect(_map(tester).choices, isEmpty);
     expect(find.text('Elm Street'), findsOneWidget);
+  });
+
+  testWidgets('a spoken sentence shows its words and is asked', (tester) async {
+    const wish = KevinWish(job: KevinJob.find, what: 'coffee');
+    final recorder = FakeRecorder();
+    const kevinApi = FixedKevinApi(wish, heard: 'Find some coffee.');
+    await _openMap(tester, FakeLocationAccess(), kevinApi: kevinApi, recorder: recorder);
+    await _startToSpeak(tester);
+    expect(find.text("I'm listening."), findsOneWidget);
+    await tester.tap(find.byTooltip('Stop listening'));
+    expect(recorder.isStopped, isTrue);
+    recorder.hear(Uint8List(44));
+    await tester.pumpAndSettle();
+    expect(find.text('Find some coffee.'), findsOneWidget);
+    expect(find.text('Cedar Creek Coffee'), findsOneWidget);
+  });
+
+  testWidgets('says why it heard nothing', (tester) async {
+    final recorder = FakeRecorder();
+    await _openMap(tester, FakeLocationAccess(), recorder: recorder);
+    await _startToSpeak(tester);
+    recorder.hear(null);
+    await tester.pumpAndSettle();
+    expect(find.textContaining("I didn't hear anything"), findsOneWidget);
+  });
+
+  testWidgets('without the microphone the person can still type', (tester) async {
+    await _openMap(tester, FakeLocationAccess(), recorder: RefusedRecorder());
+    await _startToSpeak(tester);
+    await tester.pumpAndSettle();
+    expect(find.textContaining("I can't use the microphone"), findsOneWidget);
+    await tester.enterText(find.byType(TextField), 'coffee');
+    await tester.testTextInput.receiveAction(TextInputAction.send);
+    await tester.pumpAndSettle();
+    expect(find.text('Cedar Creek Coffee'), findsOneWidget);
   });
 
   testWidgets('the search closes when the login ends, so sign-in can show', (tester) async {

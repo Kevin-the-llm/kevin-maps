@@ -1,5 +1,6 @@
 """The API, asked over HTTP as the app does."""
 
+import base64
 import contextlib
 import http.client
 import io
@@ -13,6 +14,7 @@ import unittest
 
 from kevinmaps.api.auth import LoginCheckDown
 from kevinmaps.api.server import Services, make_api_server
+from kevinmaps.kevin import KevinBusy
 from kevinmaps.kevin.client import ScriptedKevin
 from kevinmaps.kevin.service import MapsKevin
 from kevinmaps.mapfile import add_tile, create_map_file, finish_map_file
@@ -76,6 +78,20 @@ class FakeRoadNews:
 
     def events(self):
         return self.road_events
+
+
+class FakeEars:
+    """Hears the same words in every recording, or nothing when there are none."""
+
+    def __init__(self, words):
+        self.words = words
+        self.asked = []
+
+    def hear(self, sound, token):
+        self.asked.append((sound, token))
+        if self.words is None:
+            raise KevinBusy("no speech program")
+        return self.words
 
 
 class FakeAuth:
@@ -336,6 +352,23 @@ class ApiTest(unittest.TestCase):
         status, body = self.ask("POST", "/v1/kevin/ask", {"sentence": "Take me to my dentist"})
         self.assertEqual((status, body), (200, {"do": "go", "what": "", "to": "my dentist", "mode": ""}))
         self.assertNotIn("dentist", self.wait_for_log("/v1/kevin/ask"))
+
+    def test_kevin_hears_a_sentence(self):
+        recording = b"RIFF" + bytes(300 * 1024)
+        question = {"sound": base64.b64encode(recording).decode()}
+        self.assertEqual(self.ask("POST", "/v1/kevin/hear", question)[0], 503)
+        ears = FakeEars("Take me to my dentist")
+        self.server.services.ears = ears
+        answer = self.ask("POST", "/v1/kevin/hear", question)
+        self.assertEqual(answer, (200, {"text": "Take me to my dentist"}))
+        self.assertEqual(ears.asked, [(recording, "good")])
+        self.assertNotIn("dentist", self.wait_for_log("/v1/kevin/hear"))
+        self.assertEqual(self.ask("POST", "/v1/kevin/hear", question, token=None)[0], 401)
+        self.server.services.ears = FakeEars(None)
+        self.assertEqual(self.ask("POST", "/v1/kevin/hear", question)[1]["code"], "kevin_busy")
+        too_long = base64.b64encode(b"RIFF" + bytes(640 * 1024)).decode()
+        for sound in (None, "not base64!", base64.b64encode(b"MP3").decode(), too_long):
+            self.assertEqual(self.ask("POST", "/v1/kevin/hear", {"sound": sound})[0], 400)
 
     def test_kevin_can_be_missing_or_busy(self):
         self.assertEqual(self.ask("POST", "/v1/kevin/ask", {"sentence": "Gas"})[1]["code"], "kevin_busy")

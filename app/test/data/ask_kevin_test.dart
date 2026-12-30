@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kevinmaps/data/ask_kevin.dart';
 import 'package:kevinmaps/data/demo_places_api.dart';
@@ -23,9 +25,13 @@ const _house = FoundPlace(
 
 /// Understands every sentence the same way.
 class FixedKevinApi implements KevinApi {
-  const FixedKevinApi(this.wish);
+  const FixedKevinApi(this.wish, {this.heard = ''});
 
   final KevinWish wish;
+  final String heard;
+
+  @override
+  Future<String> hear(Uint8List sound) async => heard;
 
   @override
   Future<KevinWish> read(String sentence) async => wish;
