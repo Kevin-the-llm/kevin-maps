@@ -79,6 +79,12 @@ void main() {
     await expectLater(_apiWith(http).search('coffee', downtownDesMoines), throwsA(refusal));
   });
 
+  test('an error of another shape still refuses', () async {
+    final http = FakeHttp(502, '{"error": {"code": 502}}');
+    final search = _apiWith(http).search('coffee', downtownDesMoines);
+    await expectLater(search, throwsA(isA<SearchRefused>()));
+  });
+
   test('a page from something else means the server is out of reach', () async {
     final search = _apiWith(FakeHttp(200, '<html>')).search('coffee', downtownDesMoines);
     await expectLater(search, throwsA(isA<NotHome>()));

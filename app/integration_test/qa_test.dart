@@ -62,9 +62,27 @@ Future<void> _openDemo(WidgetTester tester) async {
   await _waitFor(tester, find.text('Search places and addresses'));
 }
 
+/// Types [text] in a field. Not enterText: in a browser the page's own field
+/// stays empty then, and empties this one again.
+Future<void> _type(WidgetTester tester, Finder field, String text) async {
+  await tester.tap(field);
+  await tester.pump();
+  final editable = find.descendant(of: field, matching: find.byType(EditableText));
+  tester
+      .state<EditableTextState>(editable)
+      .userUpdateTextEditingValue(
+        TextEditingValue(
+          text: text,
+          selection: TextSelection.collapsed(offset: text.length),
+        ),
+        SelectionChangedCause.keyboard,
+      );
+  await tester.pump();
+}
+
 /// Searches the demo's made-up places.
 Future<void> _searchForCoffee(WidgetTester tester) async {
-  await tester.enterText(find.byType(TextField), 'coffee');
+  await _type(tester, find.byType(TextField), 'coffee');
   await _waitFor(tester, find.text('Cedar Creek Coffee'));
 }
 

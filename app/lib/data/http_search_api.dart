@@ -40,7 +40,8 @@ class HttpSearchApi implements SearchApi {
     }
     if (answer is! Map<String, Object?>) throw const NotHome();
     if (response.status >= 400) {
-      throw SearchRefused(answer['error'] as String? ?? "That didn't work. Try again.");
+      final error = answer['error'];
+      throw SearchRefused(error is String ? error : "That didn't work. Try again.");
     }
     return answer;
   }
