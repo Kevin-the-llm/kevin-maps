@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:kevin_sign_in/kevin_sign_in.dart';
 
 import 'maps_server.dart';
@@ -19,6 +21,9 @@ const _stretchMeters = 16000.0;
 const _shortestAheadMeters = 300;
 const _mostPlaces = 3;
 
+/// How long the app waits after a failed question before it asks again.
+const timeBetweenPlaceQuestions = Duration(seconds: 30);
+
 /// A place, and how far before the end of the route it comes.
 class _KeptPlace {
   const _KeptPlace(this.found, this.metersFromEnd);
@@ -27,38 +32,66 @@ class _KeptPlace {
   final double metersFromEnd;
 }
 
+/// One question for the server: what to look for, and where.
+typedef _Question = ({String words, RouteStretch stretch});
+
 /// Gas, food and restrooms along one route, kept for when the connection is
 /// gone. They are only in memory, so they end with the trip.
 class PlacesOnTrip {
-  PlacesOnTrip(this._searchApi, this._route, this._mode);
+  PlacesOnTrip(this._searchApi, this._route, this._mode, {this._before});
 
   final SearchApi _searchApi;
   final List<GeoPoint> _route;
   final TravelMode _mode;
   final _kept = <String, List<_KeptPlace>>{gasWords: [], foodWords: [], restroomWords: []};
+
+  /// The places of the route before this one. They go to the same destination,
+  /// so they help until this route has its own.
+  PlacesOnTrip? _before;
+  Timer? _nextTry;
   bool _isComplete = false;
   bool _isCancelled = false;
 
   /// Stops asking, because the trip ended or has another route.
-  void cancel() => _isCancelled = true;
+  void cancel() {
+    _isCancelled = true;
+    _nextTry?.cancel();
+  }
 
-  /// Asks for the places, the nearest stretch first. Keeps what it has when the
-  /// connection ends.
-  Future<void> load() async {
+  /// Asks for the places, the nearest stretch first.
+  Future<void> load() {
+    return _loadAll([
+      for (final stretch in routeStretches(_route, _stretchMeters))
+        for (final words in _kept.keys) (words: words, stretch: stretch),
+    ]);
+  }
+
+  /// Asks [questions] in order. When one fails, tries again later from there.
+  Future<void> _loadAll(List<_Question> questions) async {
+    for (var index = 0; index < questions.length; index++) {
+      if (_isCancelled) return;
+      final question = questions[index];
+      final isAnswered = await _tryStretch(question.words, question.stretch);
+      if (isAnswered) continue;
+      if (_isCancelled) return;
+      final questionsLeft = questions.sublist(index);
+      _nextTry = Timer(timeBetweenPlaceQuestions, () => unawaited(_loadAll(questionsLeft)));
+      return;
+    }
+    _isComplete = true;
+    _before = null;
+  }
+
+  Future<bool> _tryStretch(String words, RouteStretch stretch) async {
     try {
-      for (final stretch in routeStretches(_route, _stretchMeters)) {
-        for (final words in _kept.keys) {
-          if (_isCancelled) return;
-          await _loadStretch(words, stretch);
-        }
-      }
-      _isComplete = true;
+      await _loadStretch(words, stretch);
+      return true;
     } on NotHome {
-      return;
+      return false;
     } on SignInAgain {
-      return;
+      return false;
     } on ServerRefused {
-      return;
+      return false;
     }
   }
 
@@ -82,7 +115,7 @@ class PlacesOnTrip {
       for (final place in kept)
         if (metersLeft - place.metersFromEnd > _shortestAheadMeters) place,
     ];
-    if (ahead.isEmpty && !_isComplete) return null;
+    if (ahead.isEmpty && !_isComplete) return _before?.find(words, metersLeft);
     ahead.sort((a, b) => b.metersFromEnd.compareTo(a.metersFromEnd));
     return [
       for (final place in ahead.take(_mostPlaces))

@@ -77,10 +77,45 @@ void main() {
 
   test('keeps what it has when the connection ends, and knows what is missing', () async {
     final places = PlacesOnTrip(GasEveryTenKm(answersLeft: 1), _route, TravelMode.drive);
+    addTearDown(places.cancel);
     await places.load();
     expect(_names(places.find(gasWords, _routeMeters)), ['Gas 10']);
     expect(places.find(gasWords, 20000), isNull);
     expect(places.find(restroomWords, _routeMeters), isNull);
+  });
+
+  testWidgets('goes on after a short loss of the connection', (tester) async {
+    final searchApi = GasEveryTenKm(answersLeft: 1);
+    final places = PlacesOnTrip(searchApi, _route, TravelMode.drive);
+    await places.load();
+    expect(places.find(gasWords, 20000), isNull);
+
+    searchApi.answersLeft = 1000;
+    await tester.pump(timeBetweenPlaceQuestions);
+    await tester.pump();
+    expect(_names(places.find(gasWords, 20000)), ['Gas 90']);
+    expect(_names(places.find(gasWords, _routeMeters)), ['Gas 10', 'Gas 20', 'Gas 30']);
+  });
+
+  testWidgets('does not ask again after the trip ended', (tester) async {
+    final searchApi = GasEveryTenKm(answersLeft: 1);
+    final places = PlacesOnTrip(searchApi, _route, TravelMode.drive);
+    await places.load();
+    final questionsBefore = searchApi.questions;
+    places.cancel();
+    await tester.pump(timeBetweenPlaceQuestions * 2);
+    expect(searchApi.questions, questionsBefore);
+  });
+
+  test('uses the places of the route before until it has its own', () async {
+    final before = PlacesOnTrip(GasEveryTenKm(), _route, TravelMode.drive);
+    await before.load();
+    before.cancel();
+    final withoutConnection = GasEveryTenKm(answersLeft: 0);
+    final places = PlacesOnTrip(withoutConnection, _route, TravelMode.drive, before: before);
+    await places.load();
+    places.cancel();
+    expect(_names(places.find(gasWords, _routeMeters)), ['Gas 10', 'Gas 20', 'Gas 30']);
   });
 
   test('stops asking when the trip ends', () async {

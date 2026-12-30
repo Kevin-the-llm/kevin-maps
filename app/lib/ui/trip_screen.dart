@@ -87,7 +87,7 @@ class _TripScreenState extends State<TripScreen> {
   bool _isSearchOpen = false;
 
   /// For a search without a connection.
-  late PlacesOnTrip _placesOnTrip;
+  PlacesOnTrip? _placesOnTrip;
 
   /// What the search along the route found.
   List<GeoPoint> _choices = const [];
@@ -106,15 +106,19 @@ class _TripScreenState extends State<TripScreen> {
   @override
   void dispose() {
     _newRoutePause?.cancel();
-    _placesOnTrip.cancel();
+    _placesOnTrip?.cancel();
     unawaited(_subscription.cancel());
     unawaited(widget.tripGuide.stop());
     super.dispose();
   }
 
   void _loadPlacesOnTrip() {
-    _placesOnTrip = PlacesOnTrip(widget.searchApi, _routes.single.points, widget.mode);
-    unawaited(_placesOnTrip.load());
+    final before = _placesOnTrip;
+    before?.cancel();
+    final route = _routes.single.points;
+    final places = PlacesOnTrip(widget.searchApi, route, widget.mode, before: before);
+    _placesOnTrip = places;
+    unawaited(places.load());
   }
 
   Future<void> _start() async {
@@ -196,7 +200,6 @@ class _TripScreenState extends State<TripScreen> {
           _routes = [routes.first];
           _stops = stops;
         });
-        _placesOnTrip.cancel();
         _loadPlacesOnTrip();
       }
       return null;
@@ -218,9 +221,9 @@ class _TripScreenState extends State<TripScreen> {
     try {
       return await widget.searchApi.searchAlong(text, route, widget.mode);
     } on NotHome {
-      return _placesOnTrip.find(text, _update!.metersLeft) ?? (throw const NotHome());
+      return _placesOnTrip!.find(text, _update!.metersLeft) ?? (throw const NotHome());
     } on SignInAgain {
-      return _placesOnTrip.find(text, _update!.metersLeft) ?? (throw const SignInAgain());
+      return _placesOnTrip!.find(text, _update!.metersLeft) ?? (throw const SignInAgain());
     }
   }
 
