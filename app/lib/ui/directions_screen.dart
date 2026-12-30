@@ -9,6 +9,7 @@ import '../data/my_places.dart';
 import '../data/routes_api.dart';
 import '../data/search_api.dart';
 import '../data/trip_guide.dart';
+import '../data/trip_voice.dart';
 import 'close_for_sign_in.dart';
 import 'map_view.dart';
 import 'road_news_words.dart';
@@ -35,6 +36,7 @@ class DirectionsScreen extends StatefulWidget {
     this.stop,
     required this.showsMyLocation,
     this.tripGuide,
+    this.tripVoice,
     required this.buildMap,
   });
 
@@ -56,6 +58,9 @@ class DirectionsScreen extends StatefulWidget {
 
   /// Null where the app can't guide a trip.
   final TripGuide? tripGuide;
+
+  /// Null when the driver can't speak to the app.
+  final TripVoice? tripVoice;
   final BuildMap buildMap;
 
   @override
@@ -213,6 +218,7 @@ class _DirectionsScreenState extends State<DirectionsScreen> {
           destination: _destination!,
           mode: _mode,
           stop: _stop,
+          voice: widget.tripVoice,
           buildMap: widget.buildMap,
         ),
       ),

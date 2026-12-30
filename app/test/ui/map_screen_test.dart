@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -17,6 +16,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/ask_kevin_test.dart' show FixedKevinApi;
 import 'fake_map.dart';
+import 'fake_recorder.dart';
 
 const _home = GeoPoint(42.03, -93.63);
 
@@ -27,26 +27,6 @@ class SignedOutSearchApi implements SearchApi {
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
-}
-
-/// The test ends the sentence.
-class FakeRecorder implements SentenceRecorder {
-  final _sentence = Completer<Uint8List?>();
-  bool isStopped = false;
-
-  void hear(Uint8List? sound) => _sentence.complete(sound);
-
-  @override
-  Future<Uint8List?> record() => _sentence.future;
-
-  @override
-  Future<void> stop() async => isStopped = true;
-}
-
-/// Has no microphone.
-class RefusedRecorder extends FakeRecorder {
-  @override
-  Future<Uint8List?> record() async => throw const NoMicrophone();
 }
 
 Future<void> _startToSpeak(WidgetTester tester) async {

@@ -12,6 +12,7 @@ import '../data/routes_api.dart';
 import '../data/search_api.dart';
 import '../data/sentence_recorder.dart';
 import '../data/trip_guide.dart';
+import '../data/trip_voice.dart';
 import 'ask_kevin_screen.dart';
 import 'directions_screen.dart';
 import 'kevin_mark.dart';
@@ -177,6 +178,13 @@ class _MapScreenState extends State<MapScreen> {
         .push<void>(MaterialPageRoute(builder: (_) => MyPlacesScreen(myPlaces: _myPlaces)));
   }
 
+  /// Returns null where the app has no microphone.
+  TripVoice? _makeTripVoice() {
+    final recorder = widget.recorder;
+    if (recorder == null) return null;
+    return TripVoice(recorder: recorder, kevinApi: widget.kevinApi);
+  }
+
   void _openDirections(FoundPlace place, {TravelMode mode = TravelMode.drive, AddedStop? stop}) {
     final myLocation = _myLocation;
     final start = myLocation == null
@@ -195,6 +203,7 @@ class _MapScreenState extends State<MapScreen> {
           stop: stop,
           showsMyLocation: _showsMyLocation,
           tripGuide: widget.tripGuide,
+          tripVoice: _makeTripVoice(),
           buildMap: widget.buildMap,
         ),
       ),
