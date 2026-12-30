@@ -1,5 +1,6 @@
 import 'package:kevinmaps/data/location_access.dart';
 import 'package:kevinmaps/data/models.dart';
+import 'package:kevinmaps/data/routes_api.dart';
 import 'package:kevinmaps/ui/map_view.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -8,22 +9,26 @@ class FakeMap extends StatelessWidget {
   const FakeMap({
     super.key,
     required this.serverAddress,
-    required this.place,
+    required this.pin,
     required this.move,
+    this.routes = const [],
+    this.chosenRoute = 0,
     required this.showsMyLocation,
     required this.onCenterChanged,
     required this.onMyLocation,
   });
 
   final String? serverAddress;
-  final FoundPlace? place;
+  final GeoPoint? pin;
   final MapMove? move;
+  final List<TripRoute> routes;
+  final int chosenRoute;
   final bool showsMyLocation;
   final ValueChanged<GeoPoint> onCenterChanged;
   final ValueChanged<GeoPoint> onMyLocation;
 
   @override
-  Widget build(BuildContext context) => Text('Map of ${place?.name}');
+  Widget build(BuildContext context) => Text('Pin at ${pin?.latitude}');
 }
 
 /// Gives the answer that a test sets, and remembers whether it was asked.

@@ -5,9 +5,15 @@ import 'place_buttons.dart';
 
 /// What the app knows about the chosen place, below the map.
 class PlaceCard extends StatelessWidget {
-  const PlaceCard({super.key, required this.place, required this.onClose});
+  const PlaceCard({
+    super.key,
+    required this.place,
+    required this.onDirections,
+    required this.onClose,
+  });
 
   final FoundPlace place;
+  final VoidCallback onDirections;
   final VoidCallback onClose;
 
   @override
@@ -34,6 +40,12 @@ class PlaceCard extends StatelessWidget {
                     if (place.categoryName.isNotEmpty) Text(place.categoryName, style: quietStyle),
                     if (place.whereText.isNotEmpty) Text(place.whereText, style: quietStyle),
                     const SizedBox(height: 14),
+                    FilledButton.icon(
+                      onPressed: onDirections,
+                      icon: const Icon(Icons.directions),
+                      label: const Text('Directions'),
+                    ),
+                    const SizedBox(height: 8),
                     PlaceButtons(place: place),
                   ],
                 ),
