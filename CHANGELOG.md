@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.20.0](https://github.com/Kevin-the-llm/kevin-maps/compare/v0.19.0...v0.20.0) (2026-12-30)
+
+
+### Features
+
+* take me to an event in my calendar ([#41](https://github.com/Kevin-the-llm/kevin-maps/issues/41)) ([bc076b5](https://github.com/Kevin-the-llm/kevin-maps/commit/bc076b5fba2485519b5f0c1477aa95ef6c823d82))
+
 ## [0.19.0](https://github.com/Kevin-the-llm/kevin-maps/compare/v0.18.0...v0.19.0) (2026-12-30)
 
 
