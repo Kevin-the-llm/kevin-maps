@@ -4,6 +4,7 @@ License: CC BY 4.0. The feed changes every 10 minutes and needs no login.
 https://iowadot.gov/travel-tools/iowa-511/511-data-feeds
 """
 
+import http.client
 import json
 import urllib.parse
 import urllib.request
@@ -134,7 +135,7 @@ def fetch_events(open_url):
         points = download_features(POINTS_URL, open_url)
         lines = download_features(LINES_URL, open_url)
         events = make_events(points, lines)
-    except (OSError, ValueError, KeyError, TypeError, AttributeError) as error:
+    except (OSError, http.client.HTTPException, ValueError, KeyError, TypeError, AttributeError) as error:
         log("events_failed", state="IA", error=type(error).__name__)
         raise FeedDown() from None
     log("events_fetched", state="IA", count=len(events))

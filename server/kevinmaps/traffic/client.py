@@ -1,5 +1,6 @@
 """Asks the fetcher for the road events, and keeps them for a minute."""
 
+import http.client
 import json
 import threading
 import time
@@ -49,5 +50,5 @@ class RoadNews:
             events = [read_event(fields) for fields in answer["events"]]
             self._fetched_at = answer["fetched_at"]
             self._events = events
-        except (OSError, ValueError, KeyError, TypeError) as error:
+        except (OSError, http.client.HTTPException, ValueError, KeyError, TypeError) as error:
             log("road_news_failed", error=type(error).__name__)

@@ -1,6 +1,7 @@
 """Reading Iowa's road events, and finding them on a route."""
 
 import contextlib
+import http.client
 import io
 import json
 import unittest
@@ -109,6 +110,16 @@ class IowaFeedTest(unittest.TestCase):
         with contextlib.redirect_stdout(io.StringIO()):
             with self.assertRaises(FeedDown):
                 fetch_events(lambda _request, timeout: io.BytesIO(b'{"error": {"code": 400}}'))
+
+    def test_a_download_that_breaks_off_is_no_news(self):
+        def break_off(_request, timeout):
+            raise http.client.IncompleteRead(b"")
+
+        news = RoadNews("http://kevin-maps-traffic.kevin.svc.cluster.local:8090", break_off)
+        with contextlib.redirect_stdout(io.StringIO()):
+            with self.assertRaises(FeedDown):
+                fetch_events(break_off)
+            self.assertIsNone(news.events())
 
 
 class EventsOnRouteTest(unittest.TestCase):
