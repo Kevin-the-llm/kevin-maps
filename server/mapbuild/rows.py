@@ -32,6 +32,13 @@ def category_text(row):
     return f"{broad} {narrow}".replace("_", " ").strip()
 
 
+def category_name(row):
+    """Names the narrow category for people, like "Pizza restaurant"."""
+    narrow = (row["taxonomy"] or {}).get("primary") or ""
+    name = narrow or row["basic_category"] or ""
+    return name.replace("_", " ").capitalize()
+
+
 def first_of(values):
     """Returns the first value of a list that may be missing."""
     return values[0] if values else ""
@@ -50,6 +57,7 @@ def place_from_row(row, states):
     return Place(
         name=name,
         category=category_text(row),
+        category_name=category_name(row),
         address=address.get("freeform") or "",
         city=address.get("locality") or "",
         state=state,

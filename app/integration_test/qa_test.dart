@@ -5,7 +5,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:kevinmaps/main.dart' as app;
-import 'package:kevinmaps/ui/app.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// The words on the screen, so a failed run says where it stopped.
@@ -60,12 +59,21 @@ Future<void> _openDemo(WidgetTester tester) async {
   final demoButton = find.textContaining('Try the demo');
   await tester.ensureVisible(demoButton);
   await tester.tap(demoButton);
-  await _waitFor(tester, find.widgetWithText(AppBar, appTitle));
-  await _waitFor(tester, find.text('Nothing here yet.'));
+  await _waitFor(tester, find.text('Search places and addresses'));
+}
+
+/// Searches the demo's made-up places.
+Future<void> _searchForCoffee(WidgetTester tester) async {
+  await tester.enterText(find.byType(TextField), 'coffee');
+  await _waitFor(tester, find.text('Cedar Creek Coffee'));
 }
 
 /// Signs out, which goes back to the sign-in screen.
 Future<void> _signOut(WidgetTester tester) async {
+  await tester.tap(find.byTooltip('Menu'));
+  await _waitFor(tester, find.text('Sign out'));
+  // The menu still moves, and a tap on a moving line can miss it.
+  await tester.pump(const Duration(milliseconds: 500));
   await tester.tap(find.text('Sign out'));
   await _waitFor(tester, find.widgetWithText(TextField, 'Password'));
 }
@@ -73,9 +81,10 @@ Future<void> _signOut(WidgetTester tester) async {
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
-  testWidgets('a person opens the app, looks at the demo and signs out', (tester) async {
+  testWidgets('a person opens the app, searches the demo and signs out', (tester) async {
     await _openApp(tester);
     await _openDemo(tester);
+    await _searchForCoffee(tester);
     await _signOut(tester);
     _report(null);
   }, timeout: const Timeout(Duration(minutes: 10)));

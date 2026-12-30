@@ -22,6 +22,7 @@ CREATE TABLE places (
     id INTEGER PRIMARY KEY,
     name TEXT NOT NULL,
     category TEXT NOT NULL,
+    category_name TEXT NOT NULL,
     address TEXT NOT NULL,
     city TEXT NOT NULL,
     state TEXT NOT NULL,
@@ -69,10 +70,12 @@ CREATE INDEX spellings_by_shape ON spellings (first_letter, length);
 
 @dataclass
 class Place:
-    """A business, park or other named place."""
+    """A business, park or other named place. Searches look at the category, and
+    people see the category name."""
 
     name: str
     category: str
+    category_name: str
     address: str
     city: str
     state: str
@@ -119,10 +122,11 @@ def add_places(connection, places):
     """Adds places and their words."""
     for place in places:
         cursor = connection.execute(
-            "INSERT INTO places VALUES (NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            "INSERT INTO places VALUES (NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (
                 place.name,
                 place.category,
+                place.category_name,
                 place.address,
                 place.city,
                 place.state,

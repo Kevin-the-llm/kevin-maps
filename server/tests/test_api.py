@@ -15,7 +15,7 @@ from kevinmaps.api.server import Services, make_api_server
 from kevinmaps.models import Person
 from kevinmaps.search.index import Place, add_places, create_search_file, finish_search_file
 
-BAKERY = Place("Secret Bakery", "bakery", "1 Main St", "Ames", "IA", "50010", "", "", 0.9, 42.03, -93.63)
+BAKERY = Place("Secret Bakery", "bakery", "Bakery", "1 Main St", "Ames", "IA", "50010", "", "", 0.9, 42.03, -93.63)
 SEARCH = {"text": "bakery", "latitude": 42.0, "longitude": -93.6}
 
 
