@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:kevin_sign_in/kevin_sign_in.dart';
 import 'package:kevinmaps/data/kevin_api.dart';
 
+import 'package:kevinmaps/data/models.dart';
 import 'package:kevinmaps/data/trip_voice.dart';
 
 import '../ui/fake_recorder.dart';
@@ -14,6 +15,10 @@ class FarKevinApi implements KevinApi {
 
   @override
   Future<String> hear(Uint8List sound) async => throw const NotHome();
+
+  @override
+  Future<List<CalendarPlace>> findEvents(String words, GeoPoint center) async =>
+      throw const NotHome();
 
   @override
   Future<KevinWish> read(String sentence) async => throw const NotHome();

@@ -5,6 +5,7 @@ import 'package:kevin_sign_in/kevin_sign_in.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../data/ask_kevin.dart';
+import '../data/kevin_api.dart';
 import '../data/maps_server.dart';
 import '../data/models.dart';
 import '../data/sentence_recorder.dart';
@@ -17,7 +18,12 @@ import 'place_row.dart';
 const _maxSentenceLength = 500;
 
 /// Sentences to start with, for somebody who doesn't know what Kevin can do.
-const _examples = ['Take me home', 'Coffee on the way to work', 'Find a park'];
+const _examples = [
+  'Take me home',
+  'Take me to the dentist',
+  'Coffee on the way to work',
+  'Find a park',
+];
 
 /// One sentence to Kevin, and what the app found for it. Closes with the
 /// [KevinResult] that the person chose.
@@ -170,7 +176,12 @@ class _AskKevinScreenState extends State<AskKevinScreen> {
     return [
       _buildWords(answer.words),
       for (final choice in answer.choices)
-        PlaceRow(place: choice.place, note: _noteFor(choice), onTap: () => _choose(choice)),
+        PlaceRow(
+          place: choice.place,
+          note: _noteFor(choice),
+          when: _whenFor(choice.event),
+          onTap: () => _choose(choice),
+        ),
     ];
   }
 
@@ -179,6 +190,14 @@ class _AskKevinScreenState extends State<AskKevinScreen> {
     final addedTime = choice.addedTime;
     if (addedTime != null) return addedTimeText(addedTime);
     return choice.isTrip ? 'Directions' : null;
+  }
+
+  /// Says when an event starts, like "Thu, Dec 31, 3:00 PM".
+  String? _whenFor(CalendarPlace? event) {
+    if (event == null) return null;
+    final day = MaterialLocalizations.of(context).formatMediumDate(event.start);
+    if (event.isAllDay) return day;
+    return '$day, ${TimeOfDay.fromDateTime(event.start).format(context)}';
   }
 
   Widget _buildWords(String words) {

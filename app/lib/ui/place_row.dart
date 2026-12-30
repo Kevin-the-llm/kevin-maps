@@ -5,12 +5,15 @@ import 'distance_words.dart';
 
 /// One search result: its name, what and where it is, and how far away.
 class PlaceRow extends StatelessWidget {
-  const PlaceRow({super.key, required this.place, this.note, required this.onTap});
+  const PlaceRow({super.key, required this.place, this.note, this.when, required this.onTap});
 
   final FoundPlace place;
 
   /// Shows in place of the distance.
   final String? note;
+
+  /// When the person has to be there, or null.
+  final String? when;
   final VoidCallback onTap;
 
   @override
@@ -36,6 +39,7 @@ class PlaceRow extends StatelessWidget {
                     place.name,
                     style: const TextStyle(fontSize: 17, height: 1.35, fontWeight: FontWeight.w800),
                   ),
+                  if (when != null) Text(when!, style: quietStyle),
                   if (place.categoryName.isNotEmpty) Text(place.categoryName, style: quietStyle),
                   if (place.whereText.isNotEmpty) Text(place.whereText, style: quietStyle),
                 ],

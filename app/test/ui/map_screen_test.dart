@@ -9,6 +9,7 @@ import 'package:kevinmaps/data/kevin_api.dart';
 import 'package:kevinmaps/data/models.dart';
 import 'package:kevinmaps/data/search_api.dart';
 import 'package:kevinmaps/data/sentence_recorder.dart';
+import 'package:kevinmaps/ui/directions_screen.dart';
 import 'package:kevinmaps/ui/map_screen.dart';
 import 'package:kevinmaps/ui/map_view.dart';
 import 'package:kevinmaps/ui/search_screen.dart';
@@ -129,6 +130,25 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Find some coffee.'), findsOneWidget);
     expect(find.text('Cedar Creek Coffee'), findsOneWidget);
+  });
+
+  testWidgets('shows when an event of the calendar is', (tester) async {
+    final places = await const DemoSearchApi().search('coffee', downtownDesMoines);
+    final event = CalendarPlace(
+      place: places.first.named('Dentist'),
+      start: DateTime(2026, 12, 31, 15),
+    );
+    const wish = KevinWish(job: KevinJob.go, destination: 'the dentist');
+    final kevinApi = FixedKevinApi(wish, events: [event]);
+    await _openMap(tester, FakeLocationAccess(), kevinApi: kevinApi);
+    await tester.tap(find.byTooltip('Ask Kevin'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Take me to the dentist'));
+    await tester.pumpAndSettle();
+    expect(find.text('Thu, Dec 31, 3:00 PM'), findsOneWidget);
+    await tester.tap(find.text('Dentist'));
+    await tester.pumpAndSettle();
+    expect(find.byType(DirectionsScreen), findsOneWidget);
   });
 
   testWidgets('says why it heard nothing', (tester) async {

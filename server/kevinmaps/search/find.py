@@ -2,7 +2,7 @@
 
 import math
 import sqlite3
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 
 from kevinmaps.search.spelling import closest_word
 from kevinmaps.search.words import joined_words, split_words
@@ -28,6 +28,13 @@ class Result:
     longitude: float
     distance_km: float
     score: float
+
+    def as_json(self):
+        """Makes the JSON of an answer. The score only matters for the order."""
+        fields = asdict(self)
+        del fields["score"]
+        fields["distance_km"] = round(self.distance_km, 2)
+        return fields
 
 
 def open_search_file(path):

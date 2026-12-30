@@ -20,6 +20,8 @@ minutes each stop adds, and add one with a tap. On the phone you can also say it
 Ask Kevin takes a sentence like "coffee on the way home", typed or, on the phone, spoken.
 Kevin only reads what you want, and the app finds the places and the way itself. Your own
 server turns the sound into words, and nobody keeps it.
+"Take me to the dentist" finds the address in Kevin Calendar and shows it. The trip starts
+only after your tap.
 You can save places like home and work, encrypted on your own server.
 The map shows where you are once you allow it, and starts at downtown Des Moines until then.
 Your position stays on your phone, except in the searches and trips you ask your own server for.
@@ -54,6 +56,7 @@ Every setting is an environment variable.
 | `KEVINMAPS_STORE_FILE` | Where they are, default `/store/places.sqlite`. The service must be able to write there |
 | `KEVINMAPS_LIBRECHAT_EMAIL`, `KEVINMAPS_LIBRECHAT_PASSWORD` | Optional: a login of Kevin's own at LibreChat, for Ask Kevin. LibreChat needs a `maps-helper` entry without tools |
 | `KEVINMAPS_VOICE_URL` | Optional: [kevin-server](https://github.com/kevin-the-llm/kevin-server)'s app address, which turns spoken sentences into words, with the same rule as `KEVINMAPS_ROUTES_URL`. Without it people can only type to Kevin |
+| `KEVINMAPS_CALENDAR_URL` | Optional: [Kevin Calendar](https://github.com/kevin-the-llm/kevin-calendar)'s service, for "take me to the dentist", with the same rule as `KEVINMAPS_ROUTES_URL` |
 | `KEVINMAPS_LOG_KEY` | Optional: the key that hides ids in the logs, so they match across restarts |
 | `KEVINMAPS_HOST`, `KEVINMAPS_PORT` | Where the API listens, default `0.0.0.0` and 8080 |
 
@@ -86,6 +89,10 @@ form that a search answers, `/v1/places/saved/remove` takes an `id`, and
 the rest, so Kevin sees only the sentence. `POST /v1/kevin/hear` takes a recorded sentence,
 a .wav file of at most 20 seconds as base64 text in `sound`, and answers its `text`. The
 speech program is at home too, and nobody keeps the sound.
+
+`POST /v1/calendar/places` takes `words` and a position, and answers the person's coming
+`events` with these words that have a place on the map: the `title`, the `start` and the
+`place`. The service asks Kevin Calendar with the person's own login and keeps nothing.
 
 The map under `/v1/map/` needs no login either: its tiles, fonts and icons. The tiles are
 public OpenStreetMap data, and the map view can't renew a login that ends during a trip.

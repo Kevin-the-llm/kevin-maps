@@ -4,6 +4,7 @@ import os
 import signal
 import threading
 
+from kevinmaps.appointments import HomeCalendar
 from kevinmaps.api.auth import LibreChatAuth, open_without_redirects, parse_owners
 from kevinmaps.api.server import Services, make_api_server
 from kevinmaps.kevin.client import LibreChatKevin
@@ -73,6 +74,14 @@ def make_ears(environment):
     return HomeEars(voice_url, open_without_redirects())
 
 
+def make_calendar(environment):
+    """Makes what finds events, or returns None without Kevin Calendar."""
+    calendar_url = environment.get("KEVINMAPS_CALENDAR_URL")
+    if not calendar_url:
+        return None
+    return HomeCalendar(calendar_url, open_without_redirects())
+
+
 def make_services(environment):
     """Makes everything the calls use, from the environment's settings."""
     return Services(
@@ -83,7 +92,8 @@ def make_services(environment):
         places=make_place_store(environment),
         kevin=make_kevin(environment),
         road_news=make_road_news(environment),
-        ears=make_ears(environment))
+        ears=make_ears(environment),
+        calendar=make_calendar(environment))
 
 
 def main():
