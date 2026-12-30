@@ -11,6 +11,7 @@ import 'package:kevinmaps/data/kevin_api.dart';
 import 'package:kevinmaps/data/models.dart';
 import 'package:kevinmaps/data/search_api.dart';
 import 'package:kevinmaps/data/sentence_recorder.dart';
+import 'package:kevinmaps/ui/ask_kevin_screen.dart';
 import 'package:kevinmaps/ui/directions_screen.dart';
 import 'package:kevinmaps/ui/map_screen.dart';
 import 'package:kevinmaps/ui/map_view.dart';
@@ -130,6 +131,17 @@ void main() {
     expect(find.byType(DirectionsScreen), findsNothing);
     expect(find.text('Library'), findsOneWidget);
     expect(_map(tester).pin!.isSameAs(_home), isTrue);
+  });
+
+  testWidgets('a link that nobody can read closes nothing', (tester) async {
+    final links = FakeAppLinks();
+    await _openMap(tester, FakeLocationAccess(), links: links);
+    await tester.tap(find.byTooltip('Ask Kevin'));
+    await tester.pumpAndSettle();
+    links.open('geo:95,0');
+    await tester.pumpAndSettle();
+    expect(find.text("Kevin Maps can't read that link."), findsOneWidget);
+    expect(find.byType(AskKevinScreen), findsOneWidget);
   });
 
   testWidgets('a link does not end a trip', (tester) async {

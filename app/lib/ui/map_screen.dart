@@ -159,11 +159,11 @@ class _MapScreenState extends State<MapScreen> {
     // A link can say "home", and it can be what started the app.
     await _placesLoaded;
     if (!mounted) return;
+    final link = readMapLink(text);
+    if (link == null) return _tell("Kevin Maps can't read that link.");
     if (_goBackToTheMap()) {
       return _tell('End this trip first, and then ask for the other place again.');
     }
-    final link = readMapLink(text);
-    if (link == null) return _tell("Kevin Maps can't read that link.");
     final point = link.point;
     if (point == null) {
       await _askKevin(link: link);
