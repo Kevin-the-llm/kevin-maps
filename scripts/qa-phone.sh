@@ -13,6 +13,9 @@ system_image="system-images;android-35;google_apis;x86_64"
 sdk_tools="$ANDROID_HOME/cmdline-tools/latest/bin"
 adb="$ANDROID_HOME/platform-tools/adb"
 boot_timeout_seconds=600
+app_id="io.github.kevin_the_llm.kevinmaps"
+# A good run of one test takes less than two minutes.
+test_timeout_seconds=600
 # Without this, avdmanager and the emulator can look in different folders.
 export ANDROID_AVD_HOME="$HOME/.android/avd"
 
@@ -89,11 +92,36 @@ stand_at_the_start_of_the_trip() {
   "$adb" -s "$phone_serial" install -g build/app/outputs/flutter-apk/app-debug.apk
 }
 
-run_test_on_phone() {
-  if ! flutter test "$1" --device-id "$phone_serial"; then
-    print_phone_log
-    exit 1
+# What each thread of a frozen app waits for. Only the phone's root user may ask.
+print_app_threads() {
+  local app_process
+  "$adb" -s "$phone_serial" root || true
+  "$adb" -s "$phone_serial" wait-for-device
+  app_process=$("$adb" -s "$phone_serial" shell pidof "$app_id" || true)
+  if [ -z "$app_process" ]; then
+    echo "The app does not run."
+    return
   fi
+  echo "The app's Java threads:"
+  "$adb" -s "$phone_serial" shell debuggerd -j "$app_process" || true
+  echo "The app's native threads:"
+  "$adb" -s "$phone_serial" shell debuggerd -b "$app_process" || true
+}
+
+run_test_on_phone() {
+  local result=0
+  # KILL, because Flutter would close the app when it is asked to stop.
+  timeout --signal=KILL "$test_timeout_seconds" flutter test "$1" --device-id "$phone_serial" || result=$?
+  if [ "$result" -eq 0 ]; then
+    return
+  fi
+  print_phone_log
+  # 137 means killed. Then nothing else says what the app waits for.
+  if [ "$result" -eq 137 ]; then
+    echo "The test took more than $test_timeout_seconds seconds."
+    print_app_threads
+  fi
+  exit 1
 }
 
 main() {
