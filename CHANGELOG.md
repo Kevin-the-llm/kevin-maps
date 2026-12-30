@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.14.0](https://github.com/Kevin-the-llm/kevin-maps/compare/v0.13.0...v0.14.0) (2026-12-30)
+
+
+### Features
+
+* ask Kevin for a place or a trip in one sentence ([#30](https://github.com/Kevin-the-llm/kevin-maps/issues/30)) ([69a86a6](https://github.com/Kevin-the-llm/kevin-maps/commit/69a86a62d1242c5d9f09a096c5aa7a50f0aaa363))
+
 ## [0.13.0](https://github.com/Kevin-the-llm/kevin-maps/compare/v0.12.0...v0.13.0) (2026-12-30)
 
 
