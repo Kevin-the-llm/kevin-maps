@@ -2,9 +2,11 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../data/app_links.dart';
 import '../data/ask_kevin.dart';
 import '../data/kevin_api.dart';
 import '../data/location_access.dart';
+import '../data/map_link.dart';
 import '../data/models.dart';
 import '../data/my_places.dart';
 import '../data/phone_alarm.dart';
@@ -22,6 +24,7 @@ import 'my_places_screen.dart';
 import 'place_card.dart';
 import 'save_place_dialog.dart';
 import 'search_screen.dart';
+import 'trip_screen.dart';
 
 const _placeZoom = 16.0;
 const _myLocationZoom = 15.0;
@@ -39,6 +42,7 @@ class MapScreen extends StatefulWidget {
     this.tripGuide,
     this.recorder,
     this.alarm,
+    this.links,
     this.buildMap = MapView.new,
     this.locationAccess = const DeviceLocationAccess(),
   });
@@ -60,6 +64,9 @@ class MapScreen extends StatefulWidget {
 
   /// Null where the app can't set an alarm.
   final PhoneAlarm? alarm;
+
+  /// Null where no other app can open this one.
+  final AppLinks? links;
   final BuildMap buildMap;
   final LocationAccess locationAccess;
 
@@ -80,16 +87,19 @@ class _MapScreenState extends State<MapScreen> {
   bool _waitsForMyLocation = false;
 
   late final _myPlaces = MyPlaces(widget.placesApi);
+  late final Future<void> _placesLoaded;
 
   @override
   void initState() {
     super.initState();
-    unawaited(_myPlaces.load());
+    _placesLoaded = _myPlaces.load();
     unawaited(_showMyLocationIfAllowed());
+    widget.links?.listen(_openLink);
   }
 
   @override
   void dispose() {
+    widget.links?.stopListening();
     _myPlaces.dispose();
     super.dispose();
   }
@@ -144,7 +154,52 @@ class _MapScreenState extends State<MapScreen> {
     });
   }
 
-  Future<void> _askKevin() async {
+  /// Shows what another app wants to go to. The person still has to tap it.
+  Future<void> _openLink(String text) async {
+    // A link can say "home", and it can be what started the app.
+    await _placesLoaded;
+    if (!mounted) return;
+    final link = readMapLink(text);
+    if (link == null) return _tell("Kevin Maps can't read that link.");
+    if (_goBackToTheMap()) {
+      return _tell('End this trip first, and then ask for the other place again.');
+    }
+    final point = link.point;
+    if (point == null) {
+      await _askKevin(link: link);
+    } else {
+      _showPlace(_placeAt(point, link.words));
+    }
+  }
+
+  void _tell(String words) =>
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(words)));
+
+  /// Closes the screens over the map, but never a trip. Returns whether the
+  /// person is on one.
+  bool _goBackToTheMap() {
+    var isOnTrip = false;
+    Navigator.of(context).popUntil((route) {
+      isOnTrip = route.settings.name == TripScreen.routeName;
+      return isOnTrip || route.isFirst;
+    });
+    return isOnTrip;
+  }
+
+  FoundPlace _placeAt(GeoPoint point, String name) {
+    return FoundPlace(
+      name: name.isEmpty ? 'The place from the link' : name,
+      categoryName: '',
+      address: '',
+      city: '',
+      state: '',
+      point: point,
+      distanceKm: 0,
+      isAddress: true,
+    );
+  }
+
+  Future<void> _askKevin({MapLink? link}) async {
     final askKevin = AskKevin(
       kevinApi: widget.kevinApi,
       searchApi: widget.api,
@@ -155,8 +210,12 @@ class _MapScreenState extends State<MapScreen> {
     );
     final result = await Navigator.of(context).push<KevinResult>(
       MaterialPageRoute(
-        builder: (_) =>
-            AskKevinScreen(askKevin: askKevin, recorder: widget.recorder, alarm: widget.alarm),
+        builder: (_) => AskKevinScreen(
+          askKevin: askKevin,
+          recorder: widget.recorder,
+          alarm: widget.alarm,
+          link: link,
+        ),
       ),
     );
     if (result == null || !mounted) return;

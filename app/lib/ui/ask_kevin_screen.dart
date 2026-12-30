@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/ask_kevin.dart';
 import '../data/kevin_api.dart';
+import '../data/map_link.dart';
 import '../data/maps_server.dart';
 import '../data/models.dart';
 import '../data/phone_alarm.dart';
@@ -31,7 +32,7 @@ const _examples = [
 /// One sentence to Kevin, and what the app found for it. Closes with the
 /// [KevinResult] that the person chose.
 class AskKevinScreen extends StatefulWidget {
-  const AskKevinScreen({super.key, required this.askKevin, this.recorder, this.alarm});
+  const AskKevinScreen({super.key, required this.askKevin, this.recorder, this.alarm, this.link});
 
   final AskKevin askKevin;
 
@@ -40,6 +41,9 @@ class AskKevinScreen extends StatefulWidget {
 
   /// Null where the app can't set an alarm.
   final PhoneAlarm? alarm;
+
+  /// What to look for right away, or null.
+  final MapLink? link;
 
   @override
   State<AskKevinScreen> createState() => _AskKevinScreenState();
@@ -59,6 +63,13 @@ class _AskKevinScreenState extends State<AskKevinScreen> {
   bool _isListening = false;
   KevinAnswer? _answer;
   String? _problem;
+
+  @override
+  void initState() {
+    super.initState();
+    final link = widget.link;
+    if (link != null) unawaited(_waitFor(() => widget.askKevin.open(link)));
+  }
 
   @override
   void dispose() {
@@ -260,7 +271,7 @@ class _AskKevinScreenState extends State<AskKevinScreen> {
     return TextField(
       controller: _textController,
       // With a microphone the keyboard would only cover the answer.
-      autofocus: widget.recorder == null,
+      autofocus: widget.recorder == null && widget.link == null,
       enabled: !_isListening,
       maxLength: _maxSentenceLength,
       textInputAction: TextInputAction.send,

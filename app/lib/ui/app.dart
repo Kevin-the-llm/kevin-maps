@@ -1,6 +1,7 @@
 import 'package:kevin_sign_in/kevin_sign_in.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../data/app_links.dart';
 import '../data/demo_places_api.dart';
 import '../data/demo_routes_api.dart';
 import '../data/demo_search_api.dart';
@@ -61,6 +62,7 @@ class KevinApp extends StatelessWidget {
             tripGuide: phoneTripGuide(session.serviceAddress),
             recorder: phoneSentenceRecorder(),
             alarm: phoneAlarm(),
+            links: phoneLinks(),
           );
         },
         buildDemo: (context) => _buildFirstScreen(
@@ -83,6 +85,7 @@ class KevinApp extends StatelessWidget {
     TripGuide? tripGuide,
     SentenceRecorder? recorder,
     PhoneAlarm? alarm,
+    AppLinks? links,
   }) {
     return MapScreen(
       api: api,
@@ -93,6 +96,7 @@ class KevinApp extends StatelessWidget {
       tripGuide: tripGuide,
       recorder: recorder,
       alarm: alarm,
+      links: links,
       buildMap: buildMap,
       locationAccess: locationAccess,
       onSignOut: (context) => askToSignOut(context, signIn),
