@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.13.0](https://github.com/Kevin-the-llm/kevin-maps/compare/v0.12.0...v0.13.0) (2026-12-30)
+
+
+### Features
+
+* find gas, food and restrooms on the way without a connection ([#27](https://github.com/Kevin-the-llm/kevin-maps/issues/27)) ([4eef900](https://github.com/Kevin-the-llm/kevin-maps/commit/4eef900ce86e4a4e7c6119c0b5890f8c3c9dc17d))
+
 ## [0.12.0](https://github.com/Kevin-the-llm/kevin-maps/compare/v0.11.0...v0.12.0) (2026-12-30)
 
 
