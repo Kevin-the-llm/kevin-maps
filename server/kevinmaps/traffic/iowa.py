@@ -112,7 +112,8 @@ def line_positions(geometry):
         points = [flip(position) for position in part]
         for start, end in zip(points, points[1:]):
             positions.extend(positions_between(start, end))
-        positions.append(points[-1])
+        # An empty part has no last point.
+        positions.extend(points[-1:])
     return positions
 
 
@@ -179,7 +180,7 @@ def fetch_events(open_url):
         lines = download_features(LINES_URL, open_url)
         winter = download_features(WINTER_URL, open_url, f"ROAD_CONDITION <> '{GOOD_WINTER_ROAD}'")
         events = make_events(points, lines) + make_winter_events(winter)
-    except (OSError, http.client.HTTPException, ValueError, KeyError, TypeError, AttributeError) as error:
+    except (OSError, http.client.HTTPException, ValueError, LookupError, TypeError, AttributeError) as error:
         log("events_failed", state="IA", error=type(error).__name__)
         raise FeedDown() from None
     log("events_fetched", state="IA", count=len(events))

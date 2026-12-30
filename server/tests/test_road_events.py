@@ -107,6 +107,15 @@ class IowaFeedTest(unittest.TestCase):
         self.assertEqual(events[0].summary, "Partially Covered")
         self.assertEqual(events[0].positions, ((41.6, -93.6), (41.601, -93.6)))
 
+    def test_an_empty_line_does_not_stop_the_news(self):
+        point = feed_feature({"type": "Point", "coordinates": [-93.6, 41.6]})
+        lines = []
+        for geometry in ({"type": "LineString", "coordinates": []}, {"type": "MultiLineString", "coordinates": [[]]}):
+            lines.append(feed_feature(geometry, linktxt="https://new.511ia.org/event/IADOT-1NB"))
+        with contextlib.redirect_stdout(io.StringIO()):
+            events = fetch_events(FakeFeed([point], lines))
+        self.assertEqual(events[0].positions, ((41.6, -93.6),))
+
     def test_leaves_out_what_no_trip_needs(self):
         place = {"type": "Point", "coordinates": [-93.6, 41.6]}
         feed = FakeFeed([
