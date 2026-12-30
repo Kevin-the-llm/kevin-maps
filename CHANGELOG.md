@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.10.0](https://github.com/Kevin-the-llm/kevin-maps/compare/v0.9.0...v0.10.0) (2026-12-30)
+
+
+### Features
+
+* find restrooms, rest areas and charging stations ([#21](https://github.com/Kevin-the-llm/kevin-maps/issues/21)) ([0780b64](https://github.com/Kevin-the-llm/kevin-maps/commit/0780b64cedd8da69cf3f86a99a664c5e7254553a))
+
 ## [0.9.0](https://github.com/Kevin-the-llm/kevin-maps/compare/v0.8.0...v0.9.0) (2026-12-30)
 
 
