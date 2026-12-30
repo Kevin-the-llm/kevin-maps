@@ -17,10 +17,12 @@ from kevinmaps.kevin.client import ScriptedKevin
 from kevinmaps.kevin.service import MapsKevin
 from kevinmaps.mapfile import add_tile, create_map_file, finish_map_file
 from kevinmaps.models import Person
+from kevinmaps.polyline import decode_polyline
 from kevinmaps.routes import NoRoute, RoutesDown
 from kevinmaps.store.crypto import Keyring
 from kevinmaps.store.places import PlaceStore
 from kevinmaps.search.index import Place, add_places, create_search_file, finish_search_file
+from kevinmaps.traffic.events import ROADWORK, RoadEvent
 
 BAKERY = Place("Secret Bakery", "bakery", "Bakery", "1 Main St", "Ames", "IA", "50010", "", "", 0.9, 42.03, -93.63)
 SEARCH = {"text": "bakery", "latitude": 42.0, "longitude": -93.6}
@@ -52,16 +54,28 @@ class FakeRoutes:
         self.asked = []
         self.trouble = None
 
-    def find(self, stops, mode):
+    def find(self, stops, mode, avoid=()):
         self.asked.append((stops, mode))
         if self.trouble:
             raise self.trouble
-        return [{"distance": 58657}]
+        # The packed line goes 111 m to the north.
+        step = {"name": "Elm Street", "ref": "", "geometry": "_eywnA~xaxqDo}@?"}
+        return [{"distance": 58657, "legs": [{"steps": [step]}]}]
 
     def added_seconds(self, route, distances, place, km_ahead, mode):
         if self.trouble:
             raise self.trouble
         return 90
+
+
+class FakeRoadNews:
+    """Knows these road events."""
+
+    def __init__(self, road_events):
+        self.road_events = road_events
+
+    def events(self):
+        return self.road_events
 
 
 class FakeAuth:
@@ -88,8 +102,8 @@ class ApiTest(unittest.TestCase):
         self.routes = FakeRoutes()
         self.places = PlaceStore(os.path.join(folder.name, "places.sqlite"), Keyring(b"k" * 32))
         self.addCleanup(self.places.close)
-        services = Services(FakeAuth(), self.search_file, self.map_file, self.routes, self.places)
-        self.server = make_api_server(services, "127.0.0.1", 0)
+        self.services = Services(FakeAuth(), self.search_file, self.map_file, self.routes, self.places)
+        self.server = make_api_server(self.services, "127.0.0.1", 0)
         self.addCleanup(self.server.server_close)
         threading.Thread(target=self.server.serve_forever, daemon=True).start()
         self.addCleanup(self.server.shutdown)
@@ -173,8 +187,20 @@ class ApiTest(unittest.TestCase):
 
     def test_routes_between_the_stops(self):
         status, body = self.ask("POST", "/v1/routes", TRIP)
-        self.assertEqual((status, body), (200, {"routes": [{"distance": 58657}]}))
+        self.assertEqual(status, 200)
+        self.assertEqual(body["routes"][0]["distance"], 58657)
+        self.assertEqual((body["events"], body["avoided"], body["knows_events"]), ([[]], [], False))
         self.assertEqual(self.routes.asked, [([(41.59, -93.61), (42.03, -93.63)], "drive")])
+
+    def test_routes_tell_what_happens_on_them(self):
+        position = decode_polyline("_eywnA~xaxqDo}@?")[0]
+        event = RoadEvent("IA-1", ROADWORK, "Elm St", "", "Road Construction", (position,))
+        self.services.road_news = FakeRoadNews([event])
+        body = self.ask("POST", "/v1/routes", TRIP)[1]
+        self.assertTrue(body["knows_events"])
+        self.assertEqual(body["events"], [[{
+            "kind": "roadwork", "road": "Elm St", "summary": "Road Construction",
+            "latitude": position[0], "longitude": position[1], "km_ahead": 0.0}]])
 
     def test_routes_need_a_login(self):
         self.assertEqual(self.ask("POST", "/v1/routes", TRIP, token=None)[0], 401)

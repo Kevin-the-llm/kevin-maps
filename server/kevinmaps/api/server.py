@@ -20,6 +20,7 @@ from kevinmaps.kevin.service import MapsKevin
 from kevinmaps.logjson import hide_id, log
 from kevinmaps.routes import ValhallaRoutes
 from kevinmaps.store.places import PlaceStore
+from kevinmaps.traffic.client import RoadNews
 
 MAX_JSON_BYTES = 64 * 1024
 MAX_CONNECTIONS = 200
@@ -40,6 +41,8 @@ class Services:
     places: PlaceStore | None = None
     # None until the home has a login for Kevin.
     kevin: MapsKevin | None = None
+    # None until the home fetches road news.
+    road_news: RoadNews | None = None
 
 
 class LimitedServer(ThreadingHTTPServer):
