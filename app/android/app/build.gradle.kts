@@ -52,7 +52,10 @@ dependencies {
     // The map library, as maplibre_gl brings it. TripMap.kt saves the map with it.
     compileOnly("org.maplibre.gl:android-sdk-opengl:13.7.1")
     // For the test of the car's screen, which scripts/qa-phone.sh runs.
-    androidTestImplementation("androidx.car.app:app-testing:1.7.0")
+    androidTestImplementation("androidx.car.app:app-testing:1.7.0") {
+        // It is for tests without a phone. On one, it takes over the permission rule and breaks it.
+        exclude(group = "org.robolectric")
+    }
     androidTestImplementation("androidx.test.ext:junit:1.3.0")
     // Flutter's integration_test puts very old ones into the debug app, and the test has to use the same.
     debugImplementation("androidx.test:runner:1.7.0")

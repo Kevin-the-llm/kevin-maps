@@ -58,7 +58,7 @@ class TripCarScreenTest {
     @Before
     fun openScreen() = onMainThread {
         guide = TripGuide(instrumentation.targetContext)
-        car = TestCarContext.createCarContext(instrumentation.targetContext.applicationContext)
+        car = TestCarContext.createCarContext(instrumentation.targetContext)
         controller = ScreenController(TripCarScreen(car))
         controller.moveToState(Lifecycle.State.RESUMED)
     }
