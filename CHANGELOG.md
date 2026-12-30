@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.22.0](https://github.com/Kevin-the-llm/kevin-maps/compare/v0.21.0...v0.22.0) (2026-12-30)
+
+
+### Features
+
+* say when a place is open ([#46](https://github.com/Kevin-the-llm/kevin-maps/issues/46)) ([1b3380a](https://github.com/Kevin-the-llm/kevin-maps/commit/1b3380a4c589d4a04f4195630cb7b96f37833555))
+
 ## [0.21.0](https://github.com/Kevin-the-llm/kevin-maps/compare/v0.20.0...v0.21.0) (2026-12-30)
 
 
