@@ -17,7 +17,7 @@ from kevinmaps.routes import COSTINGS
 
 PROMPT = string.Template((Path(__file__).parent / "ask.txt").read_text(encoding="utf-8").strip())
 LABELS = ("DO", "WHAT", "TO", "MODE")
-JOBS = ("find", "along", "go")
+JOBS = ("find", "along", "go", "leave")
 LONGEST_WORDS = 200
 
 # Shorter than the minute after which a proxy gives up on an answer.

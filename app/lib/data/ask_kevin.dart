@@ -37,13 +37,26 @@ class KevinChoice {
 
 /// What the app says, and the places it found.
 class KevinAnswer {
-  const KevinAnswer(this.words, {this.choices = const [], this.destination});
+  const KevinAnswer(this.words, {this.choices = const [], this.destination, this.departure});
 
   final String words;
   final List<KevinChoice> choices;
 
   /// Where a trip with a stop goes. Null when the choice itself is the place.
   final FoundPlace? destination;
+
+  /// When the person has to leave, if they asked for that.
+  final Departure? departure;
+}
+
+/// When a trip has to start, so that it ends in time.
+class Departure {
+  const Departure({required this.event, required this.tripTime});
+
+  final CalendarPlace event;
+  final Duration tripTime;
+
+  DateTime get leaveAt => event.start.subtract(tripTime);
 }
 
 /// Where a trip can end, and the event there if it is from the calendar.
@@ -82,9 +95,14 @@ class AskKevin {
       KevinJob.find => _find(wish),
       KevinJob.along => _findAlong(wish),
       KevinJob.go => _go(wish),
+      KevinJob.leave => _leave(wish),
       KevinJob.nothing => const KevinAnswer('I can only find places and plan trips here.'),
     };
   }
+
+  static const _needsLocation = KevinAnswer(
+    'I need to know where you are for that. Tap “Show where I am” first.',
+  );
 
   Future<KevinAnswer> _find(KevinWish wish) async {
     final places = await searchApi.search(wish.what, myLocation ?? center);
@@ -113,13 +131,27 @@ class AskKevin {
     );
   }
 
+  Future<KevinAnswer> _leave(KevinWish wish) async {
+    final start = myLocation;
+    if (start == null) return _needsLocation;
+    final events = await _findEvents(_withoutSmallWords(wish.destination));
+    // An event for the whole day has no time to be there.
+    final event = events.where((event) => !event.isAllDay).firstOrNull;
+    if (event == null) {
+      return const KevinAnswer('I found no event with a time and a place in your calendar.');
+    }
+    final mode = wish.mode ?? TravelMode.drive;
+    final routes = await routesApi.findRoutes(start, event.place.point, mode);
+    return KevinAnswer(
+      '',
+      choices: [KevinChoice(place: event.place, event: event, isTrip: true, mode: mode)],
+      departure: Departure(event: event, tripTime: routes.first.duration),
+    );
+  }
+
   Future<KevinAnswer> _findAlong(KevinWish wish) async {
     final start = myLocation;
-    if (start == null) {
-      return const KevinAnswer(
-        'I need to know where you are for that. Tap “Show where I am” first.',
-      );
-    }
+    if (start == null) return _needsLocation;
     if (wish.destination.isEmpty) {
       return KevinAnswer('Where are you going? Say it like “${wish.what} on the way home”.');
     }
@@ -163,7 +195,7 @@ class AskKevin {
     }
     // Some shop is called "Home", and that is never the one.
     if (_isLabel(wanted)) return const [];
-    final event = await _findEvent(wanted);
+    final event = (await _findEvents(wanted)).firstOrNull;
     final places = await searchApi.search(wanted, myLocation ?? center);
     return [
       if (event != null) (place: event.place, event: event),
@@ -172,14 +204,13 @@ class AskKevin {
     ];
   }
 
-  /// Returns the person's next event with these words, like "dentist", or null.
-  Future<CalendarPlace?> _findEvent(String words) async {
+  /// Returns the person's coming events with these words, like "dentist".
+  Future<List<CalendarPlace>> _findEvents(String words) async {
     try {
-      final events = await kevinApi.findEvents(words, myLocation ?? center);
-      return events.isEmpty ? null : events.first;
+      return await kevinApi.findEvents(words, myLocation ?? center);
     } on ServerRefused {
       // An older server knows no calendar, and the map can still have the place.
-      return null;
+      return const [];
     }
   }
 

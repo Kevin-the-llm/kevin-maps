@@ -106,6 +106,9 @@ class FakeCalendar:
         self.asked.append((words, token))
         return self.events
 
+    def list_coming(self, token):
+        return self.events[1:]
+
 
 class FakeAuth:
     """Knows one login. "down" is a login that nobody can check right now."""
@@ -397,6 +400,8 @@ class ApiTest(unittest.TestCase):
         self.assertEqual((event["title"], event["start"]), ("Dentist", "2027-01-02T15:00:00Z"))
         self.assertEqual(event["place"]["address"], "1 Main St")
         self.assertEqual(calendar.asked, [("dentist", "good")])
+        status, body = self.ask("POST", "/v1/calendar/places", {**question, "words": ""})
+        self.assertEqual((status, len(body["events"])), (200, 1))
         self.assertNotIn("dentist", self.wait_for_log("/v1/calendar/places").lower())
         self.assertEqual(self.ask("POST", "/v1/calendar/places", question, token=None)[0], 401)
 

@@ -5,6 +5,8 @@
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
     <!-- To say a sentence to Kevin. Only between the tap and the sentence's end. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO"/>
+    <!-- To remind the person when to leave, in the phone's clock app. -->
+    <uses-permission android:name="com.android.alarm.permission.SET_ALARM"/>
     <!-- A trip goes on while the screen is off, and shows a notification. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION"/>
