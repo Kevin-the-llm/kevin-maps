@@ -15,10 +15,30 @@ from kevinmaps.api.auth import LoginCheckDown
 from kevinmaps.api.server import Services, make_api_server
 from kevinmaps.mapfile import add_tile, create_map_file, finish_map_file
 from kevinmaps.models import Person
+from kevinmaps.routes import NoRoute, RoutesDown
 from kevinmaps.search.index import Place, add_places, create_search_file, finish_search_file
 
 BAKERY = Place("Secret Bakery", "bakery", "Bakery", "1 Main St", "Ames", "IA", "50010", "", "", 0.9, 42.03, -93.63)
 SEARCH = {"text": "bakery", "latitude": 42.0, "longitude": -93.6}
+
+TRIP = {
+    "mode": "drive",
+    "stops": [{"latitude": 41.59, "longitude": -93.61}, {"latitude": 42.03, "longitude": -93.63}],
+}
+
+
+class FakeRoutes:
+    """Remembers what it is asked. Raises the trouble that a test sets."""
+
+    def __init__(self):
+        self.asked = []
+        self.trouble = None
+
+    def find(self, stops, mode):
+        self.asked.append((stops, mode))
+        if self.trouble:
+            raise self.trouble
+        return [{"distance": 58657}]
 
 
 class FakeAuth:
@@ -42,7 +62,9 @@ class ApiTest(unittest.TestCase):
         capture = contextlib.redirect_stdout(self.log)
         capture.__enter__()
         self.addCleanup(capture.__exit__, None, None, None)
-        self.server = make_api_server(Services(FakeAuth(), self.search_file, self.map_file), "127.0.0.1", 0)
+        self.routes = FakeRoutes()
+        services = Services(FakeAuth(), self.search_file, self.map_file, self.routes)
+        self.server = make_api_server(services, "127.0.0.1", 0)
         self.addCleanup(self.server.server_close)
         threading.Thread(target=self.server.serve_forever, daemon=True).start()
         self.addCleanup(self.server.shutdown)
@@ -123,6 +145,49 @@ class ApiTest(unittest.TestCase):
             with self.subTest(change=change):
                 self.assertEqual(self.ask("POST", "/v1/search", {**SEARCH, **change})[0], 400)
         self.assertEqual(self.ask("POST", "/v1/search", ["bakery"])[0], 400)
+
+    def test_routes_between_the_stops(self):
+        status, body = self.ask("POST", "/v1/routes", TRIP)
+        self.assertEqual((status, body), (200, {"routes": [{"distance": 58657}]}))
+        self.assertEqual(self.routes.asked, [([(41.59, -93.61), (42.03, -93.63)], "drive")])
+
+    def test_routes_need_a_login(self):
+        self.assertEqual(self.ask("POST", "/v1/routes", TRIP, token=None)[0], 401)
+        self.assertEqual(self.routes.asked, [])
+
+    def test_wrong_trips_are_refused(self):
+        stop = TRIP["stops"][0]
+        wrong_changes = [
+            {"mode": "fly"},
+            {"mode": ["drive"]},
+            {"stops": None},
+            {"stops": [stop]},
+            {"stops": [stop] * 11},
+            {"stops": [stop, "home"]},
+            {"stops": [stop, {"latitude": 42}]},
+        ]
+        for change in wrong_changes:
+            with self.subTest(change=change):
+                self.assertEqual(self.ask("POST", "/v1/routes", {**TRIP, **change})[0], 400)
+
+    def test_trouble_with_routes_has_its_own_code(self):
+        self.routes.trouble = NoRoute()
+        status, body = self.ask("POST", "/v1/routes", TRIP)
+        self.assertEqual((status, body["code"]), (404, "no_route"))
+        self.routes.trouble = RoutesDown()
+        status, body = self.ask("POST", "/v1/routes", TRIP)
+        self.assertEqual((status, body["code"]), (503, "routes_down"))
+
+    def test_without_valhalla_there_are_no_directions(self):
+        self.server.services.routes = None
+        status, body = self.ask("POST", "/v1/routes", TRIP)
+        self.assertEqual((status, body["code"]), (503, "routes_down"))
+
+    def test_the_log_never_holds_a_trip(self):
+        self.ask("POST", "/v1/routes", TRIP)
+        log = self.wait_for_log("/v1/routes")
+        self.assertIn("/v1/routes", log)
+        self.assertNotIn("41.59", log)
 
     def test_tile_comes_gzipped(self):
         self.build_map()

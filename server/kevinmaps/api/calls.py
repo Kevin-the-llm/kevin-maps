@@ -6,13 +6,15 @@ import dataclasses
 import math
 import os
 
-from kevinmaps.api.errors import bad_request, no_map_yet, not_found
+from kevinmaps.api.errors import bad_request, no_map_yet, no_route, not_found, routes_down
 from kevinmaps.api.routing import compile_routes
 from kevinmaps.mapassets import read_letters, read_sprite
 from kevinmaps.mapfile import open_map_file, read_tile
+from kevinmaps.routes import COSTINGS, NoRoute, RoutesDown
 from kevinmaps.search.find import open_search_file, search
 
 MAX_SEARCH_LENGTH = 200
+MAX_STOPS = 10
 MAX_ZOOM = 15
 ONE_DAY_SECONDS = 24 * 60 * 60
 TILE_TYPE = "application/vnd.mapbox-vector-tile"
@@ -78,6 +80,40 @@ def post_search(request):
     return 200, {"results": [result_json(result) for result in results]}
 
 
+def read_stops(body):
+    """Returns the trip's stops, from the start to the destination."""
+    stops = body.get("stops")
+    if not isinstance(stops, list) or not 2 <= len(stops) <= MAX_STOPS:
+        raise bad_request(f"stops must be a list of 2 to {MAX_STOPS} positions")
+    positions = []
+    for stop in stops:
+        if not isinstance(stop, dict):
+            raise bad_request("each stop must have a latitude and a longitude")
+        positions.append((read_degrees(stop, "latitude", 90), read_degrees(stop, "longitude", 180)))
+    return positions
+
+
+def post_routes(request):
+    """POST /v1/routes
+
+    The answer has the routes as Valhalla writes them, which is the format that
+    the phone's navigation reads. A POST keeps the trip out of the address."""
+    body = request.read_json()
+    stops = read_stops(body)
+    mode = body.get("mode")
+    if not isinstance(mode, str) or mode not in COSTINGS:
+        raise bad_request(f"mode must be one of: {', '.join(COSTINGS)}")
+    routes = request.server.services.routes
+    if routes is None:
+        raise routes_down()
+    try:
+        return 200, {"routes": routes.find(stops, mode)}
+    except NoRoute:
+        raise no_route() from None
+    except RoutesDown:
+        raise routes_down() from None
+
+
 def read_tile_number(text, end):
     """Returns a number of a tile's address, from 0 up to the end."""
     if not (text.isascii() and text.isdigit() and len(text) <= 9) or int(text) >= end:
@@ -124,6 +160,7 @@ def get_sprite(request):
 ROUTES = compile_routes([
     ("GET", "/v1/health", get_health, False),
     ("POST", "/v1/search", post_search, True),
+    ("POST", "/v1/routes", post_routes, True),
     ("GET", "/v1/map/tiles/{zoom}/{x}/{y}", get_tile, False),
     ("GET", "/v1/map/fonts/{font}/{letters}.pbf", get_letters, False),
     ("GET", "/v1/map/sprites/{name}", get_sprite, False),

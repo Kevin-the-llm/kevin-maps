@@ -37,3 +37,13 @@ def login_check_down():
 def no_map_yet():
     """The first map build has not finished."""
     return ApiError(503, "The map isn't ready yet. Its first build is still running.", code="no_map_yet")
+
+
+def no_route():
+    """No road connects the stops."""
+    return ApiError(404, "No way there on this map.", code="no_route")
+
+
+def routes_down():
+    """Valhalla is not set up, or does not answer."""
+    return ApiError(503, "Can't work out directions right now. Try again in a minute.", code="routes_down")
