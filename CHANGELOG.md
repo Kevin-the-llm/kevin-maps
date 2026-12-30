@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.16.0](https://github.com/Kevin-the-llm/kevin-maps/compare/v0.15.0...v0.16.0) (2026-12-30)
+
+
+### Features
+
+* go around a road that closes during a trip ([#34](https://github.com/Kevin-the-llm/kevin-maps/issues/34)) ([fb7a09e](https://github.com/Kevin-the-llm/kevin-maps/commit/fb7a09e2feaf9b4677876934f44614dba3cce4ab))
+
 ## [0.15.0](https://github.com/Kevin-the-llm/kevin-maps/compare/v0.14.0...v0.15.0) (2026-12-30)
 
 
