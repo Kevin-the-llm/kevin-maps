@@ -4,12 +4,16 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/location_access.dart';
 import '../data/models.dart';
+import '../data/my_places.dart';
+import '../data/places_api.dart';
 import '../data/routes_api.dart';
 import '../data/search_api.dart';
 import '../data/trip_guide.dart';
 import 'directions_screen.dart';
 import 'map_view.dart';
+import 'my_places_screen.dart';
 import 'place_card.dart';
+import 'save_place_dialog.dart';
 import 'search_screen.dart';
 
 const _placeZoom = 16.0;
@@ -21,6 +25,7 @@ class MapScreen extends StatefulWidget {
     super.key,
     required this.api,
     required this.routesApi,
+    required this.placesApi,
     required this.serverAddress,
     required this.onSignOut,
     this.tripGuide,
@@ -30,6 +35,7 @@ class MapScreen extends StatefulWidget {
 
   final SearchApi api;
   final RoutesApi routesApi;
+  final PlacesApi placesApi;
 
   /// Where the map comes from. Null in the demo.
   final String? serverAddress;
@@ -56,10 +62,19 @@ class _MapScreenState extends State<MapScreen> {
   /// Whether the map moves to the person as soon as their position is known.
   bool _waitsForMyLocation = false;
 
+  late final _myPlaces = MyPlaces(widget.placesApi);
+
   @override
   void initState() {
     super.initState();
+    unawaited(_myPlaces.load());
     unawaited(_showMyLocationIfAllowed());
+  }
+
+  @override
+  void dispose() {
+    _myPlaces.dispose();
+    super.dispose();
   }
 
   Future<void> _showMyLocationIfAllowed() async {
@@ -97,7 +112,7 @@ class _MapScreenState extends State<MapScreen> {
   Future<void> _openSearch() async {
     final place = await Navigator.of(context).push<FoundPlace>(
       MaterialPageRoute(
-        builder: (_) => SearchScreen(api: widget.api, center: _center),
+        builder: (_) => SearchScreen(api: widget.api, myPlaces: _myPlaces, center: _center),
       ),
     );
     if (place == null || !mounted) return;
@@ -109,6 +124,25 @@ class _MapScreenState extends State<MapScreen> {
     });
   }
 
+  Future<void> _savePlace(FoundPlace place) async {
+    final answer = await showDialog<(PlaceLabel, String)>(
+      context: context,
+      builder: (_) => SavePlaceDialog(place: place),
+    );
+    if (answer == null) return;
+    final (label, name) = answer;
+    final problem = await _myPlaces.save(place.named(name), label);
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(problem ?? 'Saved.')));
+  }
+
+  void _openMyPlaces() {
+    // Another phone of this person can have changed them.
+    unawaited(_myPlaces.load());
+    Navigator.of(context)
+        .push<void>(MaterialPageRoute(builder: (_) => MyPlacesScreen(myPlaces: _myPlaces)));
+  }
+
   void _openDirections(FoundPlace place) {
     final myLocation = _myLocation;
     final start = myLocation == null
@@ -118,6 +152,7 @@ class _MapScreenState extends State<MapScreen> {
       MaterialPageRoute(
         builder: (_) => DirectionsScreen(
           searchApi: widget.api,
+          myPlaces: _myPlaces,
           routesApi: widget.routesApi,
           serverAddress: widget.serverAddress,
           start: start,
@@ -163,6 +198,7 @@ class _MapScreenState extends State<MapScreen> {
             PlaceCard(
               place: place,
               onDirections: () => _openDirections(place),
+              onSave: () => _savePlace(place),
               onClose: () => setState(() => _place = null),
             ),
         ],
@@ -228,6 +264,7 @@ class _MapScreenState extends State<MapScreen> {
     return PopupMenuButton<void>(
       tooltip: 'Menu',
       itemBuilder: (_) => [
+        PopupMenuItem(onTap: _openMyPlaces, child: const Text('Your places')),
         PopupMenuItem(onTap: () => widget.onSignOut(context), child: const Text('Sign out')),
       ],
     );

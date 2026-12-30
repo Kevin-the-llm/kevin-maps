@@ -5,11 +5,12 @@ import 'package:url_launcher/url_launcher.dart';
 import '../data/models.dart';
 import '../data/place_links.dart';
 
-/// What a person can do with the place: call it, open its website or share it.
+/// What a person can do with the place: save it, call it, open its website or share it.
 class PlaceButtons extends StatelessWidget {
-  const PlaceButtons({super.key, required this.place});
+  const PlaceButtons({super.key, required this.place, required this.onSave});
 
   final FoundPlace place;
+  final VoidCallback onSave;
 
   Future<void> _open(BuildContext context, Uri link) async {
     final messenger = ScaffoldMessenger.of(context);
@@ -41,6 +42,7 @@ class PlaceButtons extends StatelessWidget {
       spacing: 8,
       runSpacing: 8,
       children: [
+        _button(Icons.star_outline, 'Save', onSave),
         if (phone != null) _button(Icons.call_outlined, 'Call', () => _open(context, phone)),
         if (website != null) _button(Icons.public, 'Website', () => _open(context, website)),
         _button(Icons.share_outlined, 'Share', () => _share(context)),

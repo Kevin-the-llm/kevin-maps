@@ -5,8 +5,10 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/maps_server.dart';
 import '../data/models.dart';
+import '../data/my_places.dart';
 import '../data/search_api.dart';
 import 'close_for_sign_in.dart';
+import 'my_places_list.dart';
 import 'place_row.dart';
 
 /// How long somebody stops typing before the search starts.
@@ -15,12 +17,14 @@ const searchDelay = Duration(milliseconds: 300);
 /// The longest search that the server takes.
 const _maxSearchLength = 200;
 
-/// The search box, and what it finds as the person types. Closes with the
+/// The search box, and what it finds as the person types. Before that it shows
+/// the person's own places. Closes with the
 /// [FoundPlace] that the person chose.
 class SearchScreen extends StatefulWidget {
-  const SearchScreen({super.key, required this.api, required this.center});
+  const SearchScreen({super.key, required this.api, required this.myPlaces, required this.center});
 
   final SearchApi api;
+  final MyPlaces myPlaces;
 
   /// The middle of the map, which the search looks around.
   final GeoPoint center;
@@ -98,6 +102,14 @@ class _SearchScreenState extends State<SearchScreen> {
     });
   }
 
+  void _choose(FoundPlace place) => Navigator.of(context).pop(place);
+
+  void _chooseResult(FoundPlace place) {
+    // Only a convenience, so nobody hears about it when that fails.
+    unawaited(widget.myPlaces.addRecent(place));
+    _choose(place);
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -162,6 +174,7 @@ class _SearchScreenState extends State<SearchScreen> {
     final problem = _problem;
     final results = _results;
     if (problem != null) return _buildProblem(problem);
+    if (_wantedText.isEmpty) return MyPlacesList(myPlaces: widget.myPlaces, onChosen: _choose);
     if (results == null) return const SizedBox.shrink();
     if (results.isEmpty) {
       // The older answer says nothing about what is typed now.
@@ -199,8 +212,7 @@ class _SearchScreenState extends State<SearchScreen> {
     );
   }
 
-  Widget _buildRow(FoundPlace place) =>
-      PlaceRow(place: place, onTap: () => Navigator.of(context).pop(place));
+  Widget _buildRow(FoundPlace place) => PlaceRow(place: place, onTap: () => _chooseResult(place));
 
   Widget _buildHeading() {
     return Text(

@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/maps_server.dart';
 import '../data/models.dart';
+import '../data/my_places.dart';
 import '../data/routes_api.dart';
 import '../data/search_api.dart';
 import '../data/trip_guide.dart';
@@ -24,6 +25,7 @@ class DirectionsScreen extends StatefulWidget {
   const DirectionsScreen({
     super.key,
     required this.searchApi,
+    required this.myPlaces,
     required this.routesApi,
     required this.serverAddress,
     required this.start,
@@ -34,6 +36,7 @@ class DirectionsScreen extends StatefulWidget {
   });
 
   final SearchApi searchApi;
+  final MyPlaces myPlaces;
   final RoutesApi routesApi;
   final String? serverAddress;
 
@@ -128,7 +131,8 @@ class _DirectionsScreenState extends State<DirectionsScreen> {
     final center = _destination?.point ?? _start?.point ?? downtownDesMoines;
     final place = await Navigator.of(context).push<FoundPlace>(
       MaterialPageRoute(
-        builder: (_) => SearchScreen(api: widget.searchApi, center: center),
+        builder: (_) =>
+            SearchScreen(api: widget.searchApi, myPlaces: widget.myPlaces, center: center),
       ),
     );
     if (place == null) return null;

@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kevin_sign_in/kevin_sign_in.dart';
+import 'package:kevinmaps/data/demo_places_api.dart';
 import 'package:kevinmaps/data/demo_routes_api.dart';
 import 'package:kevinmaps/data/demo_search_api.dart';
 import 'package:kevinmaps/data/models.dart';
@@ -32,6 +33,7 @@ Future<void> _openMap(
       home: MapScreen(
         api: api,
         routesApi: const DemoRoutesApi(),
+        placesApi: DemoPlacesApi(),
         serverAddress: null,
         onSignOut: (_) {},
         buildMap: FakeMap.new,
@@ -118,5 +120,38 @@ void main() {
     await _tapLocate(tester);
     expect(find.textContaining('may not see where you are'), findsOneWidget);
     expect(_map(tester).showsMyLocation, isFalse);
+  });
+
+  testWidgets('a saved home is there before typing, and can be removed', (tester) async {
+    await _openMap(tester, FakeLocationAccess());
+    await _searchFor(tester, 'cedar');
+    await tester.tap(find.text('Cedar Creek Coffee'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Home'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+    await tester.pumpAndSettle();
+    expect(find.text('Saved.'), findsOneWidget);
+
+    await tester.tap(find.text('Search places and addresses'));
+    await tester.pumpAndSettle();
+    expect(find.text('Home'), findsOneWidget);
+    // The search from before.
+    expect(find.text('Cedar Creek Coffee'), findsOneWidget);
+    await tester.tap(find.text('Home'));
+    await tester.pumpAndSettle();
+    expect(_map(tester).pin?.latitude, 41.5905);
+
+    await tester.tap(find.byTooltip('Menu'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Your places'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Remove Home'));
+    await tester.tap(find.text('Clear'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Nothing saved yet'), findsOneWidget);
+    expect(find.text('None'), findsOneWidget);
   });
 }
