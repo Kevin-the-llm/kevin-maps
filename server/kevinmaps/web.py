@@ -27,6 +27,16 @@ class WebResult:
     url: str
 
 
+def read_results(items):
+    """Makes the results. Leaves out those that lack words, which say nothing."""
+    results = []
+    for item in items:
+        result = WebResult(item["title"], item["text"], item["url"])
+        if all(isinstance(value, str) for value in (result.title, result.text, result.url)):
+            results.append(result)
+    return results
+
+
 class HomeWeb:
     """Asks Kevin's server at one address."""
 
@@ -43,7 +53,7 @@ class HomeWeb:
         try:
             with self._open_url(request, timeout=REQUEST_TIMEOUT_SECONDS) as response:
                 items = json.loads(response.read(MAX_ANSWER_BYTES))["results"]
-            return [WebResult(item["title"], item["text"], item["url"]) for item in items]
+            return read_results(items)
         except urllib.error.HTTPError as error:
             error.close()
             log("web_failed", status=error.code)

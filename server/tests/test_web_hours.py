@@ -92,6 +92,12 @@ class HomeWebTest(unittest.TestCase):
         self.assertEqual(json.loads(request.data), {"name": "Oak Cafe", "town": "Ames, IA"})
         self.assertEqual(request.get_header("Authorization"), "Bearer login")
 
+    def test_a_result_without_words_is_left_out(self):
+        good = {"title": "Oak Cafe", "text": "Daily 7-3", "url": "https://oak.example/"}
+        answer = {"results": [good | {"text": None}, good | {"url": 5}, good]}
+        results, _request = self.find(json.dumps(answer).encode())
+        self.assertEqual(results, [WebResult("Oak Cafe", "Daily 7-3", "https://oak.example/")])
+
     def test_trouble_is_told(self):
         refused = urllib.error.HTTPError("http://errands", 502, "", {}, io.BytesIO())
         for answer in (refused, OSError(), b"<html>", b"[]", b'{"results": [{}]}'):
