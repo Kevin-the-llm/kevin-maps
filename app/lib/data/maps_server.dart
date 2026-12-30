@@ -41,9 +41,16 @@ class MapsServer {
       return read(answer);
     } on TypeError {
       // A field is missing or of another type, in a much older or newer server.
-      throw const ServerRefused("This app and the maps server don't fit together. Update both.");
+      throw _doesNotFit;
+    } on FormatException {
+      // The same for a text of another form, like a date.
+      throw _doesNotFit;
     }
   }
+
+  static const _doesNotFit = ServerRefused(
+    "This app and the maps server don't fit together. Update both.",
+  );
 
   /// Returns the JSON of a good answer, and throws for any other.
   Map<String, Object?> _readAnswer(HomeResponse response) {
