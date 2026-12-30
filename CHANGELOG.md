@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.6.0](https://github.com/Kevin-the-llm/kevin-maps/compare/v0.5.0...v0.6.0) (2026-12-30)
+
+
+### Features
+
+* show where you are on the map ([#12](https://github.com/Kevin-the-llm/kevin-maps/issues/12)) ([5e062fa](https://github.com/Kevin-the-llm/kevin-maps/commit/5e062fa0c557874c3f77ebb1bb795f1d209fac87))
+
 ## [0.5.0](https://github.com/Kevin-the-llm/kevin-maps/compare/v0.4.0...v0.5.0) (2026-12-30)
 
 
