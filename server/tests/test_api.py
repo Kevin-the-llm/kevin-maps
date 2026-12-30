@@ -3,6 +3,7 @@
 import contextlib
 import http.client
 import io
+import gzip
 import json
 import os
 import tempfile
@@ -12,6 +13,7 @@ import unittest
 
 from kevinmaps.api.auth import LoginCheckDown
 from kevinmaps.api.server import Services, make_api_server
+from kevinmaps.mapfile import add_tile, create_map_file, finish_map_file
 from kevinmaps.models import Person
 from kevinmaps.search.index import Place, add_places, create_search_file, finish_search_file
 
@@ -35,20 +37,35 @@ class ApiTest(unittest.TestCase):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
         self.search_file = os.path.join(folder.name, "search.sqlite")
+        self.map_file = os.path.join(folder.name, "map.sqlite")
         self.log = io.StringIO()
         capture = contextlib.redirect_stdout(self.log)
         capture.__enter__()
         self.addCleanup(capture.__exit__, None, None, None)
-        self.server = make_api_server(Services(FakeAuth(), self.search_file), "127.0.0.1", 0)
+        self.server = make_api_server(Services(FakeAuth(), self.search_file, self.map_file), "127.0.0.1", 0)
         self.addCleanup(self.server.server_close)
         threading.Thread(target=self.server.serve_forever, daemon=True).start()
         self.addCleanup(self.server.shutdown)
 
-    def build_map(self):
+    def build_search(self):
         """Writes a search file with one bakery."""
         connection = create_search_file(self.search_file)
         add_places(connection, [BAKERY])
         finish_search_file(connection)
+
+    def build_map(self):
+        """Writes a map file with one tile."""
+        connection = create_map_file(self.map_file)
+        add_tile(connection, 14, 3930, 6080, gzip.compress(b"a tile"))
+        finish_map_file(connection)
+
+    def load(self, path):
+        """Returns the response and the bytes of a file, without a login."""
+        connection = http.client.HTTPConnection("127.0.0.1", self.server.server_port)
+        self.addCleanup(connection.close)
+        connection.request("GET", path)
+        response = connection.getresponse()
+        return response, response.read()
 
     def ask(self, method, path, body=None, token="good"):
         """Returns the status and the JSON of one request."""
@@ -72,7 +89,7 @@ class ApiTest(unittest.TestCase):
         self.assertEqual(self.ask("GET", "/v1/health", token=None), (200, {"ok": True}))
 
     def test_search_finds_a_place(self):
-        self.build_map()
+        self.build_search()
         status, body = self.ask("POST", "/v1/search", SEARCH)
         self.assertEqual(status, 200)
         found = body["results"][0]
@@ -80,7 +97,7 @@ class ApiTest(unittest.TestCase):
         self.assertNotIn("score", found)
 
     def test_search_needs_a_known_login(self):
-        self.build_map()
+        self.build_search()
         self.assertEqual(self.ask("POST", "/v1/search", SEARCH, token=None)[0], 401)
         self.assertEqual(self.ask("POST", "/v1/search", SEARCH, token="stranger")[0], 401)
 
@@ -107,15 +124,63 @@ class ApiTest(unittest.TestCase):
                 self.assertEqual(self.ask("POST", "/v1/search", {**SEARCH, **change})[0], 400)
         self.assertEqual(self.ask("POST", "/v1/search", ["bakery"])[0], 400)
 
+    def test_tile_comes_gzipped(self):
+        self.build_map()
+        response, content = self.load("/v1/map/tiles/14/3930/6080")
+        self.assertEqual((response.status, gzip.decompress(content)), (200, b"a tile"))
+        self.assertEqual(response.headers["Content-Encoding"], "gzip")
+
+    def test_nothing_outside_the_map_is_no_error(self):
+        self.build_map()
+        response, content = self.load("/v1/map/tiles/14/0/0")
+        self.assertEqual((response.status, content), (204, b""))
+
+    def test_impossible_tiles_are_not_found(self):
+        self.build_map()
+        for tile in ("16/0/0", "1/2/0", "1/-1/0", "one/0/0", "1/0/99999999999999999999"):
+            with self.subTest(tile=tile):
+                self.assertEqual(self.load(f"/v1/map/tiles/{tile}")[0].status, 404)
+
+    def test_tile_before_the_first_map_says_so(self):
+        self.assertEqual(self.load("/v1/map/tiles/0/0/0")[0].status, 503)
+
+    def test_fonts_and_icons(self):
+        response, content = self.load("/v1/map/fonts/Noto%20Sans%20Regular/0-255.pbf")
+        self.assertEqual(response.status, 200)
+        self.assertTrue(content)
+        response, content = self.load("/v1/map/sprites/light@2x.png")
+        self.assertEqual((response.status, response.headers["Content-Type"]), (200, "image/png"))
+
+    def test_letters_the_fonts_lack_are_empty(self):
+        response, content = self.load("/v1/map/fonts/Noto%20Sans%20Regular/19968-20223.pbf")
+        self.assertEqual((response.status, content), (200, b""))
+
+    def test_other_files_are_out_of_reach(self):
+        wrong_paths = [
+            "fonts/OFL.txt/0-255.pbf",
+            "fonts/Other%20Font/0-255.pbf",
+            "fonts/Noto%20Sans%20Regular/..%2F0-255.pbf",
+            "fonts/../0-255.pbf",
+            "sprites/LICENSE.md",
+            "sprites/..%2F__init__.py",
+            "sprites/..%2F..%2Fsecret.json",
+        ]
+        for path in wrong_paths:
+            with self.subTest(path=path):
+                self.assertEqual(self.load(f"/v1/map/{path}")[0].status, 404)
+
     def test_unknown_call_is_not_found(self):
         self.assertEqual(self.ask("GET", "/v1/nothing")[0], 404)
 
     def test_log_holds_no_search_place_or_person(self):
+        self.build_search()
         self.build_map()
         self.ask("POST", "/v1/search", SEARCH)
-        log_text = self.wait_for_log("/v1/search")
+        self.load("/v1/map/tiles/14/3930/6080")
+        log_text = self.wait_for_log("/v1/map/tiles")
         self.assertIn("/v1/search", log_text)
-        for private_text in ("bakery", "Bakery", "42.0", "-93.6", "alex"):
+        self.assertIn("/v1/search", log_text)
+        for private_text in ("bakery", "Bakery", "42.0", "-93.6", "3930", "6080", "alex"):
             self.assertNotIn(private_text, log_text)
 
 

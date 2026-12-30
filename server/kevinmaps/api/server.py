@@ -1,7 +1,7 @@
 """The HTTP server of the API.
 
-Searches, places and coordinates never reach a log line. Those hold the call's
-path and a hidden id only.
+Searches, places and coordinates never reach a log line. Those hold the
+call's template, like "/v1/map/tiles/{zoom}/{x}/{y}", and a hidden id only.
 """
 
 import dataclasses
@@ -13,8 +13,9 @@ import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from kevinmaps.api.auth import LibreChatAuth, LoginCheckDown
-from kevinmaps.api.calls import PATHS_WITHOUT_LOGIN, ROUTES
+from kevinmaps.api.calls import ROUTES, FileAnswer
 from kevinmaps.api.errors import ApiError, bad_request, login_check_down, not_found, sign_in_again
+from kevinmaps.api.routing import find_route
 from kevinmaps.logjson import hide_id, log
 
 MAX_JSON_BYTES = 64 * 1024
@@ -29,6 +30,7 @@ class Services:
 
     auth: LibreChatAuth
     search_file: str
+    map_file: str
 
 
 class LimitedServer(ThreadingHTTPServer):
@@ -81,30 +83,30 @@ class ApiRequest(BaseHTTPRequestHandler):
         self.person = None
         self.status = 500
         path = urllib.parse.urlsplit(self.path).path
-        call = ROUTES.get((self.command, path))
+        route, self.path_values = find_route(ROUTES, self.command, path)
         try:
-            self._call(call, path)
+            self._call(route)
         except (BrokenPipeError, ConnectionResetError):
             self.status = CLIENT_LEFT
-        self._record(path if call else "unmatched", time.monotonic() - started_at)
+        self._record(route.template if route else "unmatched", time.monotonic() - started_at)
 
-    def _call(self, call, path):
+    def _call(self, route):
         """Runs the call and sends its answer or its error."""
         try:
-            if call is None:
+            if route is None:
                 raise not_found()
-            if path not in PATHS_WITHOUT_LOGIN:
+            if route.needs_login:
                 self._sign_in()
-            status, body = call(self)
+            answer = route.answer(self)
         except ApiError as error:
             self.send_error_json(error)
         except (BrokenPipeError, ConnectionResetError):
             raise
         except Exception as error:  # Any bug must still get an answer.
-            _log_crash(path, error)
+            _log_crash(route.template, error)
             self.send_error_json(ApiError(500, "Something went wrong on the home server."))
         else:
-            self.send_json(status, body)
+            self._send_answer(answer)
 
     def _sign_in(self):
         """Finds out who is calling. Stops the call if it is nobody we know."""
@@ -118,10 +120,18 @@ class ApiRequest(BaseHTTPRequestHandler):
         if self.person is None:
             raise sign_in_again()
 
-    def _record(self, path, seconds):
+    def _send_answer(self, answer):
+        """Sends what a call returned."""
+        if isinstance(answer, FileAnswer):
+            self.send_file(answer)
+        else:
+            status, body = answer
+            self.send_json(status, body)
+
+    def _record(self, template, seconds):
         """Writes the request's log line."""
         hidden_user_id = hide_id(self.person.id) if self.person else None
-        log("http", method=self.command, route=path, code=self.status,
+        log("http", method=self.command, route=template, code=self.status,
             ms=int(seconds * 1000), user=hidden_user_id)
 
     def read_json(self):
@@ -148,15 +158,26 @@ class ApiRequest(BaseHTTPRequestHandler):
 
     def send_json(self, status, body, headers=None):
         """Sends a JSON answer."""
-        content = json.dumps(body).encode()
+        all_headers = {"Content-Type": "application/json", "Cache-Control": "no-store", **(headers or {})}
+        self._send(status, json.dumps(body).encode(), all_headers)
+
+    def send_file(self, answer):
+        """Sends a FileAnswer."""
+        headers = {"Content-Type": answer.content_type, "Cache-Control": f"max-age={answer.keep_seconds}"}
+        if answer.is_gzipped:
+            headers["Content-Encoding"] = "gzip"
+        self._send(answer.status, answer.content, headers)
+
+    def _send(self, status, content, headers):
+        """Sends an answer with the headers that every answer has."""
         self.status = status
         self.send_response(status)
-        self.send_header("Content-Type", "application/json")
-        self.send_header("Content-Length", str(len(content)))
-        self.send_header("Cache-Control", "no-store")
+        # A 204 has no content, and must not give a length.
+        if status != 204:
+            self.send_header("Content-Length", str(len(content)))
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Referrer-Policy", "no-referrer")
-        for name, value in (headers or {}).items():
+        for name, value in headers.items():
             self.send_header(name, value)
         self.end_headers()
         self.wfile.write(content)
@@ -169,12 +190,12 @@ class ApiRequest(BaseHTTPRequestHandler):
         self.send_json(error.status, body, error.headers)
 
 
-def _log_crash(path, error):
+def _log_crash(template, error):
     """Logs where an unexpected error came from. Its message may hold a
     person's words, so only its type is logged."""
     last_frame = traceback.extract_tb(error.__traceback__)[-1]
     file_name = last_frame.filename.rsplit("/", 1)[-1]
-    log("call_crashed", route=path, error=type(error).__name__, at=f"{file_name}:{last_frame.lineno}")
+    log("call_crashed", route=template, error=type(error).__name__, at=f"{file_name}:{last_frame.lineno}")
 
 
 def make_api_server(services, host, port):
