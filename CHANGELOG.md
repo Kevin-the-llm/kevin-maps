@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.28.0](https://github.com/Kevin-the-llm/kevin-maps/compare/v0.27.0...v0.28.0) (2026-12-30)
+
+
+### Features
+
+* count traffic jams in the arrival time during a trip ([#65](https://github.com/Kevin-the-llm/kevin-maps/issues/65)) ([0035182](https://github.com/Kevin-the-llm/kevin-maps/commit/00351822a8581d15c5661ce371b8608329e5a26d))
+
 ## [0.27.0](https://github.com/Kevin-the-llm/kevin-maps/compare/v0.26.0...v0.27.0) (2026-12-30)
 
 
