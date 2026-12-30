@@ -1,18 +1,13 @@
-/// A place on the map that a search looks around.
-class SearchCenter {
-  const SearchCenter({required this.name, required this.latitude, required this.longitude});
+/// A point on the earth.
+class GeoPoint {
+  const GeoPoint(this.latitude, this.longitude);
 
-  final String name;
   final double latitude;
   final double longitude;
 }
 
-/// Where a search looks until the app has a map and knows where the person is.
-const downtownDesMoines = SearchCenter(
-  name: 'downtown Des Moines',
-  latitude: 41.5868,
-  longitude: -93.625,
-);
+/// Where the map opens until the app knows where the person is.
+const downtownDesMoines = GeoPoint(41.5868, -93.625);
 
 /// One result of a search: a named place or an address.
 class FoundPlace {
@@ -22,6 +17,7 @@ class FoundPlace {
     required this.address,
     required this.city,
     required this.state,
+    required this.point,
     required this.distanceKm,
     this.isAddress = false,
   });
@@ -33,6 +29,7 @@ class FoundPlace {
       address = json['address'] as String,
       city = json['city'] as String,
       state = json['state'] as String,
+      point = GeoPoint((json['latitude'] as num).toDouble(), (json['longitude'] as num).toDouble()),
       distanceKm = (json['distance_km'] as num).toDouble(),
       isAddress = json['kind'] == 'address';
 
@@ -43,8 +40,17 @@ class FoundPlace {
   final String address;
   final String city;
   final String state;
+  final GeoPoint point;
   final double distanceKm;
 
   /// An address has its street as its name.
   final bool isAddress;
+
+  /// Its street, city and state, without the parts that nobody knows.
+  String get whereText {
+    final parts = [address, city, state];
+    // An address already has its street as its name.
+    if (isAddress) parts.removeAt(0);
+    return parts.where((part) => part.isNotEmpty).join(', ');
+  }
 }

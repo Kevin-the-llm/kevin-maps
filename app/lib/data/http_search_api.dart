@@ -12,7 +12,7 @@ class HttpSearchApi implements SearchApi {
   final KevinSession session;
 
   @override
-  Future<List<FoundPlace>> search(String text, SearchCenter center) async {
+  Future<List<FoundPlace>> search(String text, GeoPoint center) async {
     final response = await session.send(
       'POST',
       '/v1/search',

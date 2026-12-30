@@ -1,0 +1,8 @@
+{
+  "name": "map-style",
+  "description": "Makes the map's style files. Only run by hand, after a change of the colors.",
+  "private": true,
+  "type": "module",
+  "scripts": { "build": "node make_style.js" },
+  "dependencies": { "@protomaps/basemaps": "5.7.2" }
+}
