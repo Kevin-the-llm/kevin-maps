@@ -33,12 +33,17 @@ Every setting is an environment variable.
 | `KEVINMAPS_CA_FILE` | Optional: a CA file for LibreChat, if its certificate is not public |
 | `KEVINMAPS_SEARCH_FILE` | The search file, default `/data/search.sqlite`. A new one is used at the next search |
 | `KEVINMAPS_MAP_FILE` | The map file, default `/data/map.sqlite`. A new one is used at the next request |
+| `KEVINMAPS_ROUTES_URL` | [Valhalla](https://valhalla.github.io/valhalla/), for directions. `https://`, or `http://` to a Service inside the cluster. Without it there are no directions |
 | `KEVINMAPS_LOG_KEY` | Optional: the key that hides ids in the logs, so they match across restarts |
 | `KEVINMAPS_HOST`, `KEVINMAPS_PORT` | Where the API listens, default `0.0.0.0` and 8080 |
 
 `GET /v1/health` needs no login. `POST /v1/search` takes `text`, `latitude` and
 `longitude`, and answers up to 10 results. The logs never hold a search, a place or a
 position.
+
+`POST /v1/routes` takes `stops`, a list of 2 to 10 positions with a `latitude` and a
+`longitude`, and `mode`, which is `drive`, `walk` or `cycle`. It answers up to three routes
+as Valhalla writes them, the best one first.
 
 The map under `/v1/map/` needs no login either: its tiles, fonts and icons. The tiles are
 public OpenStreetMap data, and the map view can't renew a login that ends during a trip.

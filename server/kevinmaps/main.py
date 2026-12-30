@@ -7,6 +7,7 @@ import threading
 from kevinmaps.api.auth import LibreChatAuth, open_without_redirects, parse_owners
 from kevinmaps.api.server import Services, make_api_server
 from kevinmaps.logjson import log
+from kevinmaps.routes import ValhallaRoutes
 
 DEFAULT_SEARCH_FILE = "/data/search.sqlite"
 DEFAULT_MAP_FILE = "/data/map.sqlite"
@@ -22,12 +23,21 @@ def make_auth(environment):
     return LibreChatAuth(chat_url, owners, open_without_redirects(ca_file))
 
 
+def make_routes(environment):
+    """Makes the directions, or None when no Valhalla is set up."""
+    routes_url = environment.get("KEVINMAPS_ROUTES_URL")
+    if not routes_url:
+        return None
+    return ValhallaRoutes(routes_url, open_without_redirects())
+
+
 def make_services(environment):
     """Makes everything the calls use, from the environment's settings."""
     return Services(
         auth=make_auth(environment),
         search_file=environment.get("KEVINMAPS_SEARCH_FILE") or DEFAULT_SEARCH_FILE,
-        map_file=environment.get("KEVINMAPS_MAP_FILE") or DEFAULT_MAP_FILE)
+        map_file=environment.get("KEVINMAPS_MAP_FILE") or DEFAULT_MAP_FILE,
+        routes=make_routes(environment))
 
 
 def main():
