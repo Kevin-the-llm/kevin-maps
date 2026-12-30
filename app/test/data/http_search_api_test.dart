@@ -5,6 +5,7 @@ import 'package:kevin_sign_in/kevin_sign_in.dart';
 import 'package:kevinmaps/data/http_search_api.dart';
 import 'package:kevinmaps/data/maps_server.dart';
 import 'package:kevinmaps/data/models.dart';
+import 'package:kevinmaps/data/routes_api.dart';
 
 import 'fake_server.dart';
 
@@ -26,6 +27,26 @@ void main() {
     expect(results.single.name, '12 56th Street');
     expect(results.single.isAddress, isTrue);
     expect(results.single.distanceKm, 2);
+  });
+
+  test('sends the route, and reads the added time', () async {
+    final answer = _oneAddress.replaceFirst(
+      '"distance_km": 2',
+      '"distance_km": 2, "added_seconds": 90',
+    );
+    final http = FakeHttp(200, answer);
+    const route = [downtownDesMoines, GeoPoint(42.03, -93.63)];
+    final places = await _apiWith(http).searchAlong('gas', route, TravelMode.drive);
+    expect(http.url.path, '/v1/search/along');
+    expect(jsonDecode(http.body), {
+      'text': 'gas',
+      'mode': 'drive',
+      'route': [
+        {'latitude': 41.5868, 'longitude': -93.625},
+        {'latitude': 42.03, 'longitude': -93.63},
+      ],
+    });
+    expect(places.single.addedTime, const Duration(seconds: 90));
   });
 
   test("a refusal has the server's words", () async {

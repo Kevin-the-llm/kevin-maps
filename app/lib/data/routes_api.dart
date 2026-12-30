@@ -22,23 +22,35 @@ class TripRoute {
     required this.distanceKm,
     required this.roads,
     required this.points,
+    this.stops = const [],
     this.json = const {},
   });
 
   /// Reads a route in the format that Valhalla shares with OSRM.
   factory TripRoute.fromJson(Map<String, Object?> json) {
     final roads = <String>[];
-    for (final leg in json['legs'] as List<Object?>) {
-      final summary = (leg as Map<String, Object?>)['summary'] as String;
+    final stops = <GeoPoint>[];
+    for (final leg in (json['legs'] as List<Object?>).cast<Map<String, Object?>>()) {
+      final summary = leg['summary'] as String;
       if (summary.isNotEmpty) roads.add(summary);
+      stops.add(_endOfLeg(leg));
     }
     return TripRoute(
       duration: Duration(seconds: (json['duration'] as num).round()),
       distanceKm: (json['distance'] as num) / 1000,
       roads: roads.join(', '),
       points: decodePolyline(json['geometry'] as String),
+      stops: stops,
       json: json,
     );
+  }
+
+  /// A leg ends at a stop, with the step that says so.
+  static GeoPoint _endOfLeg(Map<String, Object?> leg) {
+    final lastStep = (leg['steps'] as List<Object?>).last as Map<String, Object?>;
+    final maneuver = lastStep['maneuver'] as Map<String, Object?>;
+    final location = (maneuver['location'] as List<Object?>).cast<num>();
+    return GeoPoint(location[1].toDouble(), location[0].toDouble());
   }
 
   final Duration duration;
@@ -48,13 +60,22 @@ class TripRoute {
   final String roads;
   final List<GeoPoint> points;
 
+  /// Where the route stops, with the destination as the last one.
+  final List<GeoPoint> stops;
+
   /// The route as the server sent it, with every turn. Empty in the demo.
   final Map<String, Object?> json;
 }
 
 /// Works out the ways between two places.
 abstract class RoutesApi {
-  /// Returns up to three routes, the best one first. Throws ServerRefused, or
+  /// Returns up to three routes, the best one first. With stops in [via] on the
+  /// way there is only one. Throws ServerRefused, or
   /// NotHome when the server can't be reached.
-  Future<List<TripRoute>> findRoutes(GeoPoint start, GeoPoint destination, TravelMode mode);
+  Future<List<TripRoute>> findRoutes(
+    GeoPoint start,
+    GeoPoint destination,
+    TravelMode mode, {
+    List<GeoPoint> via = const [],
+  });
 }

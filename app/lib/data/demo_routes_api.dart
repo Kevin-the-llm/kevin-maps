@@ -6,7 +6,12 @@ class DemoRoutesApi implements RoutesApi {
   const DemoRoutesApi();
 
   @override
-  Future<List<TripRoute>> findRoutes(GeoPoint start, GeoPoint destination, TravelMode mode) async {
+  Future<List<TripRoute>> findRoutes(
+    GeoPoint start,
+    GeoPoint destination,
+    TravelMode mode, {
+    List<GeoPoint> via = const [],
+  }) async {
     return [
       TripRoute(
         duration: _duration(mode),

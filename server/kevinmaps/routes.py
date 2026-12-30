@@ -4,8 +4,10 @@ Valhalla works out the ways between stops from OpenStreetMap roads. This service
 is the only one that asks it, so that every request is checked and signed in.
 """
 
+import bisect
 import http.client
 import json
+import math
 import urllib.error
 import urllib.request
 
@@ -18,6 +20,12 @@ OTHER_WAYS = 2
 
 # What the app calls each way to travel, and what Valhalla calls it.
 COSTINGS = {"drive": "auto", "walk": "pedestrian", "cycle": "bicycle"}
+
+
+# How far before and after a place the trip may leave its route, in kilometers.
+DETOUR_KM = {"drive": 5, "walk": 1, "cycle": 2}
+# A point on a divided highway belongs to the side that goes the trip's way.
+HEADING_TOLERANCE_DEGREES = 60
 
 
 class NoRoute(Exception):
@@ -48,27 +56,96 @@ def route_question(stops, mode):
     return question
 
 
+def heading_between(start, end):
+    """The way from one point to another near it, in degrees from north."""
+    north = end[0] - start[0]
+    east = (end[1] - start[1]) * math.cos(math.radians(start[0]))
+    return round(math.degrees(math.atan2(east, north))) % 360
+
+
+def point_on_route(route, position):
+    """Writes a point of the route for Valhalla, with the way the trip goes there."""
+    before = max(0, min(position, len(route) - 2))
+    latitude, longitude = route[position]
+    return {
+        "lat": latitude,
+        "lon": longitude,
+        "heading": heading_between(route[before], route[before + 1]),
+        "heading_tolerance": HEADING_TOLERANCE_DEGREES,
+    }
+
+
+def detour_question(route, distances, place, km_ahead, mode):
+    """Writes the question for the times of a detour. Distances has how far ahead
+    each point of the route is, and the place is (latitude, longitude)."""
+    leave = bisect.bisect_right(distances, km_ahead - DETOUR_KM[mode]) - 1
+    rejoin = bisect.bisect_left(distances, km_ahead + DETOUR_KM[mode])
+    leave_point = point_on_route(route, max(0, leave))
+    rejoin_point = point_on_route(route, min(rejoin, len(route) - 1))
+    place_point = {"lat": place[0], "lon": place[1]}
+    return {
+        "sources": [leave_point, place_point],
+        "targets": [place_point, rejoin_point],
+        "costing": COSTINGS[mode],
+    }
+
+
+def from_public_roads(question):
+    """Starts and ends the stop on a public road. Some parking lots, like those of
+    big truck stops, are not connected to one on the map."""
+    leave_point, place_point = question["sources"]
+    rejoin_point = question["targets"][1]
+    place_point = place_point | {"search_filter": {"min_road_class": "residential"}}
+    return question | {"sources": [leave_point, place_point], "targets": [place_point, rejoin_point]}
+
+
+def read_detour(answer):
+    """Returns the added seconds, or None when a way is missing."""
+    from_route, from_place = answer["sources_to_targets"]
+    to_place = from_route[0]["time"]
+    without_stop = from_route[1]["time"]
+    back_to_route = from_place[1]["time"]
+    if None in (to_place, without_stop, back_to_route):
+        return None
+    return max(0, to_place + back_to_route - without_stop)
+
+
 class ValhallaRoutes:
     """Asks Valhalla at one address."""
 
     def __init__(self, routes_url, open_url):
         check_service_url(routes_url, "KEVINMAPS_ROUTES_URL")
         self._route_url = routes_url.rstrip("/") + "/route"
+        self._times_url = routes_url.rstrip("/") + "/sources_to_targets"
         self._open_url = open_url
 
     def find(self, stops, mode):
         """Returns the routes, the best one first."""
-        answer = self._ask(route_question(stops, mode))
+        answer = self._ask(self._route_url, route_question(stops, mode))
         routes = answer.get("routes") if isinstance(answer, dict) else None
         if not isinstance(routes, list) or not routes:
             log("routes_failed", error="no routes in the answer")
             raise RoutesDown()
         return routes
 
-    def _ask(self, question):
+    def added_seconds(self, route, distances, place, km_ahead, mode):
+        """Returns how much longer the trip takes with a stop at the place."""
+        question = detour_question(route, distances, place, km_ahead, mode)
+        try:
+            seconds = read_detour(self._ask(self._times_url, question))
+            if seconds is None:
+                seconds = read_detour(self._ask(self._times_url, from_public_roads(question)))
+        except (KeyError, IndexError, TypeError, ValueError):
+            log("routes_failed", error="no times in the answer")
+            raise RoutesDown() from None
+        if seconds is None:
+            raise NoRoute()
+        return seconds
+
+    def _ask(self, url, question):
         """Sends the question, and returns the answer's JSON."""
         request = urllib.request.Request(
-            self._route_url, data=json.dumps(question).encode(),
+            url, data=json.dumps(question).encode(),
             headers={"Content-Type": "application/json"})
         try:
             with self._open_url(request, timeout=REQUEST_TIMEOUT_SECONDS) as response:

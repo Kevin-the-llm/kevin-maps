@@ -6,8 +6,11 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/maps_server.dart';
 import '../data/models.dart';
+import '../data/route_ahead.dart';
 import '../data/routes_api.dart';
+import '../data/search_api.dart';
 import '../data/trip_guide.dart';
+import 'along_route_panel.dart';
 import 'map_view.dart';
 import 'trip_bar.dart';
 import 'turn_banner.dart';
@@ -15,11 +18,28 @@ import 'turn_banner.dart';
 /// How long the app waits before it asks for a new route again.
 const timeBetweenNewRoutes = Duration(seconds: 10);
 
+/// How much of the map's top the turn banner covers.
+const _coveredTop = 180.0;
+
+/// A stop on the way that the person added.
+class _AddedStop {
+  const _AddedStop({required this.point, required this.metersFromEnd});
+
+  final GeoPoint point;
+
+  /// How far before the destination it comes. Stays the same as the trip goes on.
+  final double metersFromEnd;
+}
+
+/// Makes the stops of a new route from the ones still to come.
+typedef _ChangeStops = List<_AddedStop> Function(List<_AddedStop> stops);
+
 /// A trip in progress: the next turn, the map around the person, and the time.
 class TripScreen extends StatefulWidget {
   const TripScreen({
     super.key,
     required this.tripGuide,
+    required this.searchApi,
     required this.routesApi,
     required this.serverAddress,
     required this.route,
@@ -29,6 +49,7 @@ class TripScreen extends StatefulWidget {
   });
 
   final TripGuide tripGuide;
+  final SearchApi searchApi;
   final RoutesApi routesApi;
   final String? serverAddress;
   final TripRoute route;
@@ -56,6 +77,16 @@ class _TripScreenState extends State<TripScreen> {
 
   /// Runs while it is too early to ask for a new route again.
   Timer? _newRoutePause;
+
+  /// The added stops still to come, in the order of the trip.
+  List<_AddedStop> _stops = [];
+
+  /// Ends when the last change of the route is done.
+  Future<void> _lastRouteChange = Future.value();
+  bool _isSearchOpen = false;
+
+  /// What the search along the route found.
+  List<GeoPoint> _choices = const [];
 
   /// Why there is no new route after the person left the old one.
   String? _noNewRoute;
@@ -101,35 +132,127 @@ class _TripScreenState extends State<TripScreen> {
       final position = update.position;
       if (_followsPerson && position != null) _move = MoveWithPerson(position, update.heading);
       if (!update.isOffRoute) _noNewRoute = null;
+      _dropPassedStops(update);
     });
     if (update.phase == TripPhase.arrived) unawaited(widget.tripGuide.stop());
-    if (update.isOffRoute) unawaited(_findNewRoute(update.position!));
+    if (update.isOffRoute) unawaited(_findNewRoute());
   }
 
-  Future<void> _findNewRoute(GeoPoint position) async {
+  void _dropPassedStops(TripUpdate update) {
+    // The last stop left is the destination.
+    final stopsPassed = _stops.length - (update.stopsLeft - 1);
+    if (update.phase == TripPhase.going && stopsPassed > 0) _stops = _stops.sublist(stopsPassed);
+  }
+
+  Future<void> _findNewRoute() async {
     if (_newRoutePause?.isActive ?? false) return;
     _newRoutePause = Timer(timeBetweenNewRoutes, () {});
-    String? problem;
+    final problem = await _changeRoute((stops) => stops);
+    if (mounted) setState(() => _noNewRoute = problem);
+  }
+
+  /// Goes on with a new route from here. Returns why there is none, or null.
+  /// One change waits for the other, so that none undoes a stop of another.
+  Future<String?> _changeRoute(_ChangeStops changeStops) async {
+    final changeBefore = _lastRouteChange;
+    final thisChange = Completer<void>();
+    _lastRouteChange = thisChange.future;
+    await changeBefore;
+    try {
+      return await _useNewRoute(changeStops);
+    } finally {
+      thisChange.complete();
+    }
+  }
+
+  Future<String?> _useNewRoute(_ChangeStops changeStops) async {
+    if (!mounted || _update?.phase != TripPhase.going) return null;
+    final stopsBefore = _stops;
+    final stops = changeStops(stopsBefore);
     try {
       final routes = await widget.routesApi.findRoutes(
-        position,
+        _update!.position!,
         widget.destination.point,
         widget.mode,
+        via: [for (final stop in stops) stop.point],
       );
-      if (!mounted || _update?.phase != TripPhase.going) return;
+      if (!mounted || _update?.phase != TripPhase.going) return null;
+      // The person passed a stop in the meantime, and this route leads back to it.
+      if (_stops != stopsBefore) return await _useNewRoute(changeStops);
       await widget.tripGuide.replaceRoute(routes.first);
-      if (mounted) setState(() => _routes = [routes.first]);
+      if (mounted) {
+        setState(() {
+          _routes = [routes.first];
+          _stops = stops;
+        });
+      }
+      return null;
     } on NotHome {
-      problem = 'No connection, so no new route.';
+      return 'No connection, so no new route.';
     } on SignInAgain {
       // The trip matters more than the login, so sign-in waits until it ends.
-      problem = 'Your login ended, so no new route.';
+      return 'Your login ended, so no new route.';
     } on ServerRefused catch (refusal) {
-      problem = refusal.message;
+      return refusal.message;
     } on PlatformException {
-      problem = 'The new route could not be read.';
+      return 'The new route could not be read.';
     }
-    if (mounted) setState(() => _noNewRoute = problem);
+  }
+
+  Future<List<PlaceAhead>> _searchAlongRoute(String text) {
+    final update = _update!;
+    final route = routeAhead(_routes.single.points, update.position!, update.metersLeft);
+    return widget.searchApi.searchAlong(text, route, widget.mode);
+  }
+
+  void _showPlacesAhead(List<PlaceAhead> places) {
+    setState(() {
+      _choices = [for (final found in places) found.place.point];
+      if (places.isEmpty) return;
+      _followsPerson = false;
+      final points = [_update!.position!, ..._choices];
+      _move = MoveToFit(points, coveredTop: _coveredTop);
+    });
+  }
+
+  void _closeSearch() {
+    setState(() {
+      _isSearchOpen = false;
+      _choices = const [];
+    });
+    _followAgain();
+  }
+
+  Future<void> _addStop(PlaceAhead found) async {
+    final update = _update!;
+    final metersFromEnd = update.metersLeft - found.place.distanceKm * 1000;
+    final newStop = _AddedStop(point: found.place.point, metersFromEnd: metersFromEnd);
+    _closeSearch();
+    final problem = await _changeRoute((stops) => _withStop(stops, newStop));
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      problem == null
+          ? SnackBar(
+              content: Text('Added ${found.place.name}.'),
+              action: SnackBarAction(label: 'Undo', onPressed: () => _removeStop(newStop)),
+            )
+          : SnackBar(content: Text(problem)),
+    );
+  }
+
+  /// Puts [newStop] where the trip reaches it.
+  List<_AddedStop> _withStop(List<_AddedStop> stops, _AddedStop newStop) {
+    final allStops = [...stops, newStop];
+    allStops.sort((a, b) => b.metersFromEnd.compareTo(a.metersFromEnd));
+    return allStops;
+  }
+
+  Future<void> _removeStop(_AddedStop stop) async {
+    // The person can have passed it, or arrived.
+    if (!_stops.contains(stop)) return;
+    final problem = await _changeRoute((stops) => [...stops]..remove(stop));
+    if (problem == null || !mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(problem)));
   }
 
   void _toggleSound() {
@@ -183,14 +306,23 @@ class _TripScreenState extends State<TripScreen> {
                 ],
               ),
             ),
-            SafeArea(
-              top: false,
-              child: TripBar(update: update, destination: widget.destination.name, onEnd: _close),
-            ),
+            SafeArea(top: false, child: _buildBottom(update)),
           ],
         ),
       ),
     );
+  }
+
+  Widget _buildBottom(TripUpdate update) {
+    if (_isSearchOpen && update.phase == TripPhase.going) {
+      return AlongRoutePanel(
+        search: _searchAlongRoute,
+        onFound: _showPlacesAhead,
+        onChosen: _addStop,
+        onClose: _closeSearch,
+      );
+    }
+    return TripBar(update: update, destination: widget.destination.name, onEnd: _close);
   }
 
   Widget _buildMap() {
@@ -203,6 +335,7 @@ class _TripScreenState extends State<TripScreen> {
         pin: widget.destination.point,
         move: _move,
         routes: _routes,
+        choices: _choices,
         showsMyLocation: true,
         onCenterChanged: (_) {},
         onMyLocation: (_) {},
@@ -222,6 +355,7 @@ class _TripScreenState extends State<TripScreen> {
   }
 
   Widget _buildButtons() {
+    final canSearch = _update?.phase == TripPhase.going && !_isSearchOpen;
     return Column(
       spacing: 12,
       children: [
@@ -231,6 +365,13 @@ class _TripScreenState extends State<TripScreen> {
             tooltip: 'Follow me again',
             onPressed: _followAgain,
             child: const Icon(Icons.navigation),
+          ),
+        if (canSearch)
+          FloatingActionButton(
+            heroTag: 'search',
+            tooltip: 'Search along the route',
+            onPressed: () => setState(() => _isSearchOpen = true),
+            child: const Icon(Icons.search),
           ),
         FloatingActionButton(
           heroTag: 'sound',

@@ -11,10 +11,20 @@ from kevinmaps.api.routing import compile_routes
 from kevinmaps.mapassets import read_letters, read_sprite
 from kevinmaps.mapfile import open_map_file, read_tile
 from kevinmaps.routes import COSTINGS, NoRoute, RoutesDown
+from kevinmaps.search.along import distances_ahead, find_along_route
 from kevinmaps.search.find import open_search_file, search
 
 MAX_SEARCH_LENGTH = 200
 MAX_STOPS = 10
+MAX_ROUTE_POINTS = 1000
+MAX_ROUTE_KM = 5000
+# How far off the route a place may be, in kilometers.
+OFF_ROUTE_KM = {"drive": 3, "walk": 0.5, "cycle": 1}
+# So many places get their added time worked out, and the best of them are shown.
+PLACES_COMPARED = 12
+PLACES_SHOWN = 3
+# Among equal detours, the place that comes 10 km sooner wins one minute.
+SECONDS_PER_KM_AHEAD = 6
 MAX_ZOOM = 15
 ONE_DAY_SECONDS = 24 * 60 * 60
 TILE_TYPE = "application/vnd.mapbox-vector-tile"
@@ -80,17 +90,25 @@ def post_search(request):
     return 200, {"results": [result_json(result) for result in results]}
 
 
-def read_stops(body):
-    """Returns the trip's stops, from the start to the destination."""
-    stops = body.get("stops")
-    if not isinstance(stops, list) or not 2 <= len(stops) <= MAX_STOPS:
-        raise bad_request(f"stops must be a list of 2 to {MAX_STOPS} positions")
+def read_positions(body, name, most):
+    """Returns a list of (latitude, longitude), in the order of the trip."""
+    items = body.get(name)
+    if not isinstance(items, list) or not 2 <= len(items) <= most:
+        raise bad_request(f"{name} must be a list of 2 to {most} positions")
     positions = []
-    for stop in stops:
-        if not isinstance(stop, dict):
-            raise bad_request("each stop must have a latitude and a longitude")
-        positions.append((read_degrees(stop, "latitude", 90), read_degrees(stop, "longitude", 180)))
+    for item in items:
+        if not isinstance(item, dict):
+            raise bad_request(f"each of the {name} must have a latitude and a longitude")
+        positions.append((read_degrees(item, "latitude", 90), read_degrees(item, "longitude", 180)))
     return positions
+
+
+def read_mode(body):
+    """Returns the way to travel."""
+    mode = body.get("mode")
+    if not isinstance(mode, str) or mode not in COSTINGS:
+        raise bad_request(f"mode must be one of: {', '.join(COSTINGS)}")
+    return mode
 
 
 def post_routes(request):
@@ -99,10 +117,8 @@ def post_routes(request):
     The answer has the routes as Valhalla writes them, which is the format that
     the phone's navigation reads. A POST keeps the trip out of the address."""
     body = request.read_json()
-    stops = read_stops(body)
-    mode = body.get("mode")
-    if not isinstance(mode, str) or mode not in COSTINGS:
-        raise bad_request(f"mode must be one of: {', '.join(COSTINGS)}")
+    stops = read_positions(body, "stops", MAX_STOPS)
+    mode = read_mode(body)
     routes = request.server.services.routes
     if routes is None:
         raise routes_down()
@@ -112,6 +128,55 @@ def post_routes(request):
         raise no_route() from None
     except RoutesDown:
         raise routes_down() from None
+
+
+def compare_detours(routes, route, distances, places, mode):
+    """Lists the best places as (added seconds, place), in the order the trip
+    reaches them."""
+    choices = []
+    for found in places:
+        position = (found.place.latitude, found.place.longitude)
+        try:
+            added_seconds = routes.added_seconds(route, distances, position, found.km_ahead, mode)
+        except NoRoute:
+            continue
+        choices.append((added_seconds, found))
+    choices.sort(key=lambda choice: choice[0] + SECONDS_PER_KM_AHEAD * choice[1].km_ahead)
+    best = choices[:PLACES_SHOWN]
+    best.sort(key=lambda choice: choice[1].km_ahead)
+    return best
+
+
+def post_search_along(request):
+    """POST /v1/search/along
+
+    Finds places near the rest of a trip. The distance of each result is the way
+    along the route, and not a straight line."""
+    body = request.read_json()
+    text = read_search_text(body)
+    mode = read_mode(body)
+    route = read_positions(body, "route", MAX_ROUTE_POINTS)
+    distances = distances_ahead(route)
+    if distances[-1] > MAX_ROUTE_KM:
+        raise bad_request(f"route must be at most {MAX_ROUTE_KM} km long")
+    services = request.server.services
+    if services.routes is None:
+        raise routes_down()
+    if not os.path.exists(services.search_file):
+        raise no_map_yet()
+    with contextlib.closing(open_search_file(services.search_file)) as connection:
+        places = find_along_route(connection, text, route, OFF_ROUTE_KM[mode], PLACES_COMPARED)
+    try:
+        best = compare_detours(services.routes, route, distances, places, mode)
+    except RoutesDown:
+        raise routes_down() from None
+    results = []
+    for added_seconds, found in best:
+        fields = result_json(found.place)
+        fields["distance_km"] = round(found.km_ahead, 2)
+        fields["added_seconds"] = round(added_seconds)
+        results.append(fields)
+    return 200, {"results": results}
 
 
 def read_tile_number(text, end):
@@ -160,6 +225,7 @@ def get_sprite(request):
 ROUTES = compile_routes([
     ("GET", "/v1/health", get_health, False),
     ("POST", "/v1/search", post_search, True),
+    ("POST", "/v1/search/along", post_search_along, True),
     ("POST", "/v1/routes", post_routes, True),
     ("GET", "/v1/map/tiles/{zoom}/{x}/{y}", get_tile, False),
     ("GET", "/v1/map/fonts/{font}/{letters}.pbf", get_letters, False),

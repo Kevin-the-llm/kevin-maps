@@ -10,6 +10,8 @@ with buttons to call it, open its website or share it. Directions show up to thr
 get there by car, on foot or by bike, without traffic yet. On Android, a trip from where you
 are can guide you: it shows and says each turn, and finds a new route when you leave the old
 one. Without a connection it follows the route on your phone and finds no new one.
+On the way you can search for gas, food or anything else along the route, see how many
+minutes each stop adds, and add one with a tap.
 The map shows where you are once you allow it, and starts at downtown Des Moines until then.
 Your position stays on your phone, except in the searches and trips you ask your own server for.
 
@@ -48,6 +50,11 @@ position.
 `POST /v1/routes` takes `stops`, a list of 2 to 10 positions with a `latitude` and a
 `longitude`, and `mode`, which is `drive`, `walk` or `cycle`. It answers up to three routes
 as Valhalla writes them, the best one first.
+
+`POST /v1/search/along` finds places near the rest of a trip. It takes `text`, `mode` and
+`route`, a list of 2 to 1,000 positions that starts where the person is. It answers up to
+three results in the order the trip reaches them. Their `distance_km` is the way along the
+route, and `added_seconds` is how much longer the trip gets.
 
 The map under `/v1/map/` needs no login either: its tiles, fonts and icons. The tiles are
 public OpenStreetMap data, and the map view can't renew a login that ends during a trip.

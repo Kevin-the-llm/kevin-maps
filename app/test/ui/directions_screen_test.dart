@@ -23,7 +23,12 @@ const _dentist = TripEnd(name: 'Dentist', point: GeoPoint(41.6, -93.7));
 /// Drives and walks like the demo, but has no way to cycle.
 class NoCyclingApi extends DemoRoutesApi {
   @override
-  Future<List<TripRoute>> findRoutes(GeoPoint start, GeoPoint destination, TravelMode mode) {
+  Future<List<TripRoute>> findRoutes(
+    GeoPoint start,
+    GeoPoint destination,
+    TravelMode mode, {
+    List<GeoPoint> via = const [],
+  }) {
     if (mode == TravelMode.cycle) throw const ServerRefused('No way there on this map.');
     return super.findRoutes(start, destination, mode);
   }
@@ -32,7 +37,8 @@ class NoCyclingApi extends DemoRoutesApi {
 /// Answers every question as if the login ended.
 class SignedOutRoutesApi implements RoutesApi {
   @override
-  Future<List<TripRoute>> findRoutes(_, _, _) async => throw const SignInAgain();
+  Future<List<TripRoute>> findRoutes(_, _, _, {List<GeoPoint> via = const []}) async =>
+      throw const SignInAgain();
 }
 
 /// Answers only when the test says so.
@@ -40,7 +46,12 @@ class SlowRoutesApi implements RoutesApi {
   final answers = <(GeoPoint, TravelMode), Completer<List<TripRoute>>>{};
 
   @override
-  Future<List<TripRoute>> findRoutes(GeoPoint start, GeoPoint destination, TravelMode mode) {
+  Future<List<TripRoute>> findRoutes(
+    GeoPoint start,
+    GeoPoint destination,
+    TravelMode mode, {
+    List<GeoPoint> via = const [],
+  }) {
     final answer = Completer<List<TripRoute>>();
     answers[(start, mode)] = answer;
     return answer.future;

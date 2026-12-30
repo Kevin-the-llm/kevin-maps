@@ -1,4 +1,5 @@
 import 'models.dart';
+import 'routes_api.dart';
 import 'search_api.dart';
 
 /// The demo's search: a few made-up places, and no server.
@@ -50,6 +51,15 @@ class DemoSearchApi implements SearchApi {
   Future<List<FoundPlace>> search(String text, GeoPoint center) async {
     final words = text.toLowerCase();
     return _places.where((place) => _searchedText(place).contains(words)).toList();
+  }
+
+  @override
+  Future<List<PlaceAhead>> searchAlong(String text, List<GeoPoint> route, TravelMode mode) async {
+    final places = await search(text, route.first);
+    return [
+      for (final place in places.take(3))
+        PlaceAhead(place: place, addedTime: const Duration(minutes: 2)),
+    ];
   }
 
   String _searchedText(FoundPlace place) =>

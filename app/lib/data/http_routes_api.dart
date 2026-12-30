@@ -9,18 +9,20 @@ class HttpRoutesApi implements RoutesApi {
   final MapsServer server;
 
   @override
-  Future<List<TripRoute>> findRoutes(GeoPoint start, GeoPoint destination, TravelMode mode) {
+  Future<List<TripRoute>> findRoutes(
+    GeoPoint start,
+    GeoPoint destination,
+    TravelMode mode, {
+    List<GeoPoint> via = const [],
+  }) {
     final body = {
       'mode': mode.name,
-      'stops': [_stop(start), _stop(destination)],
+      'stops': [
+        for (final stop in [start, ...via, destination]) positionJson(stop),
+      ],
     };
     return server.ask('/v1/routes', body, _readRoutes);
   }
-
-  Map<String, double> _stop(GeoPoint point) => {
-    'latitude': point.latitude,
-    'longitude': point.longitude,
-  };
 
   List<TripRoute> _readRoutes(Map<String, Object?> answer) {
     final routes = answer['routes'] as List<Object?>;

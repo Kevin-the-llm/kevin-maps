@@ -6,6 +6,12 @@ class GeoPoint {
   final double longitude;
 }
 
+/// Writes a point as the server reads it.
+Map<String, double> positionJson(GeoPoint point) => {
+  'latitude': point.latitude,
+  'longitude': point.longitude,
+};
+
 /// Where the map opens until the app knows where the person is.
 const downtownDesMoines = GeoPoint(41.5868, -93.625);
 
@@ -63,4 +69,19 @@ class FoundPlace {
     if (isAddress) parts.removeAt(0);
     return parts.where((part) => part.isNotEmpty).join(', ');
   }
+}
+
+/// A place near the rest of a trip. Its distance is the way along the route.
+class PlaceAhead {
+  const PlaceAhead({required this.place, required this.addedTime});
+
+  /// Reads a result as the server sends it.
+  PlaceAhead.fromJson(Map<String, Object?> json)
+    : place = FoundPlace.fromJson(json),
+      addedTime = Duration(seconds: json['added_seconds'] as int);
+
+  final FoundPlace place;
+
+  /// How much longer the trip takes with a stop there.
+  final Duration addedTime;
 }

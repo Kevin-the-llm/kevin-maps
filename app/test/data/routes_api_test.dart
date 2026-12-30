@@ -12,6 +12,21 @@ import 'fake_server.dart';
 const _start = GeoPoint(41.59, -93.61);
 const _destination = GeoPoint(42.03, -93.63);
 
+const _ankeny = GeoPoint(41.73, -93.6);
+
+/// A leg as Valhalla writes it, with only its last step.
+Map<String, Object> _legTo(GeoPoint end, String summary) {
+  final arrival = {
+    'maneuver': {
+      'location': [end.longitude, end.latitude],
+    },
+  };
+  return {
+    'summary': summary,
+    'steps': [arrival],
+  };
+}
+
 void main() {
   test('reads a road shape as Valhalla packs it', () {
     // Valhalla's own valhalla.utils.decode_polyline reads this text the same way.
@@ -32,26 +47,26 @@ void main() {
             'duration': 2305.784,
             'distance': 58656.996,
             'geometry': '',
-            'legs': [
-              {'summary': 'I 235 East, I 35 North'},
-              {'summary': ''},
-            ],
+            'legs': [_legTo(_ankeny, 'I 235 East, I 35 North'), _legTo(_destination, '')],
           },
         ],
       }),
     );
     final api = HttpRoutesApi(serverWith(http));
-    final routes = await api.findRoutes(_start, _destination, TravelMode.cycle);
+    final routes = await api.findRoutes(_start, _destination, TravelMode.cycle, via: [_ankeny]);
     expect(http.url.toString(), 'https://maps.example/v1/routes');
     expect(jsonDecode(http.body), {
       'mode': 'cycle',
       'stops': [
         {'latitude': 41.59, 'longitude': -93.61},
+        {'latitude': 41.73, 'longitude': -93.6},
         {'latitude': 42.03, 'longitude': -93.63},
       ],
     });
     expect(routes.single.duration, const Duration(seconds: 2306));
     expect(routes.single.distanceKm, closeTo(58.66, 0.01));
+    expect(routes.single.stops.first.latitude, _ankeny.latitude);
+    expect(routes.single.stops.last.longitude, _destination.longitude);
     expect(routes.single.roads, 'I 235 East, I 35 North');
   });
 
