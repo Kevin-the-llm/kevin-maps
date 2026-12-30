@@ -10,6 +10,7 @@ import urllib.error
 import urllib.request
 
 from .api.auth import check_service_url
+from .logjson import log
 
 REQUEST_TIMEOUT_SECONDS = 30
 MAX_ANSWER_BYTES = 32 * 1024 * 1024
@@ -60,6 +61,7 @@ class ValhallaRoutes:
         answer = self._ask(route_question(stops, mode))
         routes = answer.get("routes") if isinstance(answer, dict) else None
         if not isinstance(routes, list) or not routes:
+            log("routes_failed", error="no routes in the answer")
             raise RoutesDown()
         return routes
 
@@ -76,6 +78,9 @@ class ValhallaRoutes:
             # The question is always well formed, so 400 is about the stops.
             if error.code == 400:
                 raise NoRoute() from None
+            log("routes_failed", status=error.code)
             raise RoutesDown() from None
-        except (OSError, http.client.HTTPException, ValueError):
+        except (OSError, http.client.HTTPException, ValueError) as error:
+            # Only the kind: the error's words could hold a part of the trip.
+            log("routes_failed", error=type(error).__name__)
             raise RoutesDown() from None

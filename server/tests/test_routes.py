@@ -1,5 +1,6 @@
 """What Valhalla is asked, and how its answers are read."""
 
+import contextlib
 import io
 import json
 import unittest
@@ -36,8 +37,10 @@ class ValhallaRoutesTest(unittest.TestCase):
     def find(self, answer, stops=(HOME, AMES), mode="drive"):
         """Asks for a route, and keeps the question."""
         valhalla = FakeValhalla(answer)
+        self.log = io.StringIO()
         try:
-            return ValhallaRoutes(VALHALLA_URL, valhalla).find(stops, mode)
+            with contextlib.redirect_stdout(self.log):
+                return ValhallaRoutes(VALHALLA_URL, valhalla).find(stops, mode)
         finally:
             self.url = valhalla.request.full_url
             self.question = json.loads(valhalla.request.data)
@@ -62,8 +65,11 @@ class ValhallaRoutesTest(unittest.TestCase):
 
     def test_trouble_and_nonsense(self):
         for answer in [http_error(500), TimeoutError(), "<html>", "[]", '{"routes": []}', '{"routes": 3}']:
-            with self.subTest(answer=answer), self.assertRaises(RoutesDown):
-                self.find(answer)
+            with self.subTest(answer=answer):
+                with self.assertRaises(RoutesDown):
+                    self.find(answer)
+                self.assertIn("routes_failed", self.log.getvalue())
+                self.assertNotIn("41.59", self.log.getvalue())
 
     def test_a_trip_never_leaves_the_cluster_over_plain_http(self):
         with self.assertRaises(ValueError):
