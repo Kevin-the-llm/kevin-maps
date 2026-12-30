@@ -51,6 +51,11 @@ class SensorFeedTest(unittest.TestCase):
             with self.subTest(fields=fields):
                 self.assertEqual(read_feed(sensor_feature(**fields)), [])
 
+    def test_an_empty_field_hides_no_other_sensor(self):
+        for name in sensor_feature()["properties"]:
+            with self.subTest(name=name):
+                self.assertEqual(len(read_feed(sensor_feature(**{name: None}), sensor_feature())), 1)
+
     def test_trouble_is_no_speeds(self):
         self.assertEqual(read_feed({"geometry": None, "properties": {}}), [])
 

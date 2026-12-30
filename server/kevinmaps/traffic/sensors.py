@@ -45,20 +45,23 @@ def read_speed(fields):
 def make_speed(feature, now):
     """Makes the speed at one sensor, or returns None when it says too little."""
     fields = feature["properties"]
-    if now - fields["EditDate"] / 1000 > MOST_SECONDS_OLD:
+    # Any field can be empty, and one broken sensor must not hide the others.
+    changed_at = (fields["EditDate"] or 0) / 1000
+    if now - changed_at > MOST_SECONDS_OLD:
         return None
     direction = SIDES.get(fields["approach_direction"])
-    sensor_id = fields["detector_id"]
+    sensor_id = fields["detector_id"] or ""
     # The two say which side of the road it is. When they differ, nobody knows.
     if direction is None or not sensor_id.endswith(f"-{direction}"):
         return None
-    # A sensor that is out of order can have no numbers.
     car_count = fields["total_count"] or 0
     mph = fields["avg_speed"] or 0
     if car_count < FEWEST_CARS or mph <= 0 or feature["geometry"] is None:
         return None
     # "I-80E" is I-80. The letter is not the side: it is often the wrong one.
-    road = fields["route_designator"].rstrip("NESW")
+    road = (fields["route_designator"] or "").rstrip("NESW")
+    if not road:
+        return None
     kmh = round(mph * KMH_PER_MPH, 1)
     return RoadSpeed(sensor_id, road, direction, kmh, flip(feature["geometry"]["coordinates"]))
 
