@@ -1,0 +1,89 @@
+import 'models.dart';
+import 'routes_api.dart';
+
+enum TripPhase { going, arrived, stopped }
+
+/// What the person has to do at one corner.
+class Turn {
+  const Turn({required this.text, this.type, this.direction});
+
+  /// Reads a turn as TripWords.kt writes it.
+  static Turn? fromMap(Map<Object?, Object?>? map) {
+    if (map == null) return null;
+    return Turn(
+      text: map['text'] as String,
+      type: map['type'] as String?,
+      direction: map['direction'] as String?,
+    );
+  }
+
+  /// The road or the words of a sign, like "East Grand Avenue".
+  final String text;
+
+  /// Ferrostar's name for the kind of turn, like "ROUNDABOUT".
+  final String? type;
+
+  /// Ferrostar's name for the way it goes, like "SLIGHT_LEFT".
+  final String? direction;
+}
+
+/// Where the person is on their trip, about once a second.
+class TripUpdate {
+  const TripUpdate({
+    required this.phase,
+    this.position,
+    this.heading,
+    this.isOffRoute = false,
+    this.metersToTurn = 0,
+    this.metersLeft = 0,
+    this.timeLeft = Duration.zero,
+    this.turn,
+    this.turnAfter,
+  });
+
+  /// Reads an update as TripWords.kt writes it.
+  factory TripUpdate.fromMap(Map<Object?, Object?> map) {
+    final phase = TripPhase.values.byName(map['phase'] as String);
+    if (phase != TripPhase.going) return TripUpdate(phase: phase);
+    return TripUpdate(
+      phase: phase,
+      position: GeoPoint(map['latitude'] as double, map['longitude'] as double),
+      heading: (map['heading'] as int?)?.toDouble(),
+      isOffRoute: map['isOffRoute'] as bool,
+      metersToTurn: map['metersToTurn'] as double,
+      metersLeft: map['metersLeft'] as double,
+      timeLeft: Duration(seconds: (map['secondsLeft'] as double).round()),
+      turn: Turn.fromMap(map['turn'] as Map<Object?, Object?>?),
+      turnAfter: Turn.fromMap(map['turnAfter'] as Map<Object?, Object?>?),
+    );
+  }
+
+  final TripPhase phase;
+
+  /// Null when the trip isn't going on.
+  final GeoPoint? position;
+
+  /// In degrees from north, or null when they stand still.
+  final double? heading;
+  final bool isOffRoute;
+  final double metersToTurn;
+  final double metersLeft;
+  final Duration timeLeft;
+  final Turn? turn;
+
+  /// Only when it follows soon after [turn].
+  final Turn? turnAfter;
+}
+
+/// Follows a trip on its route, and says each turn.
+abstract interface class TripGuide {
+  /// The first update can say "stopped", before the trip begins.
+  Stream<TripUpdate> get updates;
+
+  Future<void> start(TripRoute route);
+
+  /// Goes on with another route, after the person left the first one.
+  Future<void> replaceRoute(TripRoute route);
+  Future<void> setMuted(bool isMuted);
+  Future<void> stop();
+}

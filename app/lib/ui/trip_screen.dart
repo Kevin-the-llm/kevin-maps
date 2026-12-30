@@ -1,0 +1,277 @@
+import 'dart:async';
+
+import 'package:flutter/services.dart';
+import 'package:kevin_sign_in/kevin_sign_in.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../data/maps_server.dart';
+import '../data/models.dart';
+import '../data/routes_api.dart';
+import '../data/trip_guide.dart';
+import 'map_view.dart';
+import 'trip_bar.dart';
+import 'turn_banner.dart';
+
+/// How long the app waits before it asks for a new route again.
+const timeBetweenNewRoutes = Duration(seconds: 10);
+
+/// A trip in progress: the next turn, the map around the person, and the time.
+class TripScreen extends StatefulWidget {
+  const TripScreen({
+    super.key,
+    required this.tripGuide,
+    required this.routesApi,
+    required this.serverAddress,
+    required this.route,
+    required this.destination,
+    required this.mode,
+    required this.buildMap,
+  });
+
+  final TripGuide tripGuide;
+  final RoutesApi routesApi;
+  final String? serverAddress;
+  final TripRoute route;
+  final TripEnd destination;
+  final TravelMode mode;
+  final BuildMap buildMap;
+
+  @override
+  State<TripScreen> createState() => _TripScreenState();
+}
+
+class _TripScreenState extends State<TripScreen> {
+  /// The one route of the trip. Always the same list until the route changes,
+  /// because the map draws a new list again.
+  late List<TripRoute> _routes = [widget.route];
+  late final StreamSubscription<TripUpdate> _subscription;
+
+  /// Null until the trip begins.
+  TripUpdate? _update;
+  MapMove? _move;
+  bool _isMuted = false;
+
+  /// False after the person moved the map by hand.
+  bool _followsPerson = true;
+
+  /// Runs while it is too early to ask for a new route again.
+  Timer? _newRoutePause;
+
+  /// Why there is no new route after the person left the old one.
+  String? _noNewRoute;
+
+  @override
+  void initState() {
+    super.initState();
+    _subscription = widget.tripGuide.updates.listen(_tripChanged);
+    unawaited(_start());
+  }
+
+  @override
+  void dispose() {
+    _newRoutePause?.cancel();
+    unawaited(_subscription.cancel());
+    unawaited(widget.tripGuide.stop());
+    super.dispose();
+  }
+
+  Future<void> _start() async {
+    try {
+      await widget.tripGuide.start(widget.route);
+    } on PlatformException catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text("Can't start the trip: ${error.message}.")));
+      Navigator.of(context).pop();
+    }
+  }
+
+  void _tripChanged(TripUpdate update) {
+    final last = _update;
+    // The end stays on the screen, though the guide stops after it.
+    if (last?.phase == TripPhase.arrived) return;
+    if (update.phase == TripPhase.stopped) {
+      // Before the first position the trip has not begun. After it, the person
+      // ended the trip in its notification.
+      if (last != null) _close();
+      return;
+    }
+    setState(() {
+      _update = update;
+      final position = update.position;
+      if (_followsPerson && position != null) _move = MoveWithPerson(position, update.heading);
+      if (!update.isOffRoute) _noNewRoute = null;
+    });
+    if (update.phase == TripPhase.arrived) unawaited(widget.tripGuide.stop());
+    if (update.isOffRoute) unawaited(_findNewRoute(update.position!));
+  }
+
+  Future<void> _findNewRoute(GeoPoint position) async {
+    if (_newRoutePause?.isActive ?? false) return;
+    _newRoutePause = Timer(timeBetweenNewRoutes, () {});
+    String? problem;
+    try {
+      final routes = await widget.routesApi.findRoutes(
+        position,
+        widget.destination.point,
+        widget.mode,
+      );
+      if (!mounted || _update?.phase != TripPhase.going) return;
+      await widget.tripGuide.replaceRoute(routes.first);
+      if (mounted) setState(() => _routes = [routes.first]);
+    } on NotHome {
+      problem = 'No connection, so no new route.';
+    } on SignInAgain {
+      // The trip matters more than the login, so sign-in waits until it ends.
+      problem = 'Your login ended, so no new route.';
+    } on ServerRefused catch (refusal) {
+      problem = refusal.message;
+    } on PlatformException {
+      problem = 'The new route could not be read.';
+    }
+    if (mounted) setState(() => _noNewRoute = problem);
+  }
+
+  void _toggleSound() {
+    setState(() => _isMuted = !_isMuted);
+    unawaited(widget.tripGuide.setMuted(_isMuted));
+  }
+
+  void _followAgain() {
+    final position = _update?.position;
+    setState(() {
+      _followsPerson = true;
+      if (position != null) _move = MoveWithPerson(position, _update?.heading);
+    });
+  }
+
+  /// Goes back to the first screen, which ends the trip.
+  void _close() => Navigator.of(context).popUntil((route) => route.isFirst);
+
+  Future<void> _askToEnd() async {
+    final wantsToEnd = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('End the trip?'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Go on')),
+          FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('End')),
+        ],
+      ),
+    );
+    if ((wantsToEnd ?? false) && mounted) _close();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final update = _update ?? const TripUpdate(phase: TripPhase.going);
+    return PopScope(
+      canPop: false,
+      // The back gesture is too easy to make by accident in a car.
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) unawaited(_askToEnd());
+      },
+      child: Scaffold(
+        body: Column(
+          children: [
+            Expanded(
+              child: Stack(
+                children: [
+                  Positioned.fill(child: _buildMap()),
+                  if (update.phase == TripPhase.going) _buildSigns(update),
+                  Positioned(right: 16, bottom: 48, child: _buildButtons()),
+                ],
+              ),
+            ),
+            SafeArea(
+              top: false,
+              child: TripBar(update: update, destination: widget.destination.name, onEnd: _close),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildMap() {
+    return Listener(
+      onPointerDown: (_) {
+        if (_followsPerson) setState(() => _followsPerson = false);
+      },
+      child: widget.buildMap(
+        serverAddress: widget.serverAddress,
+        pin: widget.destination.point,
+        move: _move,
+        routes: _routes,
+        showsMyLocation: true,
+        onCenterChanged: (_) {},
+        onMyLocation: (_) {},
+      ),
+    );
+  }
+
+  Widget _buildSigns(TripUpdate update) {
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: update.isOffRoute
+            ? _OffRouteSign(noNewRoute: _noNewRoute)
+            : TurnBanner(update: update),
+      ),
+    );
+  }
+
+  Widget _buildButtons() {
+    return Column(
+      spacing: 12,
+      children: [
+        if (!_followsPerson)
+          FloatingActionButton(
+            heroTag: 'follow',
+            tooltip: 'Follow me again',
+            onPressed: _followAgain,
+            child: const Icon(Icons.navigation),
+          ),
+        FloatingActionButton(
+          heroTag: 'sound',
+          tooltip: _isMuted ? 'Turn the voice on' : 'Mute the voice',
+          onPressed: _toggleSound,
+          child: Icon(_isMuted ? Icons.volume_off : Icons.volume_up),
+        ),
+      ],
+    );
+  }
+}
+
+/// Says that the person left the route, and what the app does about it.
+class _OffRouteSign extends StatelessWidget {
+  const _OffRouteSign({required this.noNewRoute});
+
+  /// Null while the app still looks for a new route.
+  final String? noNewRoute;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final problem = noNewRoute;
+    return Material(
+      color: colors.errorContainer,
+      elevation: 3,
+      borderRadius: BorderRadius.circular(24),
+      child: ListTile(
+        contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
+        textColor: colors.onErrorContainer,
+        iconColor: colors.onErrorContainer,
+        leading: Icon(problem == null ? Icons.alt_route : Icons.link_off, size: 32),
+        title: const Text(
+          'Off the route',
+          style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
+        ),
+        subtitle: Text(
+          problem == null ? 'Finding a new one' : '$problem The old route is still on the map.',
+          style: const TextStyle(fontSize: 17),
+        ),
+      ),
+    );
+  }
+}

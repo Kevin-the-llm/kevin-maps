@@ -7,9 +7,11 @@ server works out every search and every route, so no company learns where you go
 **What works so far:** the app opens on Kevin's sign-in screen and then on the map. You
 can search for places and addresses around the middle of the map, and see one of them on it,
 with buttons to call it, open its website or share it. Directions show up to three ways to
-get there by car, on foot or by bike, without traffic yet.
+get there by car, on foot or by bike, without traffic yet. On Android, a trip from where you
+are can guide you: it shows and says each turn, and finds a new route when you leave the old
+one. Without a connection it follows the route on your phone and finds no new one.
 The map shows where you are once you allow it, and starts at downtown Des Moines until then.
-Your position stays on your phone, except in the searches to your own server.
+Your position stays on your phone, except in the searches and trips you ask your own server for.
 
 ## Where the code goes
 
@@ -140,7 +142,7 @@ To see the map when you run the website from your computer, get that copy first 
 | `app` | `scripts/validate-app.sh`: the analyzer and the Dart tests | yes |
 | `android` | `scripts/build-debug-apk.sh` | yes |
 | `images` | `scripts/build-images.sh`, build only, and `scripts/test-map-build.sh` | yes |
-| `qa-phone` | `scripts/qa-phone.sh`: uses the real app on a test phone | yes |
+| `qa-phone` | `scripts/qa-phone.sh`: uses the real app on a test phone, and starts a trip there | yes |
 | `qa-website` | `scripts/qa-website.sh`: uses the real website in Chrome | yes |
 | `review / review` | Claude code review. Clean: the merge bot approves and turns on auto-merge | yes |
 | `security-review / security-review` | Claude security review. Clean: the security bot approves | yes |

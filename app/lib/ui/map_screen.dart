@@ -6,6 +6,7 @@ import '../data/location_access.dart';
 import '../data/models.dart';
 import '../data/routes_api.dart';
 import '../data/search_api.dart';
+import '../data/trip_guide.dart';
 import 'directions_screen.dart';
 import 'map_view.dart';
 import 'place_card.dart';
@@ -22,6 +23,7 @@ class MapScreen extends StatefulWidget {
     required this.routesApi,
     required this.serverAddress,
     required this.onSignOut,
+    this.tripGuide,
     this.buildMap = MapView.new,
     this.locationAccess = const DeviceLocationAccess(),
   });
@@ -33,6 +35,8 @@ class MapScreen extends StatefulWidget {
   final String? serverAddress;
   final void Function(BuildContext context) onSignOut;
 
+  /// Null where the app can't guide a trip: on the website and in the demo.
+  final TripGuide? tripGuide;
   final BuildMap buildMap;
   final LocationAccess locationAccess;
 
@@ -107,7 +111,9 @@ class _MapScreenState extends State<MapScreen> {
 
   void _openDirections(FoundPlace place) {
     final myLocation = _myLocation;
-    final start = myLocation == null ? null : TripEnd(name: 'Where you are', point: myLocation);
+    final start = myLocation == null
+        ? null
+        : TripEnd(name: 'Where you are', point: myLocation, isMyLocation: true);
     Navigator.of(context).push<void>(
       MaterialPageRoute(
         builder: (_) => DirectionsScreen(
@@ -117,6 +123,7 @@ class _MapScreenState extends State<MapScreen> {
           start: start,
           destination: TripEnd(name: place.name, point: place.point),
           showsMyLocation: _showsMyLocation,
+          tripGuide: widget.tripGuide,
           buildMap: widget.buildMap,
         ),
       ),

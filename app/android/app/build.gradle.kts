@@ -13,11 +13,14 @@ android {
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
+        // Ferrostar asks for it.
+        isCoreLibraryDesugaringEnabled = true
     }
 
     defaultConfig {
         applicationId = "io.github.kevin_the_llm.kevinmaps"
-        minSdk = flutter.minSdkVersion
+        // Android 8. Ferrostar needs 25, one more than Flutter.
+        minSdk = 26
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
@@ -36,6 +39,12 @@ kotlin {
     compilerOptions {
         jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17
     }
+}
+
+dependencies {
+    // Turn-by-turn navigation. It gets no way to reach the internet: see TripGuide.kt.
+    implementation("com.stadiamaps.ferrostar:core:0.61.0")
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
 }
 
 flutter {

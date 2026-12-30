@@ -7,8 +7,10 @@ import '../data/http_routes_api.dart';
 import '../data/http_search_api.dart';
 import '../data/location_access.dart';
 import '../data/maps_server.dart';
+import '../data/phone_trip_guide.dart';
 import '../data/routes_api.dart';
 import '../data/search_api.dart';
+import '../data/trip_guide.dart';
 import 'look.dart';
 import 'map_screen.dart';
 import 'map_view.dart';
@@ -48,6 +50,7 @@ class KevinApp extends StatelessWidget {
             HttpSearchApi(server),
             HttpRoutesApi(server),
             session.serviceAddress,
+            tripGuide: phoneTripGuide(),
           );
         },
         buildDemo: (context) =>
@@ -56,11 +59,17 @@ class KevinApp extends StatelessWidget {
     );
   }
 
-  Widget _buildFirstScreen(SearchApi api, RoutesApi routesApi, String? serverAddress) {
+  Widget _buildFirstScreen(
+    SearchApi api,
+    RoutesApi routesApi,
+    String? serverAddress, {
+    TripGuide? tripGuide,
+  }) {
     return MapScreen(
       api: api,
       routesApi: routesApi,
       serverAddress: serverAddress,
+      tripGuide: tripGuide,
       buildMap: buildMap,
       locationAccess: locationAccess,
       onSignOut: (context) => askToSignOut(context, signIn),

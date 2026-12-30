@@ -1,0 +1,79 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../data/trip_guide.dart';
+import 'distance_words.dart';
+import 'turn_icon.dart';
+
+/// The big sign at the top of a trip: how far, which way and onto what.
+class TurnBanner extends StatelessWidget {
+  const TurnBanner({super.key, required this.update});
+
+  final TripUpdate update;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final turn = update.turn;
+    final turnAfter = update.turnAfter;
+    return Material(
+      color: colors.primary,
+      elevation: 3,
+      borderRadius: BorderRadius.circular(24),
+      child: Padding(
+        padding: const EdgeInsets.all(18),
+        child: IconTheme(
+          data: IconThemeData(color: colors.onPrimary),
+          child: DefaultTextStyle.merge(
+            style: TextStyle(color: colors.onPrimary, fontWeight: FontWeight.w800),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              spacing: 8,
+              children: [
+                if (turn == null)
+                  const Text('Starting the trip', style: TextStyle(fontSize: 24))
+                else
+                  _buildTurn(turn),
+                if (turnAfter != null) _buildTurnAfter(turnAfter),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildTurn(Turn turn) {
+    return Row(
+      spacing: 16,
+      children: [
+        Icon(turnIcon(turn), size: 52),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(turnDistanceText(update.metersToTurn), style: const TextStyle(fontSize: 30)),
+              Text(
+                turn.text,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 22),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildTurnAfter(Turn turnAfter) {
+    return Row(
+      spacing: 6,
+      children: [
+        const Text('Then'),
+        Icon(turnIcon(turnAfter), size: 20),
+        Expanded(child: Text(turnAfter.text, maxLines: 1, overflow: TextOverflow.ellipsis)),
+      ],
+    );
+  }
+}
