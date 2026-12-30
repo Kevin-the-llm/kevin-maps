@@ -1,0 +1,136 @@
+"""Each person's saved places and recent searches.
+
+They are one encrypted value per person, so not even their number can be read
+from the file.
+"""
+
+import contextlib
+import json
+import os
+import secrets
+import sqlite3
+import threading
+
+from cryptography.exceptions import InvalidTag
+
+from kevinmaps.store.crypto import KEY_SETTING, StoreKeyError
+
+MOST_SAVED = 200
+MOST_RECENT = 20
+# There is only one of each, so a new one replaces the old one.
+ONLY_LABELS = ("home", "work")
+
+KEY_CHECK = "meta:key_check"
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS people (person TEXT PRIMARY KEY, sealed BLOB NOT NULL);
+"""
+
+
+class TooManyPlaces(Exception):
+    """The person has to remove a place before they can save another."""
+
+
+class PlaceStore:
+    """One connection behind a lock, shared by every request's thread."""
+
+    def __init__(self, path, keyring):
+        self._keyring = keyring
+        self._lock = threading.Lock()
+        create_private_file(path)
+        self._connection = sqlite3.connect(path, check_same_thread=False, isolation_level=None)
+        # Wipes what is overwritten, so a removed place is really gone.
+        self._connection.execute("PRAGMA secure_delete = ON")
+        self._connection.executescript(SCHEMA)
+        self._check_key()
+
+    def close(self):
+        """Closes the file."""
+        self._connection.close()
+
+    def read(self, person_id):
+        """Returns the person's lists: "saved" and "recent"."""
+        with self._lock:
+            return self._load(person_id)
+
+    def save(self, person_id, place):
+        """Adds a place, and gives it an id."""
+        with self._changing(person_id) as lists:
+            kept = []
+            for saved in lists["saved"]:
+                is_replaced = place["label"] in ONLY_LABELS and saved["label"] == place["label"]
+                if not is_replaced:
+                    kept.append(saved)
+            if len(kept) >= MOST_SAVED:
+                raise TooManyPlaces()
+            lists["saved"] = [*kept, {**place, "id": secrets.token_hex(8)}]
+            return lists
+
+    def remove(self, person_id, place_id):
+        """Forgets a saved place. Nothing happens when it is already gone."""
+        with self._changing(person_id) as lists:
+            lists["saved"] = [saved for saved in lists["saved"] if saved["id"] != place_id]
+            return lists
+
+    def add_recent(self, person_id, place):
+        """Puts a place on top of the recent searches."""
+        with self._changing(person_id) as lists:
+            others = [recent for recent in lists["recent"] if recent != place]
+            lists["recent"] = [place, *others][:MOST_RECENT]
+            return lists
+
+    def clear_recent(self, person_id):
+        """Forgets the recent searches."""
+        with self._changing(person_id) as lists:
+            lists["recent"] = []
+            return lists
+
+    @contextlib.contextmanager
+    def _changing(self, person_id):
+        """Gives the lists for a change, and writes them after it. An error
+        writes nothing."""
+        with self._lock:
+            lists = self._load(person_id)
+            yield lists
+            self._write(f"people:{person_id}", json.dumps(lists).encode())
+
+    def _load(self, person_id):
+        """Reads and decrypts a person's lists."""
+        content = self._read(f"people:{person_id}")
+        if content is None:
+            return {"saved": [], "recent": []}
+        return json.loads(content)
+
+    def _read(self, name):
+        """Decrypts one value, or returns None when there is none."""
+        row = self._connection.execute(
+            "SELECT sealed FROM people WHERE person = ?", (self._keyring.blind("people", name),)
+        ).fetchone()
+        if row is None:
+            return None
+        return self._keyring.open(row[0], name)
+
+    def _write(self, name, content):
+        """Encrypts one value, and puts it in place of the old one."""
+        self._connection.execute(
+            "INSERT OR REPLACE INTO people VALUES (?, ?)",
+            (self._keyring.blind("people", name), self._keyring.seal(content, name)))
+
+    def _check_key(self):
+        """Refuses a key other than the one the store was made with. Without this,
+        everybody's places would seem to be gone."""
+        row = self._connection.execute("SELECT 1 FROM people LIMIT 1").fetchone()
+        if row is None:
+            self._write(KEY_CHECK, b"kevinmaps store key check")
+            return
+        try:
+            is_right_key = self._read(KEY_CHECK) is not None
+        except InvalidTag:
+            is_right_key = False
+        if not is_right_key:
+            raise StoreKeyError(f"{KEY_SETTING} is not the key this store was made with.")
+
+
+def create_private_file(path):
+    """Makes the file readable by the service only."""
+    if not os.path.exists(path):
+        os.close(os.open(path, os.O_CREAT | os.O_WRONLY, 0o600))

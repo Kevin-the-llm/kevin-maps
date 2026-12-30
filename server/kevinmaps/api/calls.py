@@ -3,11 +3,12 @@ or a FileAnswer."""
 
 import contextlib
 import dataclasses
-import math
 import os
 
 from kevinmaps.api.errors import bad_request, no_map_yet, no_route, not_found, routes_down
+from kevinmaps.api.place_calls import get_places, post_clear_recent, post_recent, post_remove_saved, post_saved
 from kevinmaps.api.routing import compile_routes
+from kevinmaps.api.values import read_degrees, read_text
 from kevinmaps.mapassets import read_letters, read_sprite
 from kevinmaps.mapfile import open_map_file, read_tile
 from kevinmaps.routes import COSTINGS, NoRoute, RoutesDown
@@ -46,24 +47,6 @@ def get_health(_request):
     return 200, {"ok": True}
 
 
-def read_search_text(body):
-    """Returns what the person typed."""
-    text = body.get("text")
-    if not isinstance(text, str) or len(text) > MAX_SEARCH_LENGTH:
-        raise bad_request(f"text must be at most {MAX_SEARCH_LENGTH} characters")
-    return text
-
-
-def read_degrees(body, name, limit):
-    """Returns a latitude or a longitude."""
-    value = body.get(name)
-    is_number = isinstance(value, (int, float)) and not isinstance(value, bool)
-    # The size comes first, because isfinite() fails on a huge whole number.
-    if not is_number or abs(value) > limit or not math.isfinite(value):
-        raise bad_request(f"{name} must be a number from -{limit} to {limit}")
-    return value
-
-
 def result_json(result):
     """Makes the JSON for one result. The score only matters for the order."""
     fields = dataclasses.asdict(result)
@@ -78,7 +61,7 @@ def post_search(request):
     A search is a POST so that its words and the person's position stay out of
     the address, which proxies write to their logs."""
     body = request.read_json()
-    text = read_search_text(body)
+    text = read_text(body, "text", MAX_SEARCH_LENGTH)
     latitude = read_degrees(body, "latitude", 90)
     longitude = read_degrees(body, "longitude", 180)
     search_file = request.server.services.search_file
@@ -153,7 +136,7 @@ def post_search_along(request):
     Finds places near the rest of a trip. The distance of each result is the way
     along the route, and not a straight line."""
     body = request.read_json()
-    text = read_search_text(body)
+    text = read_text(body, "text", MAX_SEARCH_LENGTH)
     mode = read_mode(body)
     route = read_positions(body, "route", MAX_ROUTE_POINTS)
     distances = distances_ahead(route)
@@ -227,6 +210,11 @@ ROUTES = compile_routes([
     ("POST", "/v1/search", post_search, True),
     ("POST", "/v1/search/along", post_search_along, True),
     ("POST", "/v1/routes", post_routes, True),
+    ("GET", "/v1/places", get_places, True),
+    ("POST", "/v1/places/saved", post_saved, True),
+    ("POST", "/v1/places/saved/remove", post_remove_saved, True),
+    ("POST", "/v1/places/recent", post_recent, True),
+    ("POST", "/v1/places/recent/clear", post_clear_recent, True),
     ("GET", "/v1/map/tiles/{zoom}/{x}/{y}", get_tile, False),
     ("GET", "/v1/map/fonts/{font}/{letters}.pbf", get_letters, False),
     ("GET", "/v1/map/sprites/{name}", get_sprite, False),

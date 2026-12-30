@@ -16,6 +16,8 @@ from kevinmaps.api.server import Services, make_api_server
 from kevinmaps.mapfile import add_tile, create_map_file, finish_map_file
 from kevinmaps.models import Person
 from kevinmaps.routes import NoRoute, RoutesDown
+from kevinmaps.store.crypto import Keyring
+from kevinmaps.store.places import PlaceStore
 from kevinmaps.search.index import Place, add_places, create_search_file, finish_search_file
 
 BAKERY = Place("Secret Bakery", "bakery", "Bakery", "1 Main St", "Ames", "IA", "50010", "", "", 0.9, 42.03, -93.63)
@@ -31,6 +33,13 @@ SEARCH_ALONG = {
     "text": "bakery",
     "mode": "drive",
     "route": [{"latitude": 41.59, "longitude": -93.61}, {"latitude": 42.1, "longitude": -93.63}],
+}
+
+
+SAVED_BAKERY = {
+    "kind": "place", "label": "home", "name": "Secret Bakery", "category_name": "Bakery", "address": "1 Main St",
+    "city": "Ames", "state": "IA", "postcode": "50010", "phone": "", "website": "",
+    "latitude": 42.03, "longitude": -93.63,
 }
 
 
@@ -75,7 +84,9 @@ class ApiTest(unittest.TestCase):
         capture.__enter__()
         self.addCleanup(capture.__exit__, None, None, None)
         self.routes = FakeRoutes()
-        services = Services(FakeAuth(), self.search_file, self.map_file, self.routes)
+        self.places = PlaceStore(os.path.join(folder.name, "places.sqlite"), Keyring(b"k" * 32))
+        self.addCleanup(self.places.close)
+        services = Services(FakeAuth(), self.search_file, self.map_file, self.routes, self.places)
         self.server = make_api_server(services, "127.0.0.1", 0)
         self.addCleanup(self.server.server_close)
         threading.Thread(target=self.server.serve_forever, daemon=True).start()
@@ -231,6 +242,29 @@ class ApiTest(unittest.TestCase):
             with self.subTest(change=str(change)[:60]):
                 self.assertEqual(self.ask("POST", "/v1/search/along", {**SEARCH_ALONG, **change})[0], 400)
         self.assertEqual(self.ask("POST", "/v1/search/along", SEARCH_ALONG, token=None)[0], 401)
+
+    def test_places_are_saved_and_removed(self):
+        status, body = self.ask("POST", "/v1/places/saved", SAVED_BAKERY)
+        self.assertEqual((status, body["saved"][0]["name"]), (200, "Secret Bakery"))
+        self.assertEqual(self.ask("GET", "/v1/places"), (200, body))
+        place_id = body["saved"][0]["id"]
+        self.assertEqual(self.ask("POST", "/v1/places/saved/remove", {"id": place_id})[1]["saved"], [])
+        self.assertNotIn("Bakery", self.wait_for_log("/v1/places/saved/remove"))
+
+    def test_recent_searches_are_kept_and_cleared(self):
+        self.assertEqual(len(self.ask("POST", "/v1/places/recent", SAVED_BAKERY)[1]["recent"]), 1)
+        self.assertEqual(self.ask("POST", "/v1/places/recent/clear", {})[1]["recent"], [])
+
+    def test_wrong_places_are_refused(self):
+        for change in [{"name": " "}, {"kind": "city"}, {"label": "gym"}, {"latitude": 91}, {"phone": "5" * 301}]:
+            with self.subTest(change=str(change)[:40]):
+                self.assertEqual(self.ask("POST", "/v1/places/saved", {**SAVED_BAKERY, **change})[0], 400)
+        self.assertEqual(self.ask("GET", "/v1/places", token=None)[0], 401)
+
+    def test_without_a_key_nothing_is_saved(self):
+        self.server.services.places = None
+        status, body = self.ask("POST", "/v1/places/saved", SAVED_BAKERY)
+        self.assertEqual((status, body["code"]), (503, "no_store"))
 
     def test_tile_comes_gzipped(self):
         self.build_map()

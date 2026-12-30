@@ -18,6 +18,7 @@ from kevinmaps.api.errors import ApiError, bad_request, login_check_down, not_fo
 from kevinmaps.api.routing import find_route
 from kevinmaps.logjson import hide_id, log
 from kevinmaps.routes import ValhallaRoutes
+from kevinmaps.store.places import PlaceStore
 
 MAX_JSON_BYTES = 64 * 1024
 MAX_CONNECTIONS = 200
@@ -34,6 +35,8 @@ class Services:
     map_file: str
     # None until the home has a Valhalla.
     routes: ValhallaRoutes | None = None
+    # None until the home has a key for it.
+    places: PlaceStore | None = None
 
 
 class LimitedServer(ThreadingHTTPServer):

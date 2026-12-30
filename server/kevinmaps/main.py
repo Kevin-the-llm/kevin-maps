@@ -8,9 +8,12 @@ from kevinmaps.api.auth import LibreChatAuth, open_without_redirects, parse_owne
 from kevinmaps.api.server import Services, make_api_server
 from kevinmaps.logjson import log
 from kevinmaps.routes import ValhallaRoutes
+from kevinmaps.store.crypto import KEY_SETTING, Keyring
+from kevinmaps.store.places import PlaceStore
 
 DEFAULT_SEARCH_FILE = "/data/search.sqlite"
 DEFAULT_MAP_FILE = "/data/map.sqlite"
+DEFAULT_STORE_FILE = "/store/places.sqlite"
 
 
 def make_auth(environment):
@@ -31,13 +34,22 @@ def make_routes(environment):
     return ValhallaRoutes(routes_url, open_without_redirects())
 
 
+def make_place_store(environment):
+    """Opens the saved places, or returns None when they have no key."""
+    if not environment.get(KEY_SETTING):
+        return None
+    path = environment.get("KEVINMAPS_STORE_FILE") or DEFAULT_STORE_FILE
+    return PlaceStore(path, Keyring.from_environment(environment))
+
+
 def make_services(environment):
     """Makes everything the calls use, from the environment's settings."""
     return Services(
         auth=make_auth(environment),
         search_file=environment.get("KEVINMAPS_SEARCH_FILE") or DEFAULT_SEARCH_FILE,
         map_file=environment.get("KEVINMAPS_MAP_FILE") or DEFAULT_MAP_FILE,
-        routes=make_routes(environment))
+        routes=make_routes(environment),
+        places=make_place_store(environment))
 
 
 def main():
