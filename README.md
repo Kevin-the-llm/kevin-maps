@@ -10,6 +10,7 @@ with buttons to call it, open its website or share it. Directions show up to thr
 get there by car, on foot or by bike, without traffic yet. On Android, a trip from where you
 are can guide you: it shows and says each turn, and finds a new route when you leave the old
 one. Without a connection it follows the route on your phone and finds no new one.
+The map along the route is on your phone too, until the trip ends.
 On the way you can search for gas, food or anything else along the route, see how many
 minutes each stop adds, and add one with a tap.
 You can save places like home and work, encrypted on your own server.

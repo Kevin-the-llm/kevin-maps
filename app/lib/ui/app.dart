@@ -54,7 +54,7 @@ class KevinApp extends StatelessWidget {
             HttpRoutesApi(server),
             HttpPlacesApi(server),
             session.serviceAddress,
-            tripGuide: phoneTripGuide(),
+            tripGuide: phoneTripGuide(session.serviceAddress),
           );
         },
         buildDemo: (context) =>

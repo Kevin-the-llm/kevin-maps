@@ -3,7 +3,9 @@
 //
 // The tests in test/ use a made-up guide, so only this one sees that the phone
 // can read the server's routes.
+import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
@@ -20,7 +22,18 @@ void main() {
 
   testWidgets('the phone follows a route from the server', (tester) async {
     final route = TripRoute.fromJson(jsonDecode(shortRouteJson) as Map<String, dynamic>);
-    const guide = PhoneTripGuide();
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    addTearDown(() => server.close(force: true));
+    final detailedTile = Completer<void>();
+    server.listen((request) {
+      if (request.uri.path.startsWith('/v1/map/tiles/15/') && !detailedTile.isCompleted) {
+        detailedTile.complete();
+      }
+      // The phone takes this as a tile with nothing on it.
+      request.response.statusCode = HttpStatus.noContent;
+      unawaited(request.response.close());
+    });
+    final guide = PhoneTripGuide('http://127.0.0.1:${server.port}');
     final updates = guide.updates.asBroadcastStream();
 
     final firstOnTheWay = updates.firstWhere((update) => update.phase == TripPhase.going);
@@ -31,6 +44,8 @@ void main() {
     expect(update.position!.longitude, closeTo(startLongitude, 0.001));
     expect(update.metersLeft, closeTo(route.distanceKm * 1000, 50));
     expect(update.turn, isNotNull);
+    // No map is open here, so only the saving asks for tiles.
+    await detailedTile.future.timeout(_timeout);
 
     final end = updates.firstWhere((update) => update.phase == TripPhase.stopped);
     await guide.stop();
