@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.15.0](https://github.com/Kevin-the-llm/kevin-maps/compare/v0.14.0...v0.15.0) (2026-12-30)
+
+
+### Features
+
+* go around closed roads in Iowa, and show crashes and roadwork ([#31](https://github.com/Kevin-the-llm/kevin-maps/issues/31)) ([4d53c07](https://github.com/Kevin-the-llm/kevin-maps/commit/4d53c07217e3b0ad2a28e2a960c84d528eb53618))
+
 ## [0.14.0](https://github.com/Kevin-the-llm/kevin-maps/compare/v0.13.0...v0.14.0) (2026-12-30)
 
 
