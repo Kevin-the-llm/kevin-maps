@@ -91,13 +91,20 @@ Future<void> _searchForCoffee(WidgetTester tester) async {
   await _waitFor(tester, find.byTooltip('Close'));
 }
 
+/// Some browsers let this test see a location, and then the trip starts there.
+bool _isStartLine(Widget widget) {
+  if (widget is! Text) return false;
+  return widget.data == 'Choose the start' || widget.data == 'Where you are';
+}
+
 /// Asks for the way to the place on the map, from another made-up place.
 Future<void> _openDirections(WidgetTester tester) async {
   await tester.tap(find.text('Directions'));
-  await _waitFor(tester, find.text('Choose the start'));
+  final startLine = find.byWidgetPredicate(_isStartLine);
+  await _waitFor(tester, startLine);
   // The screen still moves, and a tap on a moving line can miss it.
   await tester.pump(const Duration(milliseconds: 500));
-  await tester.tap(find.text('Choose the start'));
+  await tester.tap(startLine);
   await _waitFor(tester, find.byType(TextField));
   await _type(tester, find.byType(TextField), 'bakery');
   final start = find.text('The Corner Bakery House');
