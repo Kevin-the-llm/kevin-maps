@@ -7,14 +7,17 @@ import 'package:kevinmaps/data/demo_routes_api.dart';
 import 'package:kevinmaps/data/demo_search_api.dart';
 import 'package:kevinmaps/data/kevin_api.dart';
 import 'package:kevinmaps/data/models.dart';
+import 'package:kevinmaps/data/ongoing_trip.dart';
 import 'package:kevinmaps/data/places_on_trip.dart';
 import 'package:kevinmaps/data/road_news.dart';
 import 'package:kevinmaps/data/routes_api.dart';
 import 'package:kevinmaps/data/search_api.dart';
 import 'package:kevinmaps/data/trip_guide.dart';
 import 'package:kevinmaps/data/trip_voice.dart';
+import 'package:kevinmaps/data/trips.dart';
 import 'package:kevinmaps/ui/map_view.dart';
 import 'package:kevinmaps/ui/road_event_sign.dart';
+import 'package:kevinmaps/ui/trip_gate.dart';
 import 'package:kevinmaps/ui/trip_screen.dart';
 import 'package:kevinmaps/ui/turn_banner.dart';
 import 'package:material_ui/material_ui.dart';
@@ -146,7 +149,7 @@ TripUpdate _going({bool isOffRoute = false, int stopsLeft = 1, double metersLeft
   );
 }
 
-Future<void> _openTrip(
+Future<String?> _openTrip(
   WidgetTester tester,
   FakeTripGuide guide, {
   RoutesApi? routesApi,
@@ -155,26 +158,33 @@ Future<void> _openTrip(
 }) async {
   addTearDown(guide.sent.close);
   final routes = await const DemoRoutesApi().findRoutes(_here, _dentist.point, TravelMode.drive);
-  await tester.pumpWidget(const MaterialApp(home: Scaffold(body: Text('The map'))));
-  final navigator = tester.state<NavigatorState>(find.byType(Navigator));
-  unawaited(
-    navigator.push<void>(
-      MaterialPageRoute(
-        builder: (_) => TripScreen(
-          tripGuide: guide,
-          searchApi: searchApi,
-          routesApi: routesApi ?? CountingRoutesApi(),
+  final trip = OngoingTrip(
+    guide: guide,
+    searchApi: searchApi,
+    routesApi: routesApi ?? CountingRoutesApi(),
+    route: routes.first,
+    destination: _dentist,
+    mode: TravelMode.drive,
+  );
+  final trips = Trips();
+  await tester.pumpWidget(
+    MaterialApp(
+      home: TripGate(
+        trips: trips,
+        buildTrip: (trip) => TripScreen(
+          trip: trip,
           serverAddress: null,
-          route: routes.first,
-          destination: _dentist,
-          mode: TravelMode.drive,
           voice: voice,
           buildMap: FakeMap.new,
+          onEnd: trips.end,
         ),
+        child: const Scaffold(body: Text('The map')),
       ),
     ),
   );
+  final problem = await trips.start(trip);
   await tester.pumpAndSettle();
+  return problem;
 }
 
 Future<void> _send(WidgetTester tester, FakeTripGuide guide, TripUpdate update) async {
@@ -544,8 +554,7 @@ void main() {
   testWidgets('says why a trip cannot start', (tester) async {
     final guide = FakeTripGuide()
       ..startProblem = PlatformException(code: 'no_location', message: 'location is off');
-    await _openTrip(tester, guide);
-    expect(find.text("Can't start the trip: location is off."), findsOneWidget);
+    expect(await _openTrip(tester, guide), "Can't start the trip: location is off.");
     expect(find.byType(TripScreen), findsNothing);
   });
 }

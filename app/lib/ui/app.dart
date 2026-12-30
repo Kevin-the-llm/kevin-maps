@@ -18,6 +18,7 @@ import '../data/routes_api.dart';
 import '../data/search_api.dart';
 import '../data/sentence_recorder.dart';
 import '../data/trip_guide.dart';
+import '../data/trips.dart';
 import 'look.dart';
 import 'map_screen.dart';
 import 'map_view.dart';
@@ -33,11 +34,13 @@ class KevinApp extends StatelessWidget {
   const KevinApp({
     super.key,
     required this.signIn,
+    required this.trips,
     this.buildMap = MapView.new,
     this.locationAccess = const DeviceLocationAccess(),
   });
 
   final KevinSignIn signIn;
+  final Trips trips;
 
   /// Tests give their own map and permission.
   final BuildMap buildMap;
@@ -93,6 +96,7 @@ class KevinApp extends StatelessWidget {
       placesApi: placesApi,
       kevinApi: kevinApi,
       serverAddress: serverAddress,
+      trips: trips,
       tripGuide: tripGuide,
       recorder: recorder,
       alarm: alarm,

@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kevin_sign_in/kevin_sign_in.dart';
+import 'package:kevinmaps/data/trips.dart';
 import 'package:kevinmaps/ui/app.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -10,7 +11,12 @@ void main() {
     final signIn = KevinSignIn.inMemory(signInSettings);
     addTearDown(signIn.dispose);
     await tester.pumpWidget(
-      KevinApp(signIn: signIn, buildMap: FakeMap.new, locationAccess: FakeLocationAccess()),
+      KevinApp(
+        signIn: signIn,
+        trips: Trips(),
+        buildMap: FakeMap.new,
+        locationAccess: FakeLocationAccess(),
+      ),
     );
     expect(find.text(appTitle), findsOneWidget);
     expect(find.text('Password'), findsOneWidget);

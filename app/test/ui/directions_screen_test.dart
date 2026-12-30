@@ -10,15 +10,12 @@ import 'package:kevinmaps/data/models.dart';
 import 'package:kevinmaps/data/my_places.dart';
 import 'package:kevinmaps/data/road_news.dart';
 import 'package:kevinmaps/data/routes_api.dart';
-import 'package:kevinmaps/data/trip_guide.dart';
 import 'package:kevinmaps/ui/directions_screen.dart';
 import 'package:kevinmaps/ui/map_view.dart';
 import 'package:kevinmaps/ui/search_screen.dart';
-import 'package:kevinmaps/ui/trip_screen.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'fake_map.dart';
-import 'trip_screen_test.dart' show FakeTripGuide;
 
 const _home = TripEnd(name: 'Where you are', point: GeoPoint(41.59, -93.61));
 const _dentist = TripEnd(name: 'Dentist', point: GeoPoint(41.6, -93.7));
@@ -106,7 +103,7 @@ Future<void> _openDirections(
   WidgetTester tester, {
   RoutesApi routesApi = const DemoRoutesApi(),
   TripEnd? start = _home,
-  TripGuide? tripGuide,
+  StartTrip? startTrip,
 }) async {
   await tester.pumpWidget(const MaterialApp(home: Text('The map')));
   final navigator = tester.state<NavigatorState>(find.byType(Navigator));
@@ -121,7 +118,7 @@ Future<void> _openDirections(
           start: start,
           destination: _dentist,
           showsMyLocation: false,
-          tripGuide: tripGuide,
+          startTrip: startTrip,
           buildMap: FakeMap.new,
         ),
       ),
@@ -206,15 +203,22 @@ void main() {
   });
 
   testWidgets('a trip can start only where the person is', (tester) async {
-    await _openDirections(tester, tripGuide: FakeTripGuide());
+    final started = <TripRoute>[];
+    Future<String?> startTrip(TripRoute route, _, _, _) async {
+      started.add(route);
+      return "Can't start the trip: location is off.";
+    }
+
+    await _openDirections(tester, startTrip: startTrip);
     expect(find.text('Start'), findsNothing);
     final here = TripEnd(name: _home.name, point: _home.point, isMyLocation: true);
     await _openDirections(tester, start: here);
     expect(find.text('Start'), findsNothing);
 
-    await _openDirections(tester, start: here, tripGuide: FakeTripGuide());
+    await _openDirections(tester, start: here, startTrip: startTrip);
     await tester.tap(find.text('Start'));
     await tester.pumpAndSettle();
-    expect(find.byType(TripScreen), findsOneWidget);
+    expect(started, hasLength(1));
+    expect(find.text("Can't start the trip: location is off."), findsOneWidget);
   });
 }

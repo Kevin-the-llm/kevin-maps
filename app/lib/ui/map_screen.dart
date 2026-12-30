@@ -9,6 +9,7 @@ import '../data/location_access.dart';
 import '../data/map_link.dart';
 import '../data/models.dart';
 import '../data/my_places.dart';
+import '../data/ongoing_trip.dart';
 import '../data/phone_alarm.dart';
 import '../data/places_api.dart';
 import '../data/routes_api.dart';
@@ -16,6 +17,7 @@ import '../data/search_api.dart';
 import '../data/sentence_recorder.dart';
 import '../data/trip_guide.dart';
 import '../data/trip_voice.dart';
+import '../data/trips.dart';
 import 'ask_kevin_screen.dart';
 import 'directions_screen.dart';
 import 'kevin_mark.dart';
@@ -24,6 +26,7 @@ import 'my_places_screen.dart';
 import 'place_card.dart';
 import 'save_place_dialog.dart';
 import 'search_screen.dart';
+import 'trip_gate.dart';
 import 'trip_screen.dart';
 
 const _placeZoom = 16.0;
@@ -39,6 +42,7 @@ class MapScreen extends StatefulWidget {
     required this.kevinApi,
     required this.serverAddress,
     required this.onSignOut,
+    required this.trips,
     this.tripGuide,
     this.recorder,
     this.alarm,
@@ -55,6 +59,8 @@ class MapScreen extends StatefulWidget {
   /// Where the map comes from. Null in the demo.
   final String? serverAddress;
   final void Function(BuildContext context) onSignOut;
+
+  final Trips trips;
 
   /// Null where the app can't guide a trip: on the website and in the demo.
   final TripGuide? tripGuide;
@@ -267,11 +273,38 @@ class _MapScreenState extends State<MapScreen> {
           mode: mode,
           stop: stop,
           showsMyLocation: _showsMyLocation,
-          tripGuide: widget.tripGuide,
-          tripVoice: _makeTripVoice(),
+          startTrip: widget.tripGuide == null ? null : _startTrip,
           buildMap: widget.buildMap,
         ),
       ),
+    );
+  }
+
+  Future<String?> _startTrip(
+    TripRoute route,
+    TripEnd destination,
+    TravelMode mode,
+    AddedStop? stop,
+  ) {
+    final trip = OngoingTrip(
+      guide: widget.tripGuide!,
+      searchApi: widget.api,
+      routesApi: widget.routesApi,
+      route: route,
+      destination: destination,
+      mode: mode,
+      stop: stop,
+    );
+    return widget.trips.start(trip);
+  }
+
+  Widget _buildTrip(OngoingTrip trip) {
+    return TripScreen(
+      trip: trip,
+      serverAddress: widget.serverAddress,
+      voice: _makeTripVoice(),
+      buildMap: widget.buildMap,
+      onEnd: widget.trips.end,
     );
   }
 
@@ -288,6 +321,10 @@ class _MapScreenState extends State<MapScreen> {
 
   @override
   Widget build(BuildContext context) {
+    return TripGate(trips: widget.trips, buildTrip: _buildTrip, child: _buildScreen());
+  }
+
+  Widget _buildScreen() {
     final place = _place;
     return Scaffold(
       body: Column(

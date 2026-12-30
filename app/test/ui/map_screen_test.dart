@@ -11,6 +11,7 @@ import 'package:kevinmaps/data/kevin_api.dart';
 import 'package:kevinmaps/data/models.dart';
 import 'package:kevinmaps/data/search_api.dart';
 import 'package:kevinmaps/data/sentence_recorder.dart';
+import 'package:kevinmaps/data/trips.dart';
 import 'package:kevinmaps/ui/ask_kevin_screen.dart';
 import 'package:kevinmaps/ui/directions_screen.dart';
 import 'package:kevinmaps/ui/map_screen.dart';
@@ -71,6 +72,7 @@ Future<void> _openMap(
         recorder: recorder,
         links: links,
         onSignOut: (_) {},
+        trips: Trips(),
         buildMap: FakeMap.new,
         locationAccess: locationAccess,
       ),
