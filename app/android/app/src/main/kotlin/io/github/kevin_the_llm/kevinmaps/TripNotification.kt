@@ -6,8 +6,11 @@ import com.stadiamaps.ferrostar.core.service.ForegroundNotificationBuilder
 import uniffi.ferrostar.TripState
 
 /** The notification during a trip. Android wants one while an app follows the location. */
-class TripNotification(context: Context) : ForegroundNotificationBuilder(context) {
+class TripNotification(context: Context, private val onFirstBuilt: () -> Unit) :
+    ForegroundNotificationBuilder(context) {
     override fun build(tripState: TripState?): Notification {
+        // Ferrostar asks for the first one, and only that one, without a trip.
+        if (tripState == null) onFirstBuilt()
         val endTrip = Notification.Action.Builder(null, "End trip", stopPendingIntent).build()
         return Notification.Builder(context, channelId)
             .setSmallIcon(R.drawable.trip_arrow)

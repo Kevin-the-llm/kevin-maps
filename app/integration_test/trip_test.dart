@@ -35,5 +35,13 @@ void main() {
     final end = updates.firstWhere((update) => update.phase == TripPhase.stopped);
     await guide.stop();
     await end.timeout(_timeout);
+
+    // Android ended the whole app when a trip stopped right after its start.
+    await guide.start(route);
+    await guide.stop();
+    final goingAgain = updates.firstWhere((update) => update.phase == TripPhase.going);
+    await guide.start(route);
+    await goingAgain.timeout(_timeout);
+    await guide.stop();
   }, timeout: const Timeout(Duration(minutes: 5)));
 }
