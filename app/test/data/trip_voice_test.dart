@@ -24,6 +24,18 @@ class FarKevinApi implements KevinApi {
   Future<KevinWish> read(String sentence) async => throw const NotHome();
 }
 
+/// Hears a question about what is open.
+class OpenNowKevinApi extends FarKevinApi {
+  const OpenNowKevinApi();
+
+  @override
+  Future<String> hear(Uint8List sound) async => 'Is there a pharmacy that is still open?';
+
+  @override
+  Future<KevinWish> read(String sentence) async =>
+      const KevinWish(job: KevinJob.open, what: 'pharmacy');
+}
+
 void main() {
   test('a command is the whole sentence', () {
     expect(findTripCommand('Mute.'), TripCommand.mute);
@@ -38,5 +50,11 @@ void main() {
     final voice = TripVoice(recorder: FakeRecorder(), kevinApi: const FarKevinApi());
     final request = await voice.understand(Uint8List(44));
     expect(request.problem, contains('No connection'));
+  });
+
+  test('a question about what is open looks along the route', () async {
+    final voice = TripVoice(recorder: FakeRecorder(), kevinApi: const OpenNowKevinApi());
+    final request = await voice.understand(Uint8List(44));
+    expect(request.search, 'pharmacy');
   });
 }

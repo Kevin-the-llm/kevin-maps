@@ -1,5 +1,6 @@
 """Answers a search from the search file, best and nearest first."""
 
+import json
 import math
 import sqlite3
 from dataclasses import asdict, dataclass
@@ -28,6 +29,8 @@ class Result:
     longitude: float
     distance_km: float
     score: float
+    # Seven lists of [from, to] in minutes, from Monday on. None when nobody knows.
+    hours: list | None = None
 
     def as_json(self):
         """Makes the JSON of an answer. The score only matters for the order."""
@@ -105,6 +108,13 @@ def score_place(row, words):
     return 2 * search_share + 1.5 * name_share + row["confidence"] - distance_cost(distance_km(row))
 
 
+def read_hours(row):
+    """Returns the hours of a place, or None when nobody knows them."""
+    # A map from before there were hours stays in use until the next build.
+    has_hours = "hours" in row.keys() and row["hours"]
+    return json.loads(row["hours"]) if has_hours else None
+
+
 def place_result(row, words):
     """Makes the result for a place."""
     return Result(
@@ -121,6 +131,7 @@ def place_result(row, words):
         longitude=row["longitude"],
         distance_km=distance_km(row),
         score=score_place(row, words),
+        hours=read_hours(row),
     )
 
 

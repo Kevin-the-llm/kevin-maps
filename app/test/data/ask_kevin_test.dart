@@ -109,6 +109,16 @@ void main() {
     expect(choice.place.name, 'Home');
   });
 
+  test('shows the places with known hours first', () async {
+    const wish = KevinWish(job: KevinJob.open, what: 'coffee');
+    final answer = await _ask(wish);
+    expect(answer.choices.first.place.hours, isNotNull);
+    expect(answer.choices.last.place.hours, isNull);
+    expect(answer.words, contains('usual hours'));
+    const unknown = KevinWish(job: KevinJob.open, what: 'bakery');
+    expect((await _ask(unknown)).words, contains('I don’t know'));
+  });
+
   test('says when to leave for an event', () async {
     final event = CalendarPlace(place: _house.named('Dentist'), start: DateTime(2027, 1, 2, 15));
     const wish = KevinWish(job: KevinJob.leave, destination: 'the dentist');

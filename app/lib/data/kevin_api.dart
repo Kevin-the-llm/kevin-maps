@@ -6,7 +6,7 @@ import 'models.dart';
 import 'routes_api.dart';
 
 /// What the app has to do. Kevin only chooses one of these.
-enum KevinJob { find, along, go, leave, nothing }
+enum KevinJob { find, along, go, leave, open, nothing }
 
 /// What a sentence asks for, as Kevin understood it.
 class KevinWish {
@@ -36,6 +36,7 @@ class KevinWish {
       'along' => KevinJob.along,
       'go' => KevinJob.go,
       'leave' => KevinJob.leave,
+      'open' => KevinJob.open,
       _ => KevinJob.nothing,
     };
   }

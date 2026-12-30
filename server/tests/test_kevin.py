@@ -27,7 +27,7 @@ class ReadWishTest(unittest.TestCase):
         self.assertEqual(read_wish("DO: none\nWHAT: none\nTO: none\nMODE: none")["do"], "")
 
     def test_refuses_another_form(self):
-        for answer in ("", "Coffee is good.", "DO: fly\nTO: Paris", "DO: find\nWHAT: none", "DO: go\nWHAT: gas"):
+        for answer in ("", "Coffee is good.", "DO: fly\nTO: Paris", "DO: find\nWHAT: none", "DO: go\nWHAT: gas", "DO: open\nWHAT: none"):
             with self.subTest(answer=answer):
                 self.assertIsNone(read_wish(answer))
 

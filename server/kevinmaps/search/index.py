@@ -31,7 +31,8 @@ CREATE TABLE places (
     website TEXT NOT NULL,
     confidence REAL NOT NULL,
     latitude REAL NOT NULL,
-    longitude REAL NOT NULL
+    longitude REAL NOT NULL,
+    hours TEXT NOT NULL
 );
 CREATE TABLE addresses (
     id INTEGER PRIMARY KEY,
@@ -85,6 +86,9 @@ class Place:
     confidence: float
     latitude: float
     longitude: float
+    # Seven lists of [from, to] in minutes as JSON, from Monday on. Empty when
+    # nobody knows them.
+    hours: str = ""
 
 
 @dataclass
@@ -122,7 +126,7 @@ def add_places(connection, places):
     """Adds places and their words."""
     for place in places:
         cursor = connection.execute(
-            "INSERT INTO places VALUES (NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            "INSERT INTO places VALUES (NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (
                 place.name,
                 place.category,
@@ -136,6 +140,7 @@ def add_places(connection, places):
                 place.confidence,
                 place.latitude,
                 place.longitude,
+                place.hours,
             ),
         )
         state_name = STATE_NAMES.get(place.state, "")

@@ -96,6 +96,7 @@ class AskKevin {
       KevinJob.along => _findAlong(wish),
       KevinJob.go => _go(wish),
       KevinJob.leave => _leave(wish),
+      KevinJob.open => _findOpen(wish),
       KevinJob.nothing => const KevinAnswer('I can only find places and plan trips here.'),
     };
   }
@@ -110,6 +111,22 @@ class AskKevin {
     return KevinAnswer(
       'This is what I found for “${wish.what}”.',
       choices: [for (final place in places) KevinChoice(place: place)],
+    );
+  }
+
+  /// Shows the hours of what the person asked for, those with known hours first.
+  Future<KevinAnswer> _findOpen(KevinWish wish) async {
+    final places = await searchApi.search(wish.what, myLocation ?? center);
+    if (places.isEmpty) return KevinAnswer('I found nothing for “${wish.what}”.');
+    final withHours = places.where((place) => place.hours != null).toList();
+    final withoutHours = places.where((place) => place.hours == null).toList();
+    return KevinAnswer(
+      withHours.isEmpty
+          ? 'I don’t know when they are open. Tap one for its phone number or website.'
+          : 'These are the usual hours. Holidays can differ.',
+      choices: [
+        for (final place in [...withHours, ...withoutHours]) KevinChoice(place: place),
+      ],
     );
   }
 
