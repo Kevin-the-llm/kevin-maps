@@ -2,8 +2,8 @@
 
 python -m kevinmaps.traffic.fetcher
 
-It has no trip, search or position of anybody, and asks for the whole state at
-fixed times. So the state's server can't learn when or where somebody drives.
+It has no trip, search or position of anybody, and asks for whole states at
+fixed times. So the Iowa DOT's server can't learn when or where somebody drives.
 """
 
 import json
@@ -17,6 +17,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from kevinmaps.logjson import log
 from kevinmaps.traffic.events import event_json
 from kevinmaps.traffic.iowa import FeedDown, fetch_events
+from kevinmaps.traffic.neighbors import fetch_neighbor_events
 
 SECONDS_BETWEEN_FETCHES = 5 * 60
 
@@ -33,6 +34,7 @@ class NewestEvents:
             events = fetch_events(open_url)
         except FeedDown:
             return
+        events.extend(fetch_neighbor_events(open_url))
         body = {"fetched_at": time.time(), "events": [event_json(event) for event in events]}
         self.answer = json.dumps(body).encode()
 

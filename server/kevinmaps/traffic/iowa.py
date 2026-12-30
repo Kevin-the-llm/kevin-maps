@@ -67,7 +67,7 @@ def kind_of(phrase, cause):
         return CLOSED
     # A trip goes on past a closed shoulder. A ramp or a weight limit matters to
     # few, and the feed doesn't say which ramp.
-    for unimportant in ("Shoulder", "Ramp", "Limit"):
+    for unimportant in ("Shoulder", "Ramp", "Limit", "Oversize", "Restrictions"):
         if unimportant in phrase:
             return None
     if "Lane" in phrase:
@@ -137,6 +137,9 @@ def make_event(feature, lines):
     route = (fields["Route"] or "").strip()
     phrase = (fields["phrase"] or "").strip()
     cause = (fields["cause"] or "").strip()
+    if cause.lower() == f"due to {phrase.lower()}.":
+        # Minnesota writes "Closed due to closed."
+        cause = ""
     is_later = fields["STYLE"] == "future_event"
     if is_later or not route or not phrase or feature["geometry"] is None:
         return None

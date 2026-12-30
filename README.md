@@ -7,8 +7,9 @@ server works out every search and every route, so no company learns where you go
 **What works so far:** the app opens on Kevin's sign-in screen and then on the map. You
 can search for places and addresses around the middle of the map, and see one of them on it,
 with buttons to call it, open its website or share it. Directions show up to three ways to
-get there by car, on foot or by bike, without traffic yet. In Iowa they go around closed
-roads, and show crashes, roadwork, snow and ice on the way. During a trip, the app looks again every five
+get there by car, on foot or by bike, without traffic yet. In Iowa and Minnesota they go
+around closed roads. They also show crashes, roadwork, snow and ice on the way, as far as
+the states tell. During a trip, the app looks again every five
 minutes. On Android, a trip from where you
 are can guide you: it shows and says each turn, and finds a new route when you leave the old
 one. Without a connection it follows the route on your phone and finds no new one.
@@ -124,6 +125,15 @@ every five minutes, and hands them to the service on port 8090, or on
 apart from the service, because it needs the internet and must never see a trip. A closed
 road counts only when a route is on the road with that name and goes that way, because the
 state's point is often at a crossing.
+
+The Iowa DOT also collects the news of other states, and the same program downloads it:
+
+| State | Closed roads | Crashes and roadwork | Snow and ice |
+| --- | --- | --- | --- |
+| Iowa, Minnesota | Routes go around them | Yes | Yes |
+| Nebraska | Shown as roadwork, because it can be only a ramp | Yes | Yes |
+| South Dakota, Wisconsin, Illinois | No | No | Yes |
+| Missouri | No: its news stopped in October 2025 | No | No |
 
 `python -m mapbuild.monthly` makes the whole map of Iowa and its six neighbors, and the
 [kevin-deploy](https://github.com/kevin-the-llm/kevin-deploy) chart runs it once a month:
