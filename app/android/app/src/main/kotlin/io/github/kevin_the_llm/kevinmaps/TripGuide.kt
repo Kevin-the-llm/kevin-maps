@@ -48,6 +48,9 @@ class TripGuide(context: Context) : AndroidTtsStatusListener {
         }
         // The first words come at once, and a voice that still starts would miss them.
         waitingRoute = route
+        // A voice that failed on an earlier trip can still be set, and would not start again.
+        val voiceFailedBefore = voice.initStatus != null
+        if (voiceFailedBefore) voice.shutdown()
         if (voice.tts == null) voice.start()
     }
 
