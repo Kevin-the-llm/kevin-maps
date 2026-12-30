@@ -13,6 +13,13 @@ const _openingZoom = 12.0;
 /// How much room stays around what the map fits.
 const _fitMargin = 40.0;
 
+/// How the map looks during a trip: close, and tilted to show more ahead.
+const _tripZoom = 17.0;
+const _tripTilt = 45.0;
+
+/// The time between two positions, so that the map glides from one to the next.
+const _tripMoveTime = Duration(seconds: 1);
+
 /// How long the map takes to notice its new size, after a card opens below it.
 /// A move that starts before that ends in the wrong place.
 const _resizeTime = Duration(milliseconds: 100);
@@ -45,6 +52,16 @@ class MoveToFit extends MapMove {
 
   final List<GeoPoint> points;
   final double coveredTop;
+}
+
+/// Keeps the person in the middle during a trip, with the way ahead up.
+class MoveWithPerson extends MapMove {
+  MoveWithPerson(this.point, this.heading);
+
+  final GeoPoint point;
+
+  /// In degrees from north, or null when they stand still.
+  final double? heading;
 }
 
 /// Makes the map. Tests give their own, because the real one needs a phone or a
@@ -155,6 +172,10 @@ class _MapViewState extends State<MapView> {
   Future<void> _followMove() async {
     final move = widget.move;
     if (move == null) return;
+    if (move is MoveWithPerson) {
+      await _controller?.animateCamera(_cameraFor(move), duration: _tripMoveTime);
+      return;
+    }
     await Future<void>.delayed(_resizeTime);
     if (!mounted || move != widget.move) return;
     // The website's map can miss that its size changed, and then looks stretched.
@@ -174,6 +195,15 @@ class _MapViewState extends State<MapView> {
           right: _fitMargin,
           // The credit covers the bottom.
           bottom: _fitMargin * 1.5,
+        );
+      case MoveWithPerson():
+        return CameraUpdate.newCameraPosition(
+          CameraPosition(
+            target: _latLng(move.point),
+            zoom: _tripZoom,
+            tilt: _tripTilt,
+            bearing: move.heading ?? _controller?.cameraPosition?.bearing ?? 0,
+          ),
         );
     }
   }

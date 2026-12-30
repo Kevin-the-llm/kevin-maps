@@ -1,0 +1,239 @@
+import 'dart:async';
+
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:kevin_sign_in/kevin_sign_in.dart';
+import 'package:kevinmaps/data/demo_routes_api.dart';
+import 'package:kevinmaps/data/models.dart';
+import 'package:kevinmaps/data/routes_api.dart';
+import 'package:kevinmaps/data/trip_guide.dart';
+import 'package:kevinmaps/ui/map_view.dart';
+import 'package:kevinmaps/ui/trip_screen.dart';
+import 'package:kevinmaps/ui/turn_banner.dart';
+import 'package:material_ui/material_ui.dart';
+
+import 'fake_map.dart';
+
+const _here = GeoPoint(41.59, -93.61);
+const _dentist = TripEnd(name: 'Dentist', point: GeoPoint(41.6, -93.7));
+
+/// Remembers what the screen asked for. The test sends the updates.
+class FakeTripGuide implements TripGuide {
+  final sent = StreamController<TripUpdate>.broadcast();
+  final newRoutes = <TripRoute>[];
+  PlatformException? startProblem;
+  bool isMuted = false;
+  bool isStopped = false;
+
+  @override
+  Stream<TripUpdate> get updates => sent.stream;
+
+  @override
+  Future<void> start(TripRoute route) async {
+    final problem = startProblem;
+    if (problem != null) throw problem;
+  }
+
+  @override
+  Future<void> replaceRoute(TripRoute route) async => newRoutes.add(route);
+
+  @override
+  Future<void> setMuted(bool isMuted) async => this.isMuted = isMuted;
+
+  @override
+  Future<void> stop() async => isStopped = true;
+}
+
+/// Counts the questions, and answers like the demo or fails.
+class CountingRoutesApi implements RoutesApi {
+  CountingRoutesApi([this.problem]);
+
+  final Exception? problem;
+  int questions = 0;
+
+  @override
+  Future<List<TripRoute>> findRoutes(GeoPoint start, GeoPoint destination, TravelMode mode) async {
+    questions++;
+    final problem = this.problem;
+    if (problem != null) throw problem;
+    return const DemoRoutesApi().findRoutes(start, destination, mode);
+  }
+}
+
+TripUpdate _going({bool isOffRoute = false}) {
+  return TripUpdate(
+    phase: TripPhase.going,
+    position: _here,
+    heading: 90,
+    isOffRoute: isOffRoute,
+    metersToTurn: 80,
+    metersLeft: 13200,
+    timeLeft: const Duration(minutes: 17),
+    turn: const Turn(text: 'East 6th Street', type: 'TURN', direction: 'LEFT'),
+    turnAfter: const Turn(text: 'Grand Avenue', type: 'TURN', direction: 'RIGHT'),
+  );
+}
+
+Future<void> _openTrip(WidgetTester tester, FakeTripGuide guide, {RoutesApi? routesApi}) async {
+  addTearDown(guide.sent.close);
+  final routes = await const DemoRoutesApi().findRoutes(_here, _dentist.point, TravelMode.drive);
+  await tester.pumpWidget(const MaterialApp(home: Scaffold(body: Text('The map'))));
+  final navigator = tester.state<NavigatorState>(find.byType(Navigator));
+  unawaited(
+    navigator.push<void>(
+      MaterialPageRoute(
+        builder: (_) => TripScreen(
+          tripGuide: guide,
+          routesApi: routesApi ?? CountingRoutesApi(),
+          serverAddress: null,
+          route: routes.first,
+          destination: _dentist,
+          mode: TravelMode.drive,
+          buildMap: FakeMap.new,
+        ),
+      ),
+    ),
+  );
+  await tester.pumpAndSettle();
+}
+
+Future<void> _send(WidgetTester tester, FakeTripGuide guide, TripUpdate update) async {
+  guide.sent.add(update);
+  await tester.pump();
+  await tester.pump();
+}
+
+FakeMap _map(WidgetTester tester) => tester.widget<FakeMap>(find.byType(FakeMap));
+
+void main() {
+  test('reads an update as the phone writes it', () {
+    final update = TripUpdate.fromMap({
+      'phase': 'going',
+      'latitude': 41.59,
+      'longitude': -93.61,
+      'heading': null,
+      'isOffRoute': false,
+      'metersToTurn': 80.0,
+      'metersLeft': 13200.0,
+      'secondsLeft': 1020.4,
+      'turn': {'text': 'East 6th Street', 'type': 'TURN', 'direction': 'LEFT'},
+      'turnAfter': null,
+    });
+    expect(update.timeLeft, const Duration(minutes: 17));
+    expect(update.heading, isNull);
+    expect(update.turn?.direction, 'LEFT');
+    expect(update.turnAfter, isNull);
+    expect(TripUpdate.fromMap({'phase': 'stopped'}).position, isNull);
+  });
+
+  testWidgets('shows the next turn and what is left', (tester) async {
+    final guide = FakeTripGuide();
+    await _openTrip(tester, guide);
+    await _send(tester, guide, const TripUpdate(phase: TripPhase.stopped));
+    expect(find.text('Starting the trip'), findsOneWidget);
+
+    await _send(tester, guide, _going());
+    expect(find.text('250 ft'), findsOneWidget);
+    expect(find.text('East 6th Street'), findsOneWidget);
+    expect(find.text('Grand Avenue'), findsOneWidget);
+    expect(find.text('17 min, 8.2 mi'), findsOneWidget);
+    expect((_map(tester).move! as MoveWithPerson).heading, 90);
+
+    await tester.tap(find.byTooltip('Mute the voice'));
+    expect(guide.isMuted, isTrue);
+  });
+
+  testWidgets('a hand on the map stops following until asked again', (tester) async {
+    final guide = FakeTripGuide();
+    await _openTrip(tester, guide);
+    await _send(tester, guide, _going());
+    await tester.tap(find.byType(FakeMap));
+    await tester.pump();
+    final moveBefore = _map(tester).move;
+    await _send(tester, guide, _going());
+    expect(_map(tester).move, same(moveBefore));
+
+    await tester.tap(find.byTooltip('Follow me again'));
+    await tester.pump();
+    expect(_map(tester).move, isNot(same(moveBefore)));
+  });
+
+  testWidgets('off the route it gets a new one, and does not ask too often', (tester) async {
+    final guide = FakeTripGuide();
+    final api = CountingRoutesApi();
+    await _openTrip(tester, guide, routesApi: api);
+    await _send(tester, guide, _going(isOffRoute: true));
+    await _send(tester, guide, _going(isOffRoute: true));
+    expect(api.questions, 1);
+    expect(guide.newRoutes, hasLength(1));
+
+    await tester.pump(timeBetweenNewRoutes);
+    await _send(tester, guide, _going(isOffRoute: true));
+    expect(api.questions, 2);
+    await tester.pump(timeBetweenNewRoutes);
+  });
+
+  testWidgets('off the route without a connection it invents no turn', (tester) async {
+    final guide = FakeTripGuide();
+    await _openTrip(tester, guide, routesApi: CountingRoutesApi(const NotHome()));
+    await _send(tester, guide, _going(isOffRoute: true));
+    expect(find.textContaining('No connection, so no new route.'), findsOneWidget);
+    expect(find.byType(TurnBanner), findsNothing);
+    expect(guide.newRoutes, isEmpty);
+
+    await _send(tester, guide, _going());
+    expect(find.byType(TurnBanner), findsOneWidget);
+    await tester.pump(timeBetweenNewRoutes);
+  });
+
+  testWidgets('a login that ended does not end the trip', (tester) async {
+    final guide = FakeTripGuide();
+    await _openTrip(tester, guide, routesApi: CountingRoutesApi(const SignInAgain()));
+    await _send(tester, guide, _going(isOffRoute: true));
+    expect(find.byType(TripScreen), findsOneWidget);
+    expect(find.textContaining('Your login ended'), findsOneWidget);
+    await tester.pump(timeBetweenNewRoutes);
+  });
+
+  testWidgets('says when the person is there, and stays until they close it', (tester) async {
+    final guide = FakeTripGuide();
+    await _openTrip(tester, guide);
+    await _send(tester, guide, _going());
+    await _send(tester, guide, const TripUpdate(phase: TripPhase.arrived));
+    await _send(tester, guide, const TripUpdate(phase: TripPhase.stopped));
+    expect(guide.isStopped, isTrue);
+    expect(find.text('You have arrived'), findsOneWidget);
+    await tester.tap(find.text('Done'));
+    await tester.pumpAndSettle();
+    expect(find.text('The map'), findsOneWidget);
+  });
+
+  testWidgets('ending the trip in its notification closes the screen', (tester) async {
+    final guide = FakeTripGuide();
+    await _openTrip(tester, guide);
+    await _send(tester, guide, _going());
+    await _send(tester, guide, const TripUpdate(phase: TripPhase.stopped));
+    await tester.pumpAndSettle();
+    expect(find.byType(TripScreen), findsNothing);
+  });
+
+  testWidgets('the back gesture asks first', (tester) async {
+    final guide = FakeTripGuide();
+    await _openTrip(tester, guide);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text('End the trip?'), findsOneWidget);
+    await tester.tap(find.text('Go on'));
+    await tester.pumpAndSettle();
+    expect(find.byType(TripScreen), findsOneWidget);
+    expect(guide.isStopped, isFalse);
+  });
+
+  testWidgets('says why a trip cannot start', (tester) async {
+    final guide = FakeTripGuide()
+      ..startProblem = PlatformException(code: 'no_location', message: 'location is off');
+    await _openTrip(tester, guide);
+    expect(find.text("Can't start the trip: location is off."), findsOneWidget);
+    expect(find.byType(TripScreen), findsNothing);
+  });
+}

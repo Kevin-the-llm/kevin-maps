@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# Runs the QA test (app/integration_test/qa_test.dart) on a test phone: an
-# Android emulator that this script makes, starts and stops. Needs Flutter,
-# the Android SDK in ANDROID_HOME, and a machine with KVM (/dev/kvm).
+# Runs the QA test (app/integration_test/qa_test.dart), and then a trip with the
+# phone's own guide (trip_test.dart), on a test phone: an Android emulator that
+# this script makes, starts and stops. Needs Flutter, the Android SDK in
+# ANDROID_HOME, and a machine with KVM (/dev/kvm).
 #   scripts/qa-phone.sh
 set -euo pipefail
 
@@ -78,6 +79,23 @@ print_phone_log() {
     ActivityManager:I AndroidRuntime:E DEBUG:F flutter:I lowmemorykiller:I | tail -n 200 || true
 }
 
+# Puts the phone at the start of the route in short_route.dart, and lets the app
+# see it. Nobody is there to answer the app's own question.
+stand_at_the_start_of_the_trip() {
+  local latitude longitude
+  latitude=$(awk '/^const startLatitude/ { print $4 }' integration_test/short_route.dart)
+  longitude=$(awk '/^const startLongitude/ { print $4 }' integration_test/short_route.dart)
+  "$adb" -s "$phone_serial" emu geo fix "${longitude%;}" "${latitude%;}"
+  "$adb" -s "$phone_serial" install -g build/app/outputs/flutter-apk/app-debug.apk
+}
+
+run_test_on_phone() {
+  if ! flutter test "$1" --device-id "$phone_serial"; then
+    print_phone_log
+    exit 1
+  fi
+}
+
 main() {
   cd "$(dirname "$0")/.."
   if [ ! -f app/integration_test/qa_test.dart ]; then
@@ -95,10 +113,9 @@ main() {
 
   start_phone
   wait_until_phone_is_ready
-  if ! flutter test integration_test/qa_test.dart --device-id "$phone_serial"; then
-    print_phone_log
-    exit 1
-  fi
+  run_test_on_phone integration_test/qa_test.dart
+  stand_at_the_start_of_the_trip
+  run_test_on_phone integration_test/trip_test.dart
 }
 
 main "$@"

@@ -7,12 +7,14 @@ import '../data/maps_server.dart';
 import '../data/models.dart';
 import '../data/routes_api.dart';
 import '../data/search_api.dart';
+import '../data/trip_guide.dart';
 import 'close_for_sign_in.dart';
 import 'map_view.dart';
 import 'route_choice.dart';
 import 'search_screen.dart';
 import 'travel_mode_picker.dart';
 import 'trip_ends_card.dart';
+import 'trip_screen.dart';
 
 /// How much of the map's top the card with the two ends covers.
 const _coveredTop = 130.0;
@@ -27,6 +29,7 @@ class DirectionsScreen extends StatefulWidget {
     required this.start,
     required this.destination,
     required this.showsMyLocation,
+    this.tripGuide,
     required this.buildMap,
   });
 
@@ -38,6 +41,9 @@ class DirectionsScreen extends StatefulWidget {
   final TripEnd? start;
   final TripEnd destination;
   final bool showsMyLocation;
+
+  /// Null where the app can't guide a trip.
+  final TripGuide? tripGuide;
   final BuildMap buildMap;
 
   @override
@@ -147,6 +153,28 @@ class _DirectionsScreenState extends State<DirectionsScreen> {
     });
   }
 
+  /// A trip can only begin where the person is.
+  bool get _canStart {
+    final isHere = _start?.isMyLocation ?? false;
+    return isHere && widget.tripGuide != null && _routes.isNotEmpty;
+  }
+
+  void _startTrip() {
+    Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) => TripScreen(
+          tripGuide: widget.tripGuide!,
+          routesApi: widget.routesApi,
+          serverAddress: widget.serverAddress,
+          route: _routes[_chosenRoute],
+          destination: _destination!,
+          mode: _mode,
+          buildMap: widget.buildMap,
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -220,6 +248,13 @@ class _DirectionsScreenState extends State<DirectionsScreen> {
             onTap: () => setState(() => _chosenRoute = index),
           ),
         if (_routes.isNotEmpty) const Text('The times are without traffic.'),
+        if (_canStart)
+          FilledButton.icon(
+            onPressed: _startTrip,
+            style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(56)),
+            icon: const Icon(Icons.navigation),
+            label: const Text('Start', style: TextStyle(fontSize: 18)),
+          ),
       ],
     );
   }
