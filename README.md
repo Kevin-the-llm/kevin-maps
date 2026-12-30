@@ -31,12 +31,17 @@ Every setting is an environment variable.
 | `KEVINMAPS_OWNERS` | Whole email addresses allowed to use the app, comma-separated. Empty lets nobody in |
 | `KEVINMAPS_CA_FILE` | Optional: a CA file for LibreChat, if its certificate is not public |
 | `KEVINMAPS_SEARCH_FILE` | The search file, default `/data/search.sqlite`. A new one is used at the next search |
+| `KEVINMAPS_MAP_FILE` | The map file, default `/data/map.sqlite`. A new one is used at the next request |
 | `KEVINMAPS_LOG_KEY` | Optional: the key that hides ids in the logs, so they match across restarts |
 | `KEVINMAPS_HOST`, `KEVINMAPS_PORT` | Where the API listens, default `0.0.0.0` and 8080 |
 
 `GET /v1/health` needs no login. `POST /v1/search` takes `text`, `latitude` and
 `longitude`, and answers up to 10 results. The logs never hold a search, a place or a
 position.
+
+The map under `/v1/map/` needs no login either: its tiles, fonts and icons. The tiles are
+public OpenStreetMap data, and the map view can't renew a login that ends during a trip.
+So keep the server at home or behind your VPN.
 
 The web image passes sign-in calls at `/kevin/api/auth/` to Kevin's chat server:
 
@@ -69,6 +74,25 @@ With Overture's data of 2026-12-16 it finds 48.
 | Region | File | Build time | Memory for the build |
 | --- | --- | --- | --- |
 | Iowa and its six neighbors | 1.4 GB | 7 minutes | 3.7 GB |
+
+## The map file
+
+The map comes from [Protomaps](https://docs.protomaps.com/basemaps/downloads), which
+publishes one file of the whole planet a day. The
+[`pmtiles` program](https://docs.protomaps.com/pmtiles/cli) downloads only the region, and
+the build turns that into a SQLite file:
+
+```sh
+pmtiles extract https://build.protomaps.com/20261229.pmtiles cutout.pmtiles --region=region.geojson
+cd server
+python -m mapbuild.build_map --cutout ../cutout.pmtiles --output map.sqlite
+```
+
+| Region | Download | File | Time |
+| --- | --- | --- | --- |
+| Iowa and its six neighbors | 2.6 GB | 3.1 GB | 1 minute |
+
+Any map made from it has to credit OpenStreetMap.
 
 ## What a pull request goes through
 

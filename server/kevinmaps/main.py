@@ -9,6 +9,7 @@ from kevinmaps.api.server import Services, make_api_server
 from kevinmaps.logjson import log
 
 DEFAULT_SEARCH_FILE = "/data/search.sqlite"
+DEFAULT_MAP_FILE = "/data/map.sqlite"
 
 
 def make_auth(environment):
@@ -25,7 +26,8 @@ def make_services(environment):
     """Makes everything the calls use, from the environment's settings."""
     return Services(
         auth=make_auth(environment),
-        search_file=environment.get("KEVINMAPS_SEARCH_FILE") or DEFAULT_SEARCH_FILE)
+        search_file=environment.get("KEVINMAPS_SEARCH_FILE") or DEFAULT_SEARCH_FILE,
+        map_file=environment.get("KEVINMAPS_MAP_FILE") or DEFAULT_MAP_FILE)
 
 
 def main():
