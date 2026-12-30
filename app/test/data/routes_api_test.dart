@@ -5,6 +5,7 @@ import 'package:kevinmaps/data/http_routes_api.dart';
 import 'package:kevinmaps/data/maps_server.dart';
 import 'package:kevinmaps/data/models.dart';
 import 'package:kevinmaps/data/polyline.dart';
+import 'package:kevinmaps/data/road_news.dart';
 import 'package:kevinmaps/data/routes_api.dart';
 
 import 'fake_server.dart';
@@ -50,6 +51,30 @@ void main() {
             'legs': [_legTo(_ankeny, 'I 235 East, I 35 North'), _legTo(_destination, '')],
           },
         ],
+        'knows_events': true,
+        'avoided': [
+          {
+            'kind': 'closed',
+            'road': 'Union Rd',
+            'summary': 'Closed',
+            'latitude': 41.7,
+            'longitude': -93.6,
+            'km_ahead': 9,
+          },
+        ],
+        'events': [
+          [
+            {
+              'kind': 'roadwork',
+              'road': 'I-35',
+              'summary': 'Road Construction',
+              'latitude': 41.8,
+              'longitude': -93.6,
+              'km_ahead': 20.5,
+            },
+            {'kind': 'something new'},
+          ],
+        ],
       }),
     );
     final api = HttpRoutesApi(serverWith(http));
@@ -68,6 +93,10 @@ void main() {
     expect(routes.single.stops.first.latitude, _ankeny.latitude);
     expect(routes.single.stops.last.longitude, _destination.longitude);
     expect(routes.single.roads, 'I 235 East, I 35 North');
+    expect(routes.single.news.isKnown, isTrue);
+    expect(routes.single.news.avoided.single.road, 'Union Rd');
+    expect(routes.single.news.events.single.kind, RoadEventKind.roadwork);
+    expect(routes.single.news.events.single.kmAhead, 20.5);
   });
 
   test("no way there has the server's words", () async {

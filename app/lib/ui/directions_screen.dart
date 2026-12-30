@@ -11,6 +11,7 @@ import '../data/search_api.dart';
 import '../data/trip_guide.dart';
 import 'close_for_sign_in.dart';
 import 'map_view.dart';
+import 'road_news_words.dart';
 import 'route_choice.dart';
 import 'search_screen.dart';
 import 'travel_mode_picker.dart';
@@ -299,7 +300,7 @@ class _DirectionsScreenState extends State<DirectionsScreen> {
             isChosen: index == _chosenRoute,
             onTap: () => setState(() => _chosenRoute = index),
           ),
-        if (_routes.isNotEmpty) const Text('The times are without traffic.'),
+        if (_routes.isNotEmpty) Text(routesNoteText(_routes[_chosenRoute].news)),
         if (_canStart)
           FilledButton.icon(
             onPressed: _startTrip,

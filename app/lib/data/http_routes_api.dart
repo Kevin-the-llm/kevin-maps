@@ -1,5 +1,6 @@
 import 'maps_server.dart';
 import 'models.dart';
+import 'road_news.dart';
 import 'routes_api.dart';
 
 /// The real directions, on the maps server.
@@ -26,6 +27,9 @@ class HttpRoutesApi implements RoutesApi {
 
   List<TripRoute> _readRoutes(Map<String, Object?> answer) {
     final routes = answer['routes'] as List<Object?>;
-    return [for (final route in routes) TripRoute.fromJson(route as Map<String, Object?>)];
+    return [
+      for (final (index, route) in routes.indexed)
+        TripRoute.fromJson(route as Map<String, Object?>, news: RoadNews.fromAnswer(answer, index)),
+    ];
   }
 }
