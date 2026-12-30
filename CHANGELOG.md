@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.28.1](https://github.com/Kevin-the-llm/kevin-maps/compare/v0.28.0...v0.28.1) (2026-12-30)
+
+
+### Bug Fixes
+
+* find towns, and only gas stations for "gas" ([#67](https://github.com/Kevin-the-llm/kevin-maps/issues/67)) ([51bafab](https://github.com/Kevin-the-llm/kevin-maps/commit/51bafab99c105beef34b48ff5851705c034f0605))
+
 ## [0.28.0](https://github.com/Kevin-the-llm/kevin-maps/compare/v0.27.0...v0.28.0) (2026-12-30)
 
 
