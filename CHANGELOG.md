@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.23.0](https://github.com/Kevin-the-llm/kevin-maps/compare/v0.22.0...v0.23.0) (2026-12-30)
+
+
+### Features
+
+* look up opening hours that the map lacks ([#48](https://github.com/Kevin-the-llm/kevin-maps/issues/48)) ([0f5a7d1](https://github.com/Kevin-the-llm/kevin-maps/commit/0f5a7d10f904c4ddd0fd704fea4031db67268634))
+
 ## [0.22.0](https://github.com/Kevin-the-llm/kevin-maps/compare/v0.21.0...v0.22.0) (2026-12-30)
 
 
