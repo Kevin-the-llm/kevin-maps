@@ -27,7 +27,7 @@ class RouteChoice extends StatelessWidget {
         side: BorderSide(color: isChosen ? colors.primary : colors.outlineVariant, width: 2),
       ),
       title: Text(
-        durationText(route.duration),
+        durationText(route.durationNow),
         style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800),
       ),
       subtitle: _buildDetails(colors),

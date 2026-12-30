@@ -49,7 +49,7 @@ class TravelModePicker extends StatelessWidget {
     final answer = answers[mode];
     if (answer == null) return '…';
     if (answer.routes.isEmpty) return '–';
-    return durationText(answer.routes.first.duration);
+    return durationText(answer.routes.first.durationNow);
   }
 
   IconData _iconOf(TravelMode mode) {

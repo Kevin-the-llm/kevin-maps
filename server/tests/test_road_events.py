@@ -8,6 +8,7 @@ import unittest
 
 from kevinmaps.polyline import decode_polyline
 from kevinmaps.routes import NoRoute, route_question
+from kevinmaps.search.along import km_between
 from kevinmaps.traffic.client import RoadNews
 from kevinmaps.traffic.events import CLOSED, CRASH, LANE_CLOSED, NOT_ADVISED, ROADWORK, WINTER, RoadEvent, event_json
 from kevinmaps.traffic.iowa import LINES_URL, WINTER_URL, FeedDown, fetch_events, kind_of
@@ -40,14 +41,19 @@ def encode_line(points):
     return text
 
 
-def make_step(points, name="", ref=""):
-    """Makes a step on one road."""
-    return {"name": name, "ref": ref, "geometry": encode_line(points)}
+def make_step(points, name="", ref="", kmh=None):
+    """Makes a step on one road, and with a speed also how long it takes."""
+    step = {"name": name, "ref": ref, "geometry": encode_line(points)}
+    if kmh:
+        meters = sum(km_between(*start, *end) for start, end in zip(points, points[1:])) * 1000
+        step |= {"distance": meters, "duration": meters / kmh * 3.6}
+    return step
 
 
 def make_route(*steps):
     """Makes a route with one leg."""
-    return {"legs": [{"steps": list(steps)}]}
+    duration = sum(step.get("duration", 0) for step in steps)
+    return {"duration": duration, "legs": [{"steps": list(steps)}]}
 
 
 def make_event(road, position, direction="", kind=CLOSED):
@@ -214,7 +220,7 @@ class OpenRoutesTest(unittest.TestCase):
 
     def find(self, routes, *events):
         """Finds the routes from home to work."""
-        return find_open_routes(routes, [HOME, WORK], "drive", list(events))
+        return find_open_routes(routes, [HOME, WORK], "drive", list(events), [])
 
     def test_goes_around_a_closure(self):
         routes = FakeRoutes([self.closed_way], [self.open_way])

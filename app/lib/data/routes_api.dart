@@ -67,7 +67,11 @@ class TripRoute {
     return GeoPoint(location[1].toDouble(), location[0].toDouble());
   }
 
+  /// How long it takes without traffic.
   final Duration duration;
+
+  /// How long it takes in the traffic that the sensors see now.
+  Duration get durationNow => duration + news.addedTime;
   final double distanceKm;
 
   /// The main roads, like "I 235 East, I 35 North". Can be empty.
@@ -102,7 +106,7 @@ class TripRoute {
     );
   }
 
-  /// Closures, crashes and roadwork on the way.
+  /// Closures, crashes, roadwork and slow traffic on the way.
   final RoadNews news;
 }
 

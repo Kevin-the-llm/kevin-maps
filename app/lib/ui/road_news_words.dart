@@ -6,6 +6,7 @@ const _kindWords = {
   RoadEventKind.crash: 'Crash on',
   RoadEventKind.winter: 'Snow, ice or frost on',
   RoadEventKind.lane: 'Lane closed on',
+  RoadEventKind.slow: 'Slow traffic on',
   RoadEventKind.roadwork: 'Roadwork on',
 };
 
@@ -34,7 +35,8 @@ String? roadEventsText(List<RoadEvent> events) {
 String routesNoteText(RoadNews news) {
   // Short, so that the Start button below stays in sight.
   if (!news.isKnown) return 'Without traffic and closures.';
-  const source = 'Without traffic. Closures from the Iowa DOT.';
+  final traffic = news.knowsTraffic ? 'Traffic only on Iowa’s freeways.' : 'Without traffic.';
+  final source = '$traffic Closures from the Iowa DOT.';
   if (news.avoided.isEmpty) return source;
   final roads = joinedNames([for (final closure in news.avoided) closure.road]);
   return 'Goes around closed roads: $roads. $source';

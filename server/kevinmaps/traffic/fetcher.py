@@ -1,4 +1,4 @@
-"""Downloads the road events on a schedule, and hands them to the API.
+"""Downloads the road events and speeds on a schedule, and hands them to the API.
 
 python -m kevinmaps.traffic.fetcher
 
@@ -18,6 +18,7 @@ from kevinmaps.logjson import log
 from kevinmaps.traffic.events import event_json
 from kevinmaps.traffic.iowa import FeedDown, fetch_events
 from kevinmaps.traffic.neighbors import fetch_neighbor_events
+from kevinmaps.traffic.sensors import fetch_speeds, speed_json
 
 SECONDS_BETWEEN_FETCHES = 5 * 60
 
@@ -26,7 +27,7 @@ class NewestEvents:
     """The last events that were downloaded, ready to send."""
 
     def __init__(self):
-        self.answer = json.dumps({"fetched_at": None, "events": []}).encode()
+        self.answer = json.dumps({"fetched_at": None, "events": [], "speeds": []}).encode()
 
     def fetch(self, open_url):
         """Downloads the events. Keeps the old ones when that fails."""
@@ -35,7 +36,12 @@ class NewestEvents:
         except FeedDown:
             return
         events.extend(fetch_neighbor_events(open_url))
-        body = {"fetched_at": time.time(), "events": [event_json(event) for event in events]}
+        now = time.time()
+        speeds = fetch_speeds(open_url, now)
+        body = {
+            "fetched_at": now,
+            "events": [event_json(event) for event in events],
+            "speeds": [speed_json(speed) for speed in speeds]}
         self.answer = json.dumps(body).encode()
 
 

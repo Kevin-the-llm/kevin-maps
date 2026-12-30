@@ -7,6 +7,7 @@ enum RoadEventKind {
   crash('crash'),
   winter('winter'),
   lane('lane'),
+  slow('slow'),
   roadwork('roadwork');
 
   const RoadEventKind(this.serverName);
@@ -24,7 +25,7 @@ enum RoadEventKind {
   }
 }
 
-/// A closure, a crash, roadwork or a winter road on a route.
+/// A closure, a crash, roadwork, slow traffic or a winter road on a route.
 class RoadEvent {
   const RoadEvent({
     this.id = '',
@@ -33,6 +34,7 @@ class RoadEvent {
     required this.summary,
     required this.point,
     required this.kmAhead,
+    this.addedTime = Duration.zero,
   });
 
   /// Returns null for a kind that only a newer app knows.
@@ -47,6 +49,7 @@ class RoadEvent {
       summary: json['summary'] as String,
       point: GeoPoint((json['latitude'] as num).toDouble(), (json['longitude'] as num).toDouble()),
       kmAhead: (json['km_ahead'] as num).toDouble(),
+      addedTime: Duration(seconds: json['added_seconds'] as int? ?? 0),
     );
   }
 
@@ -60,11 +63,19 @@ class RoadEvent {
   final String summary;
   final GeoPoint point;
   final double kmAhead;
+
+  /// How much longer the trip takes because of it, as far as anybody knows.
+  final Duration addedTime;
 }
 
 /// What the state's road news say about a route.
 class RoadNews {
-  const RoadNews({this.isKnown = false, this.events = const [], this.avoided = const []});
+  const RoadNews({
+    this.isKnown = false,
+    this.knowsTraffic = false,
+    this.events = const [],
+    this.avoided = const [],
+  });
 
   /// Reads the news for the route at [index] of the server's answer.
   factory RoadNews.fromAnswer(Map<String, Object?> answer, int index) {
@@ -73,6 +84,7 @@ class RoadNews {
     final eventsOfRoutes = answer['events'] as List<Object?>;
     return RoadNews(
       isKnown: true,
+      knowsTraffic: answer['knows_traffic'] == true,
       events: _readEvents(eventsOfRoutes[index]),
       avoided: _readEvents(answer['avoided']),
     );
@@ -80,7 +92,11 @@ class RoadNews {
 
   /// Reads the news for a route that somebody already drives.
   factory RoadNews.ofDrivenRoute(Map<String, Object?> answer) {
-    return RoadNews(isKnown: answer['knows_events'] == true, events: _readEvents(answer['events']));
+    return RoadNews(
+      isKnown: answer['knows_events'] == true,
+      knowsTraffic: answer['knows_traffic'] == true,
+      events: _readEvents(answer['events']),
+    );
   }
 
   static List<RoadEvent> _readEvents(Object? list) {
@@ -93,11 +109,23 @@ class RoadNews {
   /// False when nobody knows if roads are closed now.
   final bool isKnown;
 
+  /// False when nobody knows how fast cars go now.
+  final bool knowsTraffic;
+
   /// In the order the trip comes to them.
   final List<RoadEvent> events;
 
   /// The closures that the route goes around.
   final List<RoadEvent> avoided;
+
+  /// How much longer the trip takes in the traffic of now.
+  Duration get addedTime {
+    var addedTime = Duration.zero;
+    for (final event in events) {
+      addedTime += event.addedTime;
+    }
+    return addedTime;
+  }
 
   /// Whether [event] is on the route.
   bool has(RoadEvent event) => events.any((other) => other.id == event.id);

@@ -36,7 +36,13 @@ class HttpRoutesApi implements RoutesApi {
 
   /// Leaves out the turns and spoken words, which are most of a route.
   Map<String, Object?> _roadAndLine(Map<String, Object?> step) {
-    return {'name': step['name'] ?? '', 'ref': step['ref'] ?? '', 'geometry': step['geometry']};
+    return {
+      'name': step['name'] ?? '',
+      'ref': step['ref'] ?? '',
+      'geometry': step['geometry'],
+      'distance': step['distance'] ?? 0,
+      'duration': step['duration'] ?? 0,
+    };
   }
 
   List<TripRoute> _readRoutes(Map<String, Object?> answer) {
