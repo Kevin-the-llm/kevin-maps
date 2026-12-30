@@ -35,6 +35,7 @@ class RoadEvent {
     required this.point,
     required this.kmAhead,
     this.addedTime = Duration.zero,
+    this.kmLong = 0,
   });
 
   /// Returns null for a kind that only a newer app knows.
@@ -50,6 +51,7 @@ class RoadEvent {
       point: GeoPoint((json['latitude'] as num).toDouble(), (json['longitude'] as num).toDouble()),
       kmAhead: (json['km_ahead'] as num).toDouble(),
       addedTime: Duration(seconds: json['added_seconds'] as int? ?? 0),
+      kmLong: (json['km_long'] as num? ?? 0).toDouble(),
     );
   }
 
@@ -66,6 +68,9 @@ class RoadEvent {
 
   /// How much longer the trip takes because of it, as far as anybody knows.
   final Duration addedTime;
+
+  /// How far a traffic jam goes on. Zero for other events and older servers.
+  final double kmLong;
 }
 
 /// What the state's road news say about a route.

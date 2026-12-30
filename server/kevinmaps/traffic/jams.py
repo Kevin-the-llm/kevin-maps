@@ -23,7 +23,8 @@ class SensorOnRoute:
     speed: RoadSpeed
     spot_number: int
     usual_kmh: float | None
-    km: float
+    km_before: float
+    km_after: float
 
     def is_slow(self):
         """Says whether cars are much slower than the route expects."""
@@ -31,7 +32,8 @@ class SensorOnRoute:
 
     def added_seconds(self):
         """Works out how much longer the road takes at the speed of now."""
-        return (self.km / self.speed.kmh - self.km / self.usual_kmh) * 3600
+        km = self.km_before + self.km_after
+        return (km / self.speed.kmh - km / self.usual_kmh) * 3600
 
 
 def find_passed(spots, speeds):
@@ -65,8 +67,9 @@ def sensors_on(spots, speeds):
         km_after = spots[-1].km_ahead - km_ahead
         if index < len(passed) - 1:
             km_after = (spots[passed[index + 1][0]].km_ahead - km_ahead) / 2
-        km = min(km_before, MOST_KM_FROM_SENSOR) + min(km_after, MOST_KM_FROM_SENSOR)
-        sensors.append(SensorOnRoute(speed, number, spots[number].kmh, km))
+        km_before = min(km_before, MOST_KM_FROM_SENSOR)
+        km_after = min(km_after, MOST_KM_FROM_SENSOR)
+        sensors.append(SensorOnRoute(speed, number, spots[number].kmh, km_before, km_after))
     return sensors
 
 
@@ -80,7 +83,10 @@ def make_jam(sensors, spots):
         summary=f"Cars go about {mph} mph", positions=(first.speed.position,))
     numbers = tuple(sensor.spot_number for sensor in sensors)
     added_seconds = sum(sensor.added_seconds() for sensor in sensors)
-    return EventOnRoute(event, numbers, spots[numbers[0]], added_seconds)
+    first_spot = spots[numbers[0]]
+    last_spot = spots[numbers[-1]]
+    km_long = last_spot.km_ahead - first_spot.km_ahead + sensors[-1].km_after
+    return EventOnRoute(event, numbers, first_spot, added_seconds, km_long)
 
 
 def find_jams(spots, speeds):

@@ -256,7 +256,7 @@ class ApiTest(unittest.TestCase):
         self.assertEqual(body["events"], [[{
             "id": "IA-1", "kind": "roadwork", "road": "Elm St", "summary": "Road Construction",
             "latitude": position[0], "longitude": position[1], "km_ahead": 0.0,
-            "added_seconds": 0}]])
+            "added_seconds": 0, "km_long": 0}]])
         self.assertFalse(body["knows_traffic"])
 
     def test_tells_what_happens_on_the_route_somebody_drives(self):

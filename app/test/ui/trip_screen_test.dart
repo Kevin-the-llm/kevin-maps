@@ -391,6 +391,26 @@ void main() {
     await tester.pump(timeBetweenNewRoutes);
   });
 
+  testWidgets('a traffic jam ahead makes the arrival later', (tester) async {
+    final guide = FakeTripGuide();
+    const jam = RoadEvent(
+      id: 'slow-1',
+      kind: RoadEventKind.slow,
+      road: 'I-235',
+      summary: '',
+      point: _here,
+      kmAhead: 3,
+      addedTime: Duration(minutes: 8),
+      kmLong: 2,
+    );
+    await _openTrip(tester, guide, routesApi: NewsRoutesApi([jam]));
+    await _send(tester, guide, _going());
+    expect(find.textContaining('17 min, '), findsOneWidget);
+    await tester.pump(timeBetweenRoadNews);
+    await tester.pump();
+    expect(find.textContaining('25 min, '), findsOneWidget);
+  });
+
   testWidgets('off the route without a connection it invents no turn', (tester) async {
     final guide = FakeTripGuide();
     await _openTrip(tester, guide, routesApi: CountingRoutesApi(const NotHome()));

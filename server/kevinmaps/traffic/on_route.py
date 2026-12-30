@@ -48,6 +48,8 @@ class EventOnRoute:
     first_spot: Spot
     # How much longer the trip takes because of it, as far as anybody knows.
     added_seconds: float = 0
+    # How far it goes on after the first spot, for traffic jams only.
+    km_long: float = 0
 
 
 def road_words(name):
