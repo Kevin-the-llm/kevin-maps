@@ -39,6 +39,11 @@ def check_route(route, events):
     return CheckedRoute(route, spots, events_on(spots, events))
 
 
+def without_closures(checked):
+    """Returns the routes that use no closed road."""
+    return [route for route in checked if not route.closures()]
+
+
 def ask_around(routes, stops, mode, avoid):
     """Asks for routes around closed roads. Returns None when there are none."""
     try:
@@ -54,6 +59,7 @@ def find_open_routes(routes, stops, mode, events):
     Only a road that a route really uses is avoided, and the new route is checked
     again. When every way is closed, the routes come with their closures."""
     checked = [check_route(route, events) for route in routes.find(stops, mode)]
+    open_routes = without_closures(checked)
     avoid = []
     met_closures = {}
     for _question in range(MOST_QUESTIONS - 1):
@@ -67,8 +73,9 @@ def find_open_routes(routes, stops, mode, events):
         if found is None:
             break
         checked = [check_route(route, events) for route in found]
-    open_ones = [route for route in checked if not route.closures()]
-    shown = open_ones or checked
+        # A later answer can be worse, and an open route is never given up for it.
+        open_routes = without_closures(checked) or open_routes
+    shown = open_routes or checked
     still_met = {found.event.id for route in shown for found in route.closures()}
     avoided = [closure for event_id, closure in met_closures.items() if event_id not in still_met]
     return OpenRoutes(shown, avoided)

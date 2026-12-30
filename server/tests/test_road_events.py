@@ -188,6 +188,12 @@ class OpenRoutesTest(unittest.TestCase):
         self.assertEqual([checked.route for checked in found.routes], [self.open_way])
         self.assertEqual(found.avoided, [])
 
+    def test_keeps_an_open_way_when_later_answers_are_worse(self):
+        routes = FakeRoutes([self.closed_way, self.open_way], *[[self.closed_way]] * 3)
+        found = self.find(routes, self.closure)
+        self.assertEqual([checked.route for checked in found.routes], [self.open_way])
+        self.assertEqual([closure.event for closure in found.avoided], [self.closure])
+
     def test_says_so_when_there_is_no_way_around(self):
         found = self.find(FakeRoutes([self.closed_way], NoRoute()), self.closure)
         self.assertEqual(found.routes[0].closures()[0].event, self.closure)
