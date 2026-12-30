@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.18.0](https://github.com/Kevin-the-llm/kevin-maps/compare/v0.17.0...v0.18.0) (2026-12-30)
+
+
+### Features
+
+* say a sentence to Kevin on the phone ([#38](https://github.com/Kevin-the-llm/kevin-maps/issues/38)) ([972d9b4](https://github.com/Kevin-the-llm/kevin-maps/commit/972d9b42adc352a1db5ab8f4db22f2fd8532a23d))
+
 ## [0.17.0](https://github.com/Kevin-the-llm/kevin-maps/compare/v0.16.0...v0.17.0) (2026-12-30)
 
 
