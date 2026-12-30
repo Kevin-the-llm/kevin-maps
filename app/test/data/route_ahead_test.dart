@@ -3,6 +3,15 @@ import 'package:kevinmaps/data/models.dart';
 import 'package:kevinmaps/data/route_ahead.dart';
 
 void main() {
+  test('knows what is on the rest of a route', () {
+    const route = [GeoPoint(41, -93.6), GeoPoint(41.1, -93.6), GeoPoint(41.1, -93.5)];
+    const metersLeft = 15000.0;
+    expect(isAheadOnRoute(route, metersLeft, const GeoPoint(41.1002, -93.55), 60), isTrue);
+    expect(isAheadOnRoute(route, metersLeft, const GeoPoint(41.102, -93.55), 60), isFalse);
+    // Less than the last part of the way is left, so the first part is behind.
+    expect(isAheadOnRoute(route, 8000, const GeoPoint(41.05, -93.6), 60), isFalse);
+  });
+
   test('the rest of a route starts at the person', () {
     // About 1.1 km between the points.
     final route = [for (var step = 0; step <= 10; step++) GeoPoint(41.5 + step / 100, -93.6)];

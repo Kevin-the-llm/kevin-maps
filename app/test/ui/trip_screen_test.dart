@@ -7,10 +7,12 @@ import 'package:kevinmaps/data/demo_routes_api.dart';
 import 'package:kevinmaps/data/demo_search_api.dart';
 import 'package:kevinmaps/data/models.dart';
 import 'package:kevinmaps/data/places_on_trip.dart';
+import 'package:kevinmaps/data/road_news.dart';
 import 'package:kevinmaps/data/routes_api.dart';
 import 'package:kevinmaps/data/search_api.dart';
 import 'package:kevinmaps/data/trip_guide.dart';
 import 'package:kevinmaps/ui/map_view.dart';
+import 'package:kevinmaps/ui/road_event_sign.dart';
 import 'package:kevinmaps/ui/trip_screen.dart';
 import 'package:kevinmaps/ui/turn_banner.dart';
 import 'package:material_ui/material_ui.dart';
@@ -71,6 +73,37 @@ class CountingRoutesApi implements RoutesApi {
     final problem = this.problem;
     if (problem != null) throw problem;
     return const DemoRoutesApi().findRoutes(start, destination, mode);
+  }
+}
+
+RoadEvent _eventAt(RoadEventKind kind, String road, GeoPoint point) {
+  return RoadEvent(kind: kind, road: road, summary: '', point: point, kmAhead: 3);
+}
+
+/// Answers with one route that has these news.
+class NewsRoutesApi implements RoutesApi {
+  NewsRoutesApi(this.news);
+
+  final RoadNews news;
+  int questions = 0;
+
+  @override
+  Future<List<TripRoute>> findRoutes(
+    GeoPoint start,
+    GeoPoint destination,
+    _, {
+    List<GeoPoint> via = const [],
+  }) async {
+    questions++;
+    return [
+      TripRoute(
+        duration: const Duration(minutes: 9),
+        distanceKm: 13.2,
+        roads: 'Oak Street',
+        points: [start, destination],
+        news: news,
+      ),
+    ];
   }
 }
 
@@ -189,6 +222,34 @@ void main() {
     await _send(tester, guide, _going(isOffRoute: true));
     expect(_map(tester).routes, isNot(same(drawnRoutes)));
     await tester.pump(timeBetweenNewRoutes);
+  });
+
+  testWidgets('goes around a road that closed during the trip', (tester) async {
+    final guide = FakeTripGuide();
+    // On the demo's way, which goes north first.
+    final closure = _eventAt(RoadEventKind.closed, 'US 63', const GeoPoint(41.595, -93.61));
+    final api = NewsRoutesApi(RoadNews(isKnown: true, avoided: [closure]));
+    await _openTrip(tester, guide, routesApi: api);
+    await _send(tester, guide, _going());
+    await tester.pump(timeBetweenRoadNews);
+    await tester.pumpAndSettle();
+    expect(guide.newRoutes.single.roads, 'Oak Street');
+    expect(find.text('US 63 is closed ahead. This way goes around it.'), findsOneWidget);
+  });
+
+  testWidgets('shows what newly happens on the way, and nothing beside it', (tester) async {
+    final guide = FakeTripGuide();
+    final crash = _eventAt(RoadEventKind.crash, 'I-29', const GeoPoint(41.595, -93.61));
+    final besides = _eventAt(RoadEventKind.lane, 'US 65', const GeoPoint(41.595, -93.65));
+    final closedElsewhere = _eventAt(RoadEventKind.closed, 'IA 5', const GeoPoint(41.5, -93.65));
+    final news = RoadNews(isKnown: true, events: [besides, crash], avoided: [closedElsewhere]);
+    await _openTrip(tester, guide, routesApi: NewsRoutesApi(news));
+    await _send(tester, guide, _going());
+    expect(find.byType(RoadEventSign), findsNothing);
+    await tester.pump(timeBetweenRoadNews);
+    await tester.pumpAndSettle();
+    expect(guide.newRoutes, isEmpty);
+    expect(find.text('Crash on I-29, 1.9 mi'), findsOneWidget);
   });
 
   testWidgets('a hand on the map stops following until asked again', (tester) async {

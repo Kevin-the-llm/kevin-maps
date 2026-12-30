@@ -8,7 +8,8 @@ server works out every search and every route, so no company learns where you go
 can search for places and addresses around the middle of the map, and see one of them on it,
 with buttons to call it, open its website or share it. Directions show up to three ways to
 get there by car, on foot or by bike, without traffic yet. In Iowa they go around closed
-roads, and show crashes and roadwork on the way. On Android, a trip from where you
+roads, and show crashes and roadwork on the way. During a trip, the app looks again every five
+minutes. On Android, a trip from where you
 are can guide you: it shows and says each turn, and finds a new route when you leave the old
 one. Without a connection it follows the route on your phone and finds no new one.
 The map along the route is on your phone too, until the trip ends, and so are the gas

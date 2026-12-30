@@ -11,13 +11,21 @@ import '../data/route_ahead.dart';
 import '../data/routes_api.dart';
 import '../data/search_api.dart';
 import '../data/trip_guide.dart';
+import '../data/trip_news.dart';
 import 'along_route_panel.dart';
 import 'map_view.dart';
+import 'road_event_sign.dart';
 import 'trip_bar.dart';
 import 'turn_banner.dart';
 
 /// How long the app waits before it asks for a new route again.
 const timeBetweenNewRoutes = Duration(seconds: 10);
+
+/// How often the app looks for new closures and crashes on the way.
+const timeBetweenRoadNews = Duration(minutes: 5);
+
+/// Closer than this, the driver sees what happens on the road ahead.
+const _eventShownMeters = 8000.0;
 
 /// How much of the map's top the turn banner covers.
 const _coveredTop = 180.0;
@@ -83,6 +91,10 @@ class _TripScreenState extends State<TripScreen> {
   /// For a search without a connection.
   PlacesOnTrip? _placesOnTrip;
 
+  /// What happens on the route.
+  late TripNews _news = TripNews.ofRoute(widget.route);
+  late final Timer _newsTimer;
+
   /// What the search along the route found.
   List<GeoPoint> _choices = const [];
 
@@ -94,12 +106,14 @@ class _TripScreenState extends State<TripScreen> {
     super.initState();
     _loadPlacesOnTrip();
     _subscription = widget.tripGuide.updates.listen(_tripChanged);
+    _newsTimer = Timer.periodic(timeBetweenRoadNews, (_) => unawaited(_refreshNews()));
     unawaited(_start());
   }
 
   @override
   void dispose() {
     _newRoutePause?.cancel();
+    _newsTimer.cancel();
     _placesOnTrip?.cancel();
     unawaited(_subscription.cancel());
     unawaited(widget.tripGuide.stop());
@@ -192,6 +206,7 @@ class _TripScreenState extends State<TripScreen> {
       if (mounted) {
         setState(() {
           _routes = [routes.first];
+          _news = TripNews.ofRoute(routes.first);
           _stops = stops;
         });
         _loadPlacesOnTrip();
@@ -206,6 +221,47 @@ class _TripScreenState extends State<TripScreen> {
       return refusal.message;
     } on PlatformException {
       return 'The new route could not be read.';
+    }
+  }
+
+  /// Looks for new closures and crashes, and goes around a new closure.
+  Future<void> _refreshNews() async {
+    final update = _update;
+    // Off the route, a new one is on its way with its own news.
+    if (update == null || update.phase != TripPhase.going || update.isOffRoute) return;
+    final route = _routes.single.points;
+    final fresh = await _askFreshRoute(update.position!);
+    // The route can have changed in the meantime.
+    if (!mounted || route != _routes.single.points) return;
+    if (fresh == null || !fresh.news.isKnown) return;
+    final closure = newClosureAhead(fresh, route, update.metersLeft);
+    if (closure == null) {
+      setState(() => _news = TripNews.newer(fresh, route, update.metersLeft));
+      return;
+    }
+    final problem = await _changeRoute((stops) => stops);
+    if (problem != null || !mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('${closure.road} is closed ahead. This way goes around it.')),
+    );
+  }
+
+  /// Returns the best route from here, or null when nobody can tell it now.
+  Future<TripRoute?> _askFreshRoute(GeoPoint position) async {
+    try {
+      final routes = await widget.routesApi.findRoutes(
+        position,
+        widget.destination.point,
+        widget.mode,
+        via: [for (final stop in _stops) stop.point],
+      );
+      return routes.first;
+    } on NotHome {
+      return null;
+    } on SignInAgain {
+      return null;
+    } on ServerRefused {
+      return null;
     }
   }
 
@@ -371,8 +427,20 @@ class _TripScreenState extends State<TripScreen> {
         padding: const EdgeInsets.all(12),
         child: update.isOffRoute
             ? _OffRouteSign(noNewRoute: _noNewRoute)
-            : TurnBanner(update: update),
+            : _buildTurnAndEvent(update),
       ),
+    );
+  }
+
+  Widget _buildTurnAndEvent(TripUpdate update) {
+    final next = _news.next(update.metersLeft, withinMeters: _eventShownMeters);
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      spacing: 8,
+      children: [
+        TurnBanner(update: update),
+        if (next != null) RoadEventSign(event: next.$1, metersAhead: next.$2),
+      ],
     );
   }
 
