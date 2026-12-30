@@ -4,6 +4,9 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Color
 import android.location.Location
+import org.maplibre.android.camera.CameraPosition
+import org.maplibre.android.camera.CameraUpdateFactory
+import org.maplibre.android.geometry.LatLng
 import org.maplibre.android.location.LocationComponentActivationOptions
 import org.maplibre.android.location.LocationComponentOptions
 import org.maplibre.android.location.modes.CameraMode
@@ -47,12 +50,13 @@ class TripDrawing(
         style.addLayer(routeLayer("trip-route-edge", width = 11f, colors.edge))
         style.addLayer(routeLayer("trip-route-line", width = 7f, colors.route))
         style.addLayer(destinationLayer())
-        startFollowing()
+        showPerson()
     }
 
     fun show(trip: MapTrip) {
         if (trip.route != drawnRoute) drawRoute(trip.route)
         map.locationComponent.forceLocationUpdate(androidLocation(trip.location))
+        if (map.locationComponent.cameraMode == CameraMode.NONE) startFollowing(trip.location)
     }
 
     private fun drawRoute(route: List<GeographicCoordinate>) {
@@ -78,7 +82,7 @@ class TripDrawing(
 
     // The trip gives the location, so the map asks Android for nothing.
     @SuppressLint("MissingPermission")
-    private fun startFollowing() {
+    private fun showPerson() {
         val look = LocationComponentOptions.builder(context).accuracyAlpha(0f).build()
         val options = LocationComponentActivationOptions.builder(context, style)
             .locationComponentOptions(look)
@@ -88,7 +92,18 @@ class TripDrawing(
         person.activateLocationComponent(options)
         person.isLocationComponentEnabled = true
         person.renderMode = RenderMode.GPS
-        person.setCameraMode(CameraMode.TRACKING_GPS, 0, TRIP_ZOOM, null, TRIP_TILT, null)
+        person.cameraMode = CameraMode.NONE
+    }
+
+    /** Goes close first, because following a person only moves the map and never zooms. */
+    private fun startFollowing(location: UserLocation) {
+        val place = CameraPosition.Builder()
+            .target(LatLng(location.coordinates.lat, location.coordinates.lng))
+            .zoom(TRIP_ZOOM)
+            .tilt(TRIP_TILT)
+            .build()
+        map.moveCamera(CameraUpdateFactory.newCameraPosition(place))
+        map.locationComponent.cameraMode = CameraMode.TRACKING_GPS
     }
 
     private fun androidLocation(location: UserLocation) = Location("trip").apply {
