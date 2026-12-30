@@ -7,6 +7,7 @@ import os
 
 from kevinmaps.api.calendar_calls import post_calendar_places
 from kevinmaps.api.errors import bad_request, no_map_yet, no_route, not_found, routes_down
+from kevinmaps.api.hours_calls import post_place_hours
 from kevinmaps.api.kevin_calls import post_ask, post_hear
 from kevinmaps.api.place_calls import get_places, post_clear_recent, post_recent, post_remove_saved, post_saved
 from kevinmaps.api.routing import compile_routes
@@ -292,6 +293,7 @@ ROUTES = compile_routes([
     ("POST", "/v1/kevin/ask", post_ask, True),
     ("POST", "/v1/kevin/hear", post_hear, True),
     ("POST", "/v1/calendar/places", post_calendar_places, True),
+    ("POST", "/v1/places/hours", post_place_hours, True),
     ("GET", "/v1/map/tiles/{zoom}/{x}/{y}", get_tile, False),
     ("GET", "/v1/map/fonts/{font}/{letters}.pbf", get_letters, False),
     ("GET", "/v1/map/sprites/{name}", get_sprite, False),

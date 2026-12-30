@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../data/kevin_api.dart';
 import '../data/models.dart';
+import 'hours_lookup.dart';
 import 'opening_words.dart';
 import 'place_buttons.dart';
 
@@ -9,12 +11,14 @@ class PlaceCard extends StatelessWidget {
   const PlaceCard({
     super.key,
     required this.place,
+    required this.kevinApi,
     required this.onDirections,
     required this.onSave,
     required this.onClose,
   });
 
   final FoundPlace place;
+  final KevinApi kevinApi;
   final VoidCallback onDirections;
   final VoidCallback onSave;
   final VoidCallback onClose;
@@ -45,6 +49,14 @@ class PlaceCard extends StatelessWidget {
                     if (hours != null)
                       Text(openingText(context, hours, DateTime.now()), style: quietStyle),
                     if (place.whereText.isNotEmpty) Text(place.whereText, style: quietStyle),
+                    if (hours == null && !place.isAddress)
+                      HoursLookup(
+                        // Another place starts without the last one's answer.
+                        key: ObjectKey(place),
+                        place: place,
+                        kevinApi: kevinApi,
+                        style: quietStyle,
+                      ),
                     const SizedBox(height: 14),
                     FilledButton.icon(
                       onPressed: onDirections,

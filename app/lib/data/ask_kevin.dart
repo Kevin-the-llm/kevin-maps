@@ -122,7 +122,7 @@ class AskKevin {
     final withoutHours = places.where((place) => place.hours == null).toList();
     return KevinAnswer(
       withHours.isEmpty
-          ? 'I don’t know when they are open. Tap one for its phone number or website.'
+          ? 'I don’t know when they are open. Tap one, and I can look it up on the web.'
           : 'These are the usual hours. Holidays can differ.',
       choices: [
         for (final place in [...withHours, ...withoutHours]) KevinChoice(place: place),

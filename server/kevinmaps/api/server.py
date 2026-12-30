@@ -23,6 +23,7 @@ from kevinmaps.logjson import hide_id, log
 from kevinmaps.routes import ValhallaRoutes
 from kevinmaps.store.places import PlaceStore
 from kevinmaps.traffic.client import RoadNews
+from kevinmaps.web import HomeWeb
 
 MAX_JSON_BYTES = 64 * 1024
 MAX_CONNECTIONS = 200
@@ -49,6 +50,8 @@ class Services:
     ears: HomeEars | None = None
     # None until the home has Kevin Calendar.
     calendar: HomeCalendar | None = None
+    # None until the home has a web search.
+    web: HomeWeb | None = None
 
 
 class LimitedServer(ThreadingHTTPServer):

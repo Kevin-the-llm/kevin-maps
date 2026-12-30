@@ -21,6 +21,9 @@ class FarKevinApi implements KevinApi {
       throw const NotHome();
 
   @override
+  Future<WebHours?> findHours(FoundPlace place) async => throw const NotHome();
+
+  @override
   Future<KevinWish> read(String sentence) async => throw const NotHome();
 }
 

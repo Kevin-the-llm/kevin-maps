@@ -248,6 +248,7 @@ class _MapScreenState extends State<MapScreen> {
           if (place != null)
             PlaceCard(
               place: place,
+              kevinApi: widget.kevinApi,
               onDirections: () => _openDirections(place),
               onSave: () => _savePlace(place),
               onClose: () => setState(() => _place = null),

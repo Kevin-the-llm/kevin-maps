@@ -1,16 +1,18 @@
-"""What the map asks Kevin: which of its own jobs a sentence means.
+"""What the map asks Kevin: which of its own jobs a sentence means, and what
+the web says about a business's hours.
 
 Kevin fills in a form, and the app does the rest with its normal search and
-directions. So he never sees a position or a place name from the map, and can't
-invent a place, a distance or a time.
+directions. So he never sees a position, and can't invent a place, a distance
+or a time.
 """
 
 import string
 import time
-import unicodedata
 from pathlib import Path
 
 from kevinmaps.kevin import KevinBusy
+from kevinmaps.kevin.hours import make_prompt, read_form
+from kevinmaps.kevin.labels import one_line, read_labels
 from kevinmaps.kevin.line import KevinLine
 from kevinmaps.logjson import log
 from kevinmaps.routes import COSTINGS
@@ -18,44 +20,21 @@ from kevinmaps.routes import COSTINGS
 PROMPT = string.Template((Path(__file__).parent / "ask.txt").read_text(encoding="utf-8").strip())
 LABELS = ("DO", "WHAT", "TO", "MODE")
 JOBS = ("find", "along", "go", "leave", "open")
-LONGEST_WORDS = 200
 
 # Shorter than the minute after which a proxy gives up on an answer.
 TIMEOUT_SECONDS = 55
+# The web search before it takes some of that minute.
+HOURS_TIMEOUT_SECONDS = 35
 # Asking again for less time than this can't work out.
 SHORTEST_ASK_SECONDS = 5
 TRIES = 2
-
-
-def one_line(text):
-    """Returns a text on one line, without hidden marks. It can't close the
-    prompt's <sentence>."""
-    characters = []
-    for character in text:
-        is_hidden = unicodedata.category(character) in ("Cc", "Cf", "Zl", "Zp")
-        characters.append(" " if is_hidden else character)
-    line = " ".join("".join(characters).split())
-    return line.replace("<", "‹").replace(">", "›")
-
-
-def read_labels(answer):
-    """Returns the words behind each label. "none" is the same as no words."""
-    parts = {}
-    for line in answer.splitlines():
-        label, colon, value = line.replace("**", "").partition(":")
-        label = label.strip().upper()
-        if not colon or label not in LABELS or label in parts:
-            continue
-        value = one_line(value).strip("\"“”").rstrip(".")
-        parts[label] = "" if value.lower() == "none" else value[:LONGEST_WORDS]
-    return parts
 
 
 def read_wish(answer):
     """Returns the form that Kevin filled in, or None when it has another shape.
 
     "do" is empty when the sentence is about something else."""
-    parts = read_labels(answer)
+    parts = read_labels(answer, LABELS)
     if "DO" not in parts:
         return None
     job = parts["DO"].lower()
@@ -83,20 +62,29 @@ class MapsKevin:
     def read_sentence(self, sentence):
         """Returns what the person wants, as a form. Raises KevinBusy."""
         prompt = PROMPT.substitute(sentence=one_line(sentence))
+        return self._ask(prompt, read_wish, TIMEOUT_SECONDS)
+
+    def read_hours(self, name, town, results):
+        """Returns a business's hours out of search results. Raises KevinBusy."""
+        prompt = make_prompt(name, town, results)
+        return self._ask(prompt, lambda answer: read_form(answer, results), HOURS_TIMEOUT_SECONDS)
+
+    def _ask(self, prompt, read, timeout_seconds):
+        """Waits in the line, and returns what read makes of Kevin's answer."""
         try:
-            return self._line.run(lambda seconds: self._ask_twice(prompt, seconds), TIMEOUT_SECONDS)
+            return self._line.run(lambda seconds: self._ask_twice(prompt, read, seconds), timeout_seconds)
         except KevinBusy as error:
             log("kevin_busy", reason=str(error))
             raise
 
-    def _ask_twice(self, prompt, seconds):
+    def _ask_twice(self, prompt, read, seconds):
         """Asks once more when the first answer has another form than asked."""
         give_up_at = time.monotonic() + seconds
         for _try in range(TRIES):
             seconds_left = give_up_at - time.monotonic()
             if seconds_left < SHORTEST_ASK_SECONDS:
                 raise KevinBusy("the answer took too long")
-            wish = read_wish(self._asker.ask(prompt, seconds_left))
-            if wish is not None:
-                return wish
+            form = read(self._asker.ask(prompt, seconds_left))
+            if form is not None:
+                return form
         raise KevinBusy("the answer had another form")
