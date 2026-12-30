@@ -217,6 +217,18 @@ class ApiTest(unittest.TestCase):
         self.assertEqual(self.routes.asked, [])
         self.assertEqual(self.ask("POST", "/v1/routes/events", question, token=None)[0], 401)
 
+    def test_checks_a_route_as_long_as_a_tour_of_the_whole_map(self):
+        # Back and forth 111 m, 25,000 times: 2,775 km and 100 KB.
+        line = "_eywnA~xaxqD" + "o}@?n}@?" * 12500
+        question = {"mode": "drive", "steps": [{"name": "Elm Street", "ref": "", "geometry": line}]}
+        self.assertGreater(len(json.dumps(question)), 64 * 1024)
+        position = decode_polyline(line)[0]
+        self.services.road_news = FakeRoadNews([RoadEvent("IA-1", ROADWORK, "Elm St", "", "", (position,))])
+        status, body = self.ask("POST", "/v1/routes/events", question)
+        self.assertEqual((status, len(body["events"])), (200, 1))
+        question["steps"][0]["name"] = "x" * 512 * 1024
+        self.assertEqual(self.ask("POST", "/v1/routes/events", question)[0], 413)
+
     def test_wrong_routes_to_check_are_refused(self):
         # One line with half a number, one with a huge number, and one around the world.
         wrong_lines = ["_", "~" * 50 + "?", "??" + "_c`|@_c`|@~b`|@~b`|@" * 200]

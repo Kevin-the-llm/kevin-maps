@@ -22,6 +22,8 @@ MAX_SEARCH_LENGTH = 200
 MAX_STOPS = 10
 MAX_ROUTE_POINTS = 1000
 MAX_ROUTE_KM = 5000
+# The whole line of a trip: about 35 KB for each 1,000 km, and more by bike.
+MAX_DRIVEN_ROUTE_BYTES = 512 * 1024
 # How far off the route a place may be, in kilometers.
 OFF_ROUTE_KM = {"drive": 3, "walk": 0.5, "cycle": 1}
 # So many places get their added time worked out, and the best of them are shown.
@@ -181,7 +183,7 @@ def post_route_events(request):
 
     Tells what happens on a route that somebody already drives. The best route
     from here can be another one, so its events would not do."""
-    body = request.read_json()
+    body = request.read_json(MAX_DRIVEN_ROUTE_BYTES)
     steps = read_steps(body)
     mode = read_mode(body)
     road_events = known_road_events(request.server.services, mode)
