@@ -7,15 +7,31 @@ import 'kevin_mark.dart';
 
 /// Says when the person has to leave for an event, and can set an alarm for it.
 class DepartureCard extends StatelessWidget {
-  const DepartureCard({super.key, required this.departure, this.alarm});
+  const DepartureCard({super.key, required this.departure, this.alarm, this.now = DateTime.now});
 
   final Departure departure;
 
   /// Null where the app can't set one.
   final PhoneAlarm? alarm;
 
+  /// Tests give their own clock.
+  final DateTime Function() now;
+
+  /// An alarm has an hour and a minute, and no day. So its minute must not have
+  /// begun, and it only works for the next 24 hours.
+  bool _canSetAlarm() {
+    final leaveAt = departure.leaveAt;
+    final minuteBegins = leaveAt.copyWith(second: 0, millisecond: 0, microsecond: 0);
+    return minuteBegins.isAfter(now()) && leaveAt.difference(now()).inHours < 24;
+  }
+
   Future<void> _setAlarm(BuildContext context) async {
     final messenger = ScaffoldMessenger.of(context);
+    // The button can be on the screen for a long time.
+    if (!_canSetAlarm()) {
+      messenger.showSnackBar(const SnackBar(content: Text('It is time to leave now.')));
+      return;
+    }
     final time = _timeText(context, departure.leaveAt);
     final isSet = await alarm!.set(departure.leaveAt, 'Leave for ${departure.event.place.name}');
     final words = isSet ? 'The alarm is set for $time.' : "The phone's clock took no alarm.";
@@ -24,9 +40,6 @@ class DepartureCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final timeUntilLeaving = departure.leaveAt.difference(DateTime.now());
-    // An alarm has a time and no day, so it only works for the next day.
-    final canSetAlarm = timeUntilLeaving > Duration.zero && timeUntilLeaving.inHours < 24;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       spacing: 12,
@@ -39,7 +52,7 @@ class DepartureCard extends StatelessWidget {
               child: Semantics(
                 liveRegion: true,
                 child: Text(
-                  timeUntilLeaving.isNegative ? 'Leave now.' : _leaveText(context),
+                  departure.leaveAt.isBefore(now()) ? 'Leave now.' : _leaveText(context),
                   style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
                 ),
               ),
@@ -50,7 +63,7 @@ class DepartureCard extends StatelessWidget {
           'The way there takes ${durationText(departure.tripTime)} without traffic.',
           style: const TextStyle(fontSize: 17),
         ),
-        if (canSetAlarm && alarm != null)
+        if (_canSetAlarm() && alarm != null)
           FilledButton.tonalIcon(
             onPressed: () => _setAlarm(context),
             icon: const Icon(Icons.alarm_add),
@@ -63,7 +76,7 @@ class DepartureCard extends StatelessWidget {
   String _leaveText(BuildContext context) {
     final leaveAt = departure.leaveAt;
     final time = _timeText(context, leaveAt);
-    if (DateUtils.isSameDay(leaveAt, DateTime.now())) return 'Leave by $time.';
+    if (DateUtils.isSameDay(leaveAt, now())) return 'Leave by $time.';
     final day = MaterialLocalizations.of(context).formatMediumDate(leaveAt);
     return 'Leave on $day by $time.';
   }

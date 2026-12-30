@@ -120,6 +120,7 @@ void main() {
     expect((await _ask(wish, events: [event], myLocation: null)).words, contains('where you are'));
     final wholeDay = CalendarPlace(place: _house, start: DateTime(2027), isAllDay: true);
     expect((await _ask(wish, events: [wholeDay])).departure, isNull);
+    expect((await _ask(wish, events: [wholeDay, event])).departure!.event, event);
   });
 
   test('reads an event as the server sends it', () {

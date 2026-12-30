@@ -68,6 +68,23 @@ void main() {
     expect(find.textContaining('Set an alarm'), findsNothing);
   });
 
+  testWidgets('sets no alarm when the time passed while the card was open', (tester) async {
+    final leaveAt = DateTime(2027, 1, 2, 15, 5, 30);
+    var now = DateTime(2027, 1, 2, 15, 4);
+    final departure = Departure(
+      event: CalendarPlace(place: _dentist, start: leaveAt),
+      tripTime: Duration.zero,
+    );
+    final alarm = FakeAlarm();
+    final card = DepartureCard(departure: departure, alarm: alarm, now: () => now);
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body: card)));
+    now = DateTime(2027, 1, 2, 15, 5, 10);
+    await tester.tap(find.textContaining('Set an alarm for'));
+    await tester.pump();
+    expect(alarm.alarms, isEmpty);
+    expect(find.text('It is time to leave now.'), findsOneWidget);
+  });
+
   testWidgets('the website only says the time', (tester) async {
     await _show(tester, const Duration(hours: 2), null);
     expect(find.textContaining('Leave'), findsOneWidget);
