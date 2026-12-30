@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.21.0](https://github.com/Kevin-the-llm/kevin-maps/compare/v0.20.0...v0.21.0) (2026-12-30)
+
+
+### Features
+
+* tell me when to leave ([#44](https://github.com/Kevin-the-llm/kevin-maps/issues/44)) ([d1b06a1](https://github.com/Kevin-the-llm/kevin-maps/commit/d1b06a179b2e72b25996367d20ae7d7c4f8f5f0b))
+
 ## [0.20.0](https://github.com/Kevin-the-llm/kevin-maps/compare/v0.19.0...v0.20.0) (2026-12-30)
 
 
