@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.7.0](https://github.com/Kevin-the-llm/kevin-maps/compare/v0.6.0...v0.7.0) (2026-12-30)
+
+
+### Features
+
+* get directions by car, on foot or by bike ([#15](https://github.com/Kevin-the-llm/kevin-maps/issues/15)) ([b6a0c3e](https://github.com/Kevin-the-llm/kevin-maps/commit/b6a0c3e9ad36c61b4d5cdee2a2d285d3c9a5c620))
+
 ## [0.6.0](https://github.com/Kevin-the-llm/kevin-maps/compare/v0.5.0...v0.6.0) (2026-12-30)
 
 
