@@ -54,6 +54,7 @@ class TripCarScreenTest {
     private lateinit var guide: TripGuide
     private lateinit var car: TestCarContext
     private lateinit var controller: ScreenController
+    private var pictureCount = 0
 
     @Before
     fun openScreen() = onMainThread {
@@ -123,6 +124,7 @@ class TripCarScreenTest {
             val rowWidth = plane.rowStride / plane.pixelStride
             val picture = Bitmap.createBitmap(rowWidth, HEIGHT, Bitmap.Config.ARGB_8888)
             picture.copyPixelsFromBuffer(plane.buffer)
+            pictureCount++
             save(picture)
             return picture
         }
@@ -137,7 +139,7 @@ class TripCarScreenTest {
     private fun waitUntil(what: String, isTrue: () -> Boolean) {
         val giveUpAt = System.currentTimeMillis() + TIMEOUT_MILLISECONDS
         while (!isTrue()) {
-            assertTrue("It took too long until $what.", System.currentTimeMillis() < giveUpAt)
+            assertTrue("It took too long until $what, with $pictureCount pictures.", System.currentTimeMillis() < giveUpAt)
             Thread.sleep(200)
         }
     }
