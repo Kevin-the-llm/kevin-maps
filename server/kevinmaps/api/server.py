@@ -146,25 +146,25 @@ class ApiRequest(BaseHTTPRequestHandler):
         log("http", method=self.command, route=template, code=self.status,
             ms=int(seconds * 1000), user=hidden_user_id)
 
-    def read_json(self):
+    def read_json(self, most_bytes=MAX_JSON_BYTES):
         """Returns the request's JSON object."""
         if self.headers.get_content_type() != "application/json":
             raise bad_request("send Content-Type: application/json")
         try:
-            body = json.loads(self._read_body())
+            body = json.loads(self._read_body(most_bytes))
         except (ValueError, RecursionError):
             raise bad_request("the body is not valid JSON") from None
         if not isinstance(body, dict):
             raise bad_request("the body must be a JSON object")
         return body
 
-    def _read_body(self):
+    def _read_body(self, most_bytes):
         """Returns the request's body, unless it is too large."""
         length_header = self.headers.get("Content-Length", "")
         if not length_header.isdecimal():
             raise ApiError(411, "send Content-Length")
         length = int(length_header)
-        if length > MAX_JSON_BYTES:
+        if length > most_bytes:
             raise ApiError(413, "too large")
         return self.rfile.read(length)
 

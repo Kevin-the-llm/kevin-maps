@@ -8,7 +8,8 @@ server works out every search and every route, so no company learns where you go
 can search for places and addresses around the middle of the map, and see one of them on it,
 with buttons to call it, open its website or share it. Directions show up to three ways to
 get there by car, on foot or by bike, without traffic yet. In Iowa they go around closed
-roads, and show crashes and roadwork on the way. On Android, a trip from where you
+roads, and show crashes and roadwork on the way. During a trip, the app looks again every five
+minutes. On Android, a trip from where you
 are can guide you: it shows and says each turn, and finds a new route when you leave the old
 one. Without a connection it follows the route on your phone and finds no new one.
 The map along the route is on your phone too, until the trip ends, and so are the gas
@@ -62,6 +63,10 @@ position.
 as Valhalla writes them, the best one first. Next to them, `events` has the closures, crashes
 and roadwork on each route, `avoided` the closed roads that the routes go around, and
 `knows_events` says whether the service has news about the roads at all.
+
+`POST /v1/routes/events` tells what happens now on a route that somebody already drives. It
+takes the `mode` and `steps`, all steps of the route with their `name`, `ref` and `geometry`,
+and answers `events` and `knows_events`.
 
 `POST /v1/search/along` finds places near the rest of a trip. It takes `text`, `mode` and
 `route`, a list of 2 to 1,000 positions that starts where the person is. It answers up to

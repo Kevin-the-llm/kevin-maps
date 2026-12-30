@@ -7,9 +7,13 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/map_style.dart';
 import '../data/models.dart';
+import '../data/road_news.dart';
 import '../data/routes_api.dart';
 
 const _openingZoom = 12.0;
+
+/// Marks a crash or roadwork, on the light and the dark map.
+const _eventColor = Color(0xFFD9730D);
 
 /// How much room stays around what the map fits.
 const _fitMargin = 40.0;
@@ -146,13 +150,12 @@ class _MapViewState extends State<MapView> {
   @override
   void didUpdateWidget(MapView oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.pin != oldWidget.pin || widget.choices != oldWidget.choices) {
-      unawaited(_whileOpen(_drawPins));
-    }
-    final hasNewRoutes = widget.routes != oldWidget.routes;
-    if (hasNewRoutes || widget.chosenRoute != oldWidget.chosenRoute) {
-      unawaited(_whileOpen(_drawRoutes));
-    }
+    final hasNewRoute =
+        widget.routes != oldWidget.routes || widget.chosenRoute != oldWidget.chosenRoute;
+    final hasNewPins = widget.pin != oldWidget.pin || widget.choices != oldWidget.choices;
+    // The events on the route are drawn with the pins.
+    if (hasNewPins || hasNewRoute) unawaited(_whileOpen(_drawPins));
+    if (hasNewRoute) unawaited(_whileOpen(_drawRoutes));
     if (widget.move != oldWidget.move) unawaited(_whileOpen(_followMove));
   }
 
@@ -283,11 +286,13 @@ class _MapViewState extends State<MapView> {
     final colors = Theme.of(context).colorScheme;
     final pin = widget.pin;
     final choices = widget.choices;
+    final events = _eventsOnRoute;
     await controller.clearCircles();
     await controller.clearSymbols();
     // They changed in the meantime, and draw themselves.
-    if (pin != widget.pin || choices != widget.choices) return;
+    if (pin != widget.pin || choices != widget.choices || events != _eventsOnRoute) return;
     await controller.addCircles([
+      for (final event in events) _eventCircle(event, colors),
       if (pin != null) _circle(pin, 10, colors),
       for (final choice in choices) _circle(choice, 16, colors),
     ]);
@@ -303,6 +308,23 @@ class _MapViewState extends State<MapView> {
       circleColor: _hexColor(colors.primary),
       circleStrokeColor: _hexColor(colors.onPrimary),
       circleStrokeWidth: 3,
+    );
+  }
+
+  /// What happens on the chosen route.
+  List<RoadEvent> get _eventsOnRoute {
+    if (widget.routes.isEmpty) return const [];
+    return widget.routes[widget.chosenRoute].news.events;
+  }
+
+  CircleOptions _eventCircle(RoadEvent event, ColorScheme colors) {
+    final isClosed = event.kind == RoadEventKind.closed;
+    return CircleOptions(
+      geometry: _latLng(event.point),
+      circleRadius: isClosed ? 9 : 6,
+      circleColor: _hexColor(isClosed ? colors.error : _eventColor),
+      circleStrokeColor: _hexColor(colors.surfaceContainerLowest),
+      circleStrokeWidth: 2,
     );
   }
 

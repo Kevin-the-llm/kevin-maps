@@ -7,17 +7,26 @@ import 'package:material_ui/material_ui.dart';
 import '../data/maps_server.dart';
 import '../data/models.dart';
 import '../data/places_on_trip.dart';
+import '../data/road_news.dart';
 import '../data/route_ahead.dart';
 import '../data/routes_api.dart';
 import '../data/search_api.dart';
 import '../data/trip_guide.dart';
+import '../data/trip_news.dart';
 import 'along_route_panel.dart';
 import 'map_view.dart';
+import 'road_event_sign.dart';
 import 'trip_bar.dart';
 import 'turn_banner.dart';
 
 /// How long the app waits before it asks for a new route again.
 const timeBetweenNewRoutes = Duration(seconds: 10);
+
+/// How often the app looks for new closures and crashes on the way.
+const timeBetweenRoadNews = Duration(minutes: 5);
+
+/// Closer than this, the driver sees what happens on the road ahead.
+const _eventShownMeters = 8000.0;
 
 /// How much of the map's top the turn banner covers.
 const _coveredTop = 180.0;
@@ -83,6 +92,10 @@ class _TripScreenState extends State<TripScreen> {
   /// For a search without a connection.
   PlacesOnTrip? _placesOnTrip;
 
+  /// What happens on the route.
+  TripNews get _news => TripNews(_routes.single);
+  late final Timer _newsTimer;
+
   /// What the search along the route found.
   List<GeoPoint> _choices = const [];
 
@@ -94,12 +107,14 @@ class _TripScreenState extends State<TripScreen> {
     super.initState();
     _loadPlacesOnTrip();
     _subscription = widget.tripGuide.updates.listen(_tripChanged);
+    _newsTimer = Timer.periodic(timeBetweenRoadNews, (_) => unawaited(_refreshNews()));
     unawaited(_start());
   }
 
   @override
   void dispose() {
     _newRoutePause?.cancel();
+    _newsTimer.cancel();
     _placesOnTrip?.cancel();
     unawaited(_subscription.cancel());
     unawaited(widget.tripGuide.stop());
@@ -162,19 +177,20 @@ class _TripScreenState extends State<TripScreen> {
 
   /// Goes on with a new route from here. Returns why there is none, or null.
   /// One change waits for the other, so that none undoes a stop of another.
-  Future<String?> _changeRoute(_ChangeStops changeStops) async {
+  /// With a closure, only a route [around] it will do.
+  Future<String?> _changeRoute(_ChangeStops changeStops, {RoadEvent? around}) async {
     final changeBefore = _lastRouteChange;
     final thisChange = Completer<void>();
     _lastRouteChange = thisChange.future;
     await changeBefore;
     try {
-      return await _useNewRoute(changeStops);
+      return await _useNewRoute(changeStops, around);
     } finally {
       thisChange.complete();
     }
   }
 
-  Future<String?> _useNewRoute(_ChangeStops changeStops) async {
+  Future<String?> _useNewRoute(_ChangeStops changeStops, RoadEvent? around) async {
     if (!mounted || _update?.phase != TripPhase.going) return null;
     final stopsBefore = _stops;
     final stops = changeStops(stopsBefore);
@@ -187,7 +203,8 @@ class _TripScreenState extends State<TripScreen> {
       );
       if (!mounted || _update?.phase != TripPhase.going) return null;
       // The person passed a stop in the meantime, and this route leads back to it.
-      if (_stops != stopsBefore) return await _useNewRoute(changeStops);
+      if (_stops != stopsBefore) return await _useNewRoute(changeStops, around);
+      if (around != null && routes.first.news.has(around)) return 'There is no way around it.';
       await widget.tripGuide.replaceRoute(routes.first);
       if (mounted) {
         setState(() {
@@ -206,6 +223,40 @@ class _TripScreenState extends State<TripScreen> {
       return refusal.message;
     } on PlatformException {
       return 'The new route could not be read.';
+    }
+  }
+
+  /// Looks for new closures and crashes, and goes around a closure.
+  Future<void> _refreshNews() async {
+    final update = _update;
+    // Off the route, a new one is on its way with its own news.
+    if (update == null || update.phase != TripPhase.going || update.isOffRoute) return;
+    final route = _routes.single;
+    final news = await _askNews(route);
+    // The route can have changed in the meantime.
+    if (!mounted || route != _routes.single || news == null || !news.isKnown) return;
+    // A new list, so that the map draws the new events too.
+    setState(() => _routes = [route.withNews(news)]);
+    final closure = _news.nextClosure(_update!.metersLeft);
+    if (closure == null) return;
+    // Without a way around it, the sign still tells about the closure.
+    final problem = await _changeRoute((stops) => stops, around: closure);
+    if (problem != null || !mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('${closure.road} is closed ahead. This way goes around it.')),
+    );
+  }
+
+  /// Returns what happens on [route], or null when nobody can tell it now.
+  Future<RoadNews?> _askNews(TripRoute route) async {
+    try {
+      return await widget.routesApi.findNews(route, widget.mode);
+    } on NotHome {
+      return null;
+    } on SignInAgain {
+      return null;
+    } on ServerRefused {
+      return null;
     }
   }
 
@@ -371,8 +422,20 @@ class _TripScreenState extends State<TripScreen> {
         padding: const EdgeInsets.all(12),
         child: update.isOffRoute
             ? _OffRouteSign(noNewRoute: _noNewRoute)
-            : TurnBanner(update: update),
+            : _buildTurnAndEvent(update),
       ),
+    );
+  }
+
+  Widget _buildTurnAndEvent(TripUpdate update) {
+    final next = _news.next(update.metersLeft, withinMeters: _eventShownMeters);
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      spacing: 8,
+      children: [
+        TurnBanner(update: update),
+        if (next != null) RoadEventSign(event: next.$1, metersAhead: next.$2),
+      ],
     );
   }
 

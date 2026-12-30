@@ -1,13 +1,16 @@
 """Reads the packed lines that Valhalla writes."""
 
 PRECISION = 1_000_000
+# A number with more bits than this is no position.
+MOST_BITS = 35
 
 
 def read_number(text, position):
     """Returns the number that starts here, and where the next one starts.
 
     Each letter holds five bits of it, the lowest ones first. The lowest bit of
-    the whole says whether the number is negative."""
+    the whole says whether the number is negative. Raises ValueError or IndexError
+    when the text is no line."""
     value = 0
     shift = 0
     while True:
@@ -15,6 +18,8 @@ def read_number(text, position):
         position += 1
         value |= (bits & 0x1F) << shift
         shift += 5
+        if bits < 0 or shift > MOST_BITS:
+            raise ValueError("no packed line")
         if bits < 0x20:
             break
     if value & 1:

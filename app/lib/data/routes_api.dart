@@ -80,6 +80,28 @@ class TripRoute {
   /// The route as the server sent it, with every turn. Empty in the demo.
   final Map<String, Object?> json;
 
+  /// The steps of the whole route, in the order of the trip.
+  List<Map<String, Object?>> get steps {
+    final legs = json['legs'] as List<Object?>? ?? const [];
+    return [
+      for (final leg in legs.cast<Map<String, Object?>>())
+        ...(leg['steps'] as List<Object?>).cast<Map<String, Object?>>(),
+    ];
+  }
+
+  /// The same route with newer [news] about it.
+  TripRoute withNews(RoadNews news) {
+    return TripRoute(
+      duration: duration,
+      distanceKm: distanceKm,
+      roads: roads,
+      points: points,
+      stops: stops,
+      json: json,
+      news: news,
+    );
+  }
+
   /// Closures, crashes and roadwork on the way.
   final RoadNews news;
 }
@@ -95,4 +117,8 @@ abstract class RoutesApi {
     TravelMode mode, {
     List<GeoPoint> via = const [],
   });
+
+  /// Returns what happens now on a route from an earlier answer. Throws like
+  /// [findRoutes].
+  Future<RoadNews> findNews(TripRoute route, TravelMode mode);
 }
