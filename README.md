@@ -5,21 +5,38 @@ Flutter app for Android and the web, with a small Python server that you run at 
 server works out every search and every route, so no company learns where you go.
 
 **What works so far:** the app opens on Kevin's sign-in screen and then on an empty first
-screen. The search for places and addresses is written and tested, but the app can't use
-it yet.
+screen. The server answers searches for places and addresses, but the app doesn't ask it
+yet.
 
 ## Where the code goes
 
 | Path | What |
 | --- | --- |
 | `app/` | The Flutter app, for Android and the web. The release APK is built unsigned, and `scripts/build-apk.sh` signs it |
-| `server/kevinmaps/` | The Python service. `search/` writes and reads the search file |
+| `server/kevinmaps/` | The Python service. `api/` answers the app, and `search/` writes and reads the search file |
 | `server/mapbuild/` | The map build, which turns public map data into the files that the service reads. It isn't in the server image |
 | `server/tests/` | The tests of both |
 | `web/` | The image that serves the app's web build, built from the repo root |
 
 The sign-in screen and the login come from the `sign_in` package of
 [kevin-shared-login](https://github.com/kevin-the-llm/kevin-shared-login).
+
+## Service settings
+
+Every setting is an environment variable.
+
+| Variable | Meaning |
+| --- | --- |
+| `KEVINMAPS_CHAT_URL` | LibreChat, to check logins. `https://`, or `http://` to a Service inside the cluster |
+| `KEVINMAPS_OWNERS` | Whole email addresses allowed to use the app, comma-separated. Empty lets nobody in |
+| `KEVINMAPS_CA_FILE` | Optional: a CA file for LibreChat, if its certificate is not public |
+| `KEVINMAPS_SEARCH_FILE` | The search file, default `/data/search.sqlite`. A new one is used at the next search |
+| `KEVINMAPS_LOG_KEY` | Optional: the key that hides ids in the logs, so they match across restarts |
+| `KEVINMAPS_HOST`, `KEVINMAPS_PORT` | Where the API listens, default `0.0.0.0` and 8080 |
+
+`GET /v1/health` needs no login. `POST /v1/search` takes `text`, `latitude` and
+`longitude`, and answers up to 10 results. The logs never hold a search, a place or a
+position.
 
 The web image passes sign-in calls at `/kevin/api/auth/` to Kevin's chat server:
 
