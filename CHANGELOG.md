@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.25.0](https://github.com/Kevin-the-llm/kevin-maps/compare/v0.24.0...v0.25.0) (2026-12-30)
+
+
+### Features
+
+* go around closed roads in Minnesota, and show snow in the states around Iowa ([#55](https://github.com/Kevin-the-llm/kevin-maps/issues/55)) ([0eacf7b](https://github.com/Kevin-the-llm/kevin-maps/commit/0eacf7bf1074db02e71a35cf7b3e11843b66846d))
+
+
+### Bug Fixes
+
+* say on the sign-in screen when your Kevin server doesn't have Kevin Maps yet ([#53](https://github.com/Kevin-the-llm/kevin-maps/issues/53)) ([c1681dd](https://github.com/Kevin-the-llm/kevin-maps/commit/c1681ddec8397e0c776d30ae58d0cb087a5fe441))
+
 ## [0.24.0](https://github.com/Kevin-the-llm/kevin-maps/compare/v0.23.1...v0.24.0) (2026-12-30)
 
 
