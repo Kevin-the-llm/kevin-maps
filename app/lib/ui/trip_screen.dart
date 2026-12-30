@@ -31,6 +31,9 @@ class _AddedStop {
   final double metersFromEnd;
 }
 
+/// Makes the stops of a new route from the ones still to come.
+typedef _ChangeStops = List<_AddedStop> Function(List<_AddedStop> stops);
+
 /// A trip in progress: the next turn, the map around the person, and the time.
 class TripScreen extends StatefulWidget {
   const TripScreen({
@@ -77,6 +80,9 @@ class _TripScreenState extends State<TripScreen> {
 
   /// The added stops still to come, in the order of the trip.
   List<_AddedStop> _stops = [];
+
+  /// Ends when the last change of the route is done.
+  Future<void> _lastRouteChange = Future.value();
   bool _isSearchOpen = false;
 
   /// What the search along the route found.
@@ -129,7 +135,7 @@ class _TripScreenState extends State<TripScreen> {
       _dropPassedStops(update);
     });
     if (update.phase == TripPhase.arrived) unawaited(widget.tripGuide.stop());
-    if (update.isOffRoute) unawaited(_findNewRoute(update.position!));
+    if (update.isOffRoute) unawaited(_findNewRoute());
   }
 
   void _dropPassedStops(TripUpdate update) {
@@ -138,24 +144,41 @@ class _TripScreenState extends State<TripScreen> {
     if (update.phase == TripPhase.going && stopsPassed > 0) _stops = _stops.sublist(stopsPassed);
   }
 
-  Future<void> _findNewRoute(GeoPoint position) async {
+  Future<void> _findNewRoute() async {
     if (_newRoutePause?.isActive ?? false) return;
     _newRoutePause = Timer(timeBetweenNewRoutes, () {});
-    final problem = await _useRouteFrom(position, _stops);
+    final problem = await _changeRoute((stops) => stops);
     if (mounted) setState(() => _noNewRoute = problem);
   }
 
-  /// Goes on with a route from [position] over [stops]. Returns why there is
-  /// none, or null.
-  Future<String?> _useRouteFrom(GeoPoint position, List<_AddedStop> stops) async {
+  /// Goes on with a new route from here. Returns why there is none, or null.
+  /// One change waits for the other, so that none undoes a stop of another.
+  Future<String?> _changeRoute(_ChangeStops changeStops) async {
+    final changeBefore = _lastRouteChange;
+    final thisChange = Completer<void>();
+    _lastRouteChange = thisChange.future;
+    await changeBefore;
+    try {
+      return await _useNewRoute(changeStops);
+    } finally {
+      thisChange.complete();
+    }
+  }
+
+  Future<String?> _useNewRoute(_ChangeStops changeStops) async {
+    if (!mounted || _update?.phase != TripPhase.going) return null;
+    final stopsBefore = _stops;
+    final stops = changeStops(stopsBefore);
     try {
       final routes = await widget.routesApi.findRoutes(
-        position,
+        _update!.position!,
         widget.destination.point,
         widget.mode,
         via: [for (final stop in stops) stop.point],
       );
       if (!mounted || _update?.phase != TripPhase.going) return null;
+      // The person passed a stop in the meantime, and this route leads back to it.
+      if (_stops != stopsBefore) return await _useNewRoute(changeStops);
       await widget.tripGuide.replaceRoute(routes.first);
       if (mounted) {
         setState(() {
@@ -202,13 +225,10 @@ class _TripScreenState extends State<TripScreen> {
 
   Future<void> _addStop(PlaceAhead found) async {
     final update = _update!;
-    final stopsBefore = _stops;
     final metersFromEnd = update.metersLeft - found.place.distanceKm * 1000;
     final newStop = _AddedStop(point: found.place.point, metersFromEnd: metersFromEnd);
-    final stops = [...stopsBefore, newStop];
-    stops.sort((a, b) => b.metersFromEnd.compareTo(a.metersFromEnd));
     _closeSearch();
-    final problem = await _useRouteFrom(update.position!, stops);
+    final problem = await _changeRoute((stops) => _withStop(stops, newStop));
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       problem == null
@@ -220,12 +240,17 @@ class _TripScreenState extends State<TripScreen> {
     );
   }
 
+  /// Puts [newStop] where the trip reaches it.
+  List<_AddedStop> _withStop(List<_AddedStop> stops, _AddedStop newStop) {
+    final allStops = [...stops, newStop];
+    allStops.sort((a, b) => b.metersFromEnd.compareTo(a.metersFromEnd));
+    return allStops;
+  }
+
   Future<void> _removeStop(_AddedStop stop) async {
-    final position = _update?.position;
     // The person can have passed it, or arrived.
-    if (position == null || !_stops.contains(stop)) return;
-    final stops = [..._stops]..remove(stop);
-    final problem = await _useRouteFrom(position, stops);
+    if (!_stops.contains(stop)) return;
+    final problem = await _changeRoute((stops) => [...stops]..remove(stop));
     if (problem == null || !mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(problem)));
   }

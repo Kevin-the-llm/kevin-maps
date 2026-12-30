@@ -51,6 +51,9 @@ class CountingRoutesApi implements RoutesApi {
 
   final Exception? problem;
   int questions = 0;
+
+  /// Holds the answers back until it ends.
+  Future<void> wait = Future.value();
   List<GeoPoint> lastVia = const [];
 
   @override
@@ -62,6 +65,7 @@ class CountingRoutesApi implements RoutesApi {
   }) async {
     questions++;
     lastVia = via;
+    await wait;
     final problem = this.problem;
     if (problem != null) throw problem;
     return const DemoRoutesApi().findRoutes(start, destination, mode);
@@ -242,6 +246,51 @@ void main() {
     await tester.pump(timeBetweenNewRoutes);
     await _send(tester, guide, _going(isOffRoute: true));
     expect(api.lastVia, isEmpty);
+    await tester.pump(timeBetweenNewRoutes);
+  });
+
+  testWidgets('a stop added while a new route is on its way is not lost', (tester) async {
+    final guide = FakeTripGuide();
+    final slowAnswer = Completer<void>();
+    final api = CountingRoutesApi()..wait = slowAnswer.future;
+    await _openTrip(tester, guide, routesApi: api);
+    await _send(tester, guide, _going(isOffRoute: true));
+    await tester.tap(find.byTooltip('Search along the route'));
+    await tester.pump();
+    await tester.tap(find.text('Gas'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Riverside Gas'));
+    await tester.pump();
+    expect(api.questions, 1);
+
+    slowAnswer.complete();
+    await tester.pumpAndSettle();
+    expect(guide.newRoutes, hasLength(2));
+    expect(api.lastVia, hasLength(1));
+    await tester.pump(timeBetweenNewRoutes);
+  });
+
+  testWidgets('a stop passed while a new route is on its way does not come back', (tester) async {
+    final guide = FakeTripGuide();
+    final api = CountingRoutesApi();
+    await _openTrip(tester, guide, routesApi: api);
+    await _send(tester, guide, _going());
+    await tester.tap(find.byTooltip('Search along the route'));
+    await tester.pump();
+    await tester.tap(find.text('Gas'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Riverside Gas'));
+    await tester.pumpAndSettle();
+
+    final slowAnswer = Completer<void>();
+    api.wait = slowAnswer.future;
+    await _send(tester, guide, _going(isOffRoute: true, stopsLeft: 2));
+    expect(api.lastVia, hasLength(1));
+    await _send(tester, guide, _going());
+    slowAnswer.complete();
+    await tester.pumpAndSettle();
+    expect(api.lastVia, isEmpty);
+    expect(guide.newRoutes, hasLength(2));
     await tester.pump(timeBetweenNewRoutes);
   });
 
