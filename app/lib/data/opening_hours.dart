@@ -40,7 +40,12 @@ class OpeningHours {
       if (!opens.isAfter(closesAt) && closes.isAfter(closesAt)) closesAt = closes;
     }
     if (closesAt.isAfter(now)) {
-      final isAlwaysOpen = closesAt.difference(now).inDays >= DateTime.daysPerWeek - 1;
+      // Even a place that closes once a week does so within seven days.
+      final sameTimeNextWeek = _timeOn(
+        DateTime(now.year, now.month, now.day + DateTime.daysPerWeek),
+        now.hour * 60 + now.minute,
+      );
+      final isAlwaysOpen = closesAt.isAfter(sameTimeNextWeek);
       return OpenStatus(isOpen: true, changesAt: isAlwaysOpen ? null : closesAt);
     }
     final (opensAt, _) = spans.firstWhere((span) => span.$1.isAfter(now));

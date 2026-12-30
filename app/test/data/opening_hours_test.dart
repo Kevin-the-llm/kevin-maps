@@ -43,6 +43,22 @@ void main() {
     expect(always.statusAt(DateTime(2026, 12, 30, 12)).changesAt, isNull);
   });
 
+  test('one short break a week is not always open', () {
+    const allDay = [(0, 1440)];
+    const store = OpeningHours([
+      allDay,
+      allDay,
+      allDay,
+      allDay,
+      allDay,
+      allDay,
+      [(0, 1320)],
+    ]);
+    // January 4, 2027 is a Monday.
+    final status = store.statusAt(DateTime(2027, 1, 4, 0, 30));
+    expect((status.isOpen, status.changesAt), (true, DateTime(2027, 1, 10, 22)));
+  });
+
   test('reads the week as the server sends it', () {
     final json = [
       for (var day = 0; day < 7; day++)

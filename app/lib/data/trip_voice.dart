@@ -76,7 +76,8 @@ class TripVoice {
   }
 
   SpokenRequest _readWish(KevinWish wish) {
-    final looksForPlaces = wish.job == KevinJob.find || wish.job == KevinJob.along;
+    final looksForPlaces =
+        wish.job == KevinJob.find || wish.job == KevinJob.along || wish.job == KevinJob.open;
     if (looksForPlaces && wish.what.isNotEmpty) return SpokenRequest.search(wish.what);
     return const SpokenRequest.problem('You can say “find gas”, “mute” or “stop”.');
   }
