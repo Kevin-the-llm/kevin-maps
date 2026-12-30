@@ -1,5 +1,8 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
+import '../data/location_access.dart';
 import '../data/models.dart';
 import '../data/search_api.dart';
 import 'map_view.dart';
@@ -8,7 +11,17 @@ import 'search_screen.dart';
 
 /// Makes the map. Tests give their own, because the real one needs a phone or a
 /// browser to draw in.
-typedef BuildMap = Widget Function(FoundPlace? place, ValueChanged<GeoPoint> onCenterChanged);
+typedef BuildMap = Widget Function({
+  required String? serverAddress,
+  required FoundPlace? place,
+  required MapMove? move,
+  required bool showsMyLocation,
+  required ValueChanged<GeoPoint> onCenterChanged,
+  required ValueChanged<GeoPoint> onMyLocation,
+});
+
+const _placeZoom = 16.0;
+const _myLocationZoom = 15.0;
 
 /// The first screen: the map, the search box over it, and the chosen place.
 class MapScreen extends StatefulWidget {
@@ -17,7 +30,8 @@ class MapScreen extends StatefulWidget {
     required this.api,
     required this.serverAddress,
     required this.onSignOut,
-    this.buildMap,
+    this.buildMap = MapView.new,
+    this.locationAccess = const DeviceLocationAccess(),
   });
 
   final SearchApi api;
@@ -26,8 +40,8 @@ class MapScreen extends StatefulWidget {
   final String? serverAddress;
   final void Function(BuildContext context) onSignOut;
 
-  /// Null for the real map.
-  final BuildMap? buildMap;
+  final BuildMap buildMap;
+  final LocationAccess locationAccess;
 
   @override
   State<MapScreen> createState() => _MapScreenState();
@@ -36,6 +50,52 @@ class MapScreen extends StatefulWidget {
 class _MapScreenState extends State<MapScreen> {
   GeoPoint _center = downtownDesMoines;
   FoundPlace? _place;
+  MapMove? _move;
+  bool _showsMyLocation = false;
+
+  /// Null until the phone or the browser knows it.
+  GeoPoint? _myLocation;
+
+  /// Whether the map moves to the person as soon as their position is known.
+  bool _waitsForMyLocation = false;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_showMyLocationIfAllowed());
+  }
+
+  Future<void> _showMyLocationIfAllowed() async {
+    final isAllowed = await widget.locationAccess.isAllowed();
+    if (isAllowed && mounted) _goToMyLocation();
+  }
+
+  Future<void> _askForMyLocation() async {
+    final isAllowed = await widget.locationAccess.ask();
+    if (!mounted) return;
+    if (isAllowed) {
+      _goToMyLocation();
+      return;
+    }
+    const words = 'Kevin Maps may not see where you are. You can allow it in the settings.';
+    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text(words)));
+  }
+
+  void _goToMyLocation() {
+    final myLocation = _myLocation;
+    setState(() {
+      _showsMyLocation = true;
+      _waitsForMyLocation = myLocation == null;
+      if (myLocation != null) _move = MapMove(myLocation, _myLocationZoom);
+    });
+  }
+
+  void _myLocationChanged(GeoPoint myLocation) {
+    _myLocation = myLocation;
+    if (!_waitsForMyLocation) return;
+    _waitsForMyLocation = false;
+    setState(() => _move = MapMove(myLocation, _myLocationZoom));
+  }
 
   Future<void> _openSearch() async {
     final place = await Navigator.of(context).push<FoundPlace>(
@@ -43,17 +103,23 @@ class _MapScreenState extends State<MapScreen> {
         builder: (_) => SearchScreen(api: widget.api, center: _center),
       ),
     );
-    if (place != null && mounted) setState(() => _place = place);
+    if (place == null || !mounted) return;
+    setState(() {
+      _place = place;
+      _move = MapMove(place.point, _placeZoom);
+      // The chosen place stays in view, unless they ask for their own again.
+      _waitsForMyLocation = false;
+    });
   }
 
   Widget _buildMap() {
-    final buildMap = widget.buildMap;
-    void rememberCenter(GeoPoint center) => _center = center;
-    if (buildMap != null) return buildMap(_place, rememberCenter);
-    return MapView(
+    return widget.buildMap(
       serverAddress: widget.serverAddress,
       place: _place,
-      onCenterChanged: rememberCenter,
+      move: _move,
+      showsMyLocation: _showsMyLocation,
+      onCenterChanged: (center) => _center = center,
+      onMyLocation: _myLocationChanged,
     );
   }
 
@@ -68,6 +134,7 @@ class _MapScreenState extends State<MapScreen> {
               children: [
                 Positioned.fill(child: _buildMap()),
                 if (widget.serverAddress == null) const _DemoNote(),
+                Positioned(right: 16, bottom: 48, child: _buildLocateButton()),
                 SafeArea(
                   child: Padding(padding: const EdgeInsets.all(16), child: _buildSearchBar()),
                 ),
@@ -120,6 +187,17 @@ class _MapScreenState extends State<MapScreen> {
           ],
         ),
       ),
+    );
+  }
+
+  Widget _buildLocateButton() {
+    final colors = Theme.of(context).colorScheme;
+    return FloatingActionButton(
+      tooltip: 'Show where I am',
+      onPressed: _askForMyLocation,
+      backgroundColor: colors.surfaceContainerLowest,
+      foregroundColor: colors.onSurface,
+      child: const Icon(Icons.my_location),
     );
   }
 

@@ -7,7 +7,6 @@ import '../data/map_style.dart';
 import '../data/models.dart';
 
 const _openingZoom = 12.0;
-const _placeZoom = 16.0;
 
 /// The copy of MapLibre GL JS that tool/fetch_map_library.sh puts on the website.
 /// The browser takes a name without "./" for a package, and refuses it.
@@ -19,13 +18,25 @@ const _ownLibrary = MapLibreJsSource.urls(
 /// Tells the map where its web library is. Runs before the first map.
 void useOwnMapLibrary() => MapLibreMap.webLibrarySource = _ownLibrary;
 
+/// A place for the map to move to. A new one moves the map again, even to the
+/// same point, because the person can have moved the map away.
+class MapMove {
+  MapMove(this.point, this.zoom);
+
+  final GeoPoint point;
+  final double zoom;
+}
+
 /// The map itself, with a pin on [place].
 class MapView extends StatefulWidget {
   const MapView({
     super.key,
     required this.serverAddress,
     required this.place,
+    required this.move,
+    required this.showsMyLocation,
     required this.onCenterChanged,
+    required this.onMyLocation,
   });
 
   /// Where the tiles come from. Null in the demo.
@@ -34,8 +45,17 @@ class MapView extends StatefulWidget {
   /// The place to show, or null for none.
   final FoundPlace? place;
 
+  /// Where the map has to go. Null until something moves it.
+  final MapMove? move;
+
+  /// Whether the map shows the person's own position. Needs their permission.
+  final bool showsMyLocation;
+
   /// Told the middle of the map each time the map comes to rest.
   final ValueChanged<GeoPoint> onCenterChanged;
+
+  /// Told where the person is, each time that changes.
+  final ValueChanged<GeoPoint> onMyLocation;
 
   @override
   State<MapView> createState() => _MapViewState();
@@ -61,7 +81,8 @@ class _MapViewState extends State<MapView> {
   @override
   void didUpdateWidget(MapView oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.place != oldWidget.place) unawaited(_showPlace());
+    if (widget.place != oldWidget.place) unawaited(_drawPin());
+    if (widget.move != oldWidget.move) unawaited(_followMove());
   }
 
   Future<void> _loadStyle(Brightness brightness) async {
@@ -82,11 +103,16 @@ class _MapViewState extends State<MapView> {
     unawaited(_drawPin());
   }
 
-  Future<void> _showPlace() async {
-    await _drawPin();
-    final place = widget.place;
-    if (place == null) return;
-    await _controller?.animateCamera(CameraUpdate.newLatLngZoom(_latLng(place.point), _placeZoom));
+  void _mapCreated(MapLibreMapController controller) {
+    _controller = controller;
+    // The move can come before the map is there to make it.
+    unawaited(_followMove());
+  }
+
+  Future<void> _followMove() async {
+    final move = widget.move;
+    if (move == null) return;
+    await _controller?.animateCamera(CameraUpdate.newLatLngZoom(_latLng(move.point), move.zoom));
   }
 
   Future<void> _drawPin() async {
@@ -112,6 +138,11 @@ class _MapViewState extends State<MapView> {
     if (center != null) widget.onCenterChanged(GeoPoint(center.latitude, center.longitude));
   }
 
+  void _myLocationChanged(UserLocation location) {
+    final position = location.position;
+    widget.onMyLocation(GeoPoint(position.latitude, position.longitude));
+  }
+
   LatLng _latLng(GeoPoint point) => LatLng(point.latitude, point.longitude);
 
   /// The map library takes colors as "#RRGGBB".
@@ -124,12 +155,16 @@ class _MapViewState extends State<MapView> {
   Widget build(BuildContext context) {
     final style = _style;
     if (style == null) return const SizedBox.expand();
+    final colors = Theme.of(context).colorScheme;
     return MapLibreMap(
       styleString: style,
       initialCameraPosition: CameraPosition(target: _latLng(downtownDesMoines), zoom: _openingZoom),
       trackCameraPosition: true,
       compassEnabled: false,
-      onMapCreated: (controller) => _controller = controller,
+      myLocationEnabled: widget.showsMyLocation,
+      myLocationStyle: MyLocationStyle(fillColor: colors.primary, accuracyColor: colors.primary),
+      onUserLocationUpdated: _myLocationChanged,
+      onMapCreated: _mapCreated,
       onStyleLoadedCallback: _styleLoaded,
       onCameraIdle: _cameraIdle,
     );

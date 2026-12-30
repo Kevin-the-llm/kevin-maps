@@ -3,12 +3,14 @@ import 'package:kevin_sign_in/kevin_sign_in.dart';
 import 'package:kevinmaps/ui/app.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'ui/fake_map.dart';
+
 void main() {
   testWidgets('the app opens on sign-in, and the demo on the map', (tester) async {
     final signIn = KevinSignIn.inMemory(signInSettings);
     addTearDown(signIn.dispose);
     await tester.pumpWidget(
-      KevinApp(signIn: signIn, buildMap: (place, _) => Text('Map of ${place?.name}')),
+      KevinApp(signIn: signIn, buildMap: FakeMap.new, locationAccess: FakeLocationAccess()),
     );
     expect(find.text(appTitle), findsOneWidget);
     expect(find.text('Password'), findsOneWidget);

@@ -3,9 +3,11 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/demo_search_api.dart';
 import '../data/http_search_api.dart';
+import '../data/location_access.dart';
 import '../data/search_api.dart';
 import 'look.dart';
 import 'map_screen.dart';
+import 'map_view.dart';
 
 const appTitle = 'Kevin Maps';
 
@@ -15,12 +17,18 @@ const signInSettings = SignInSettings(appName: appTitle, serviceName: 'maps');
 
 /// The whole app: its theme, light and dark, and its first screen.
 class KevinApp extends StatelessWidget {
-  const KevinApp({super.key, required this.signIn, this.buildMap});
+  const KevinApp({
+    super.key,
+    required this.signIn,
+    this.buildMap = MapView.new,
+    this.locationAccess = const DeviceLocationAccess(),
+  });
 
   final KevinSignIn signIn;
 
-  /// Null for the real map. Tests give their own.
-  final BuildMap? buildMap;
+  /// Tests give their own map and permission.
+  final BuildMap buildMap;
+  final LocationAccess locationAccess;
 
   @override
   Widget build(BuildContext context) {
@@ -42,6 +50,7 @@ class KevinApp extends StatelessWidget {
       api: api,
       serverAddress: serverAddress,
       buildMap: buildMap,
+      locationAccess: locationAccess,
       onSignOut: (context) => askToSignOut(context, signIn),
     );
   }

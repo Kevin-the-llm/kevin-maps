@@ -6,7 +6,8 @@ plugins {
 
 android {
     namespace = "io.github.kevin_the_llm.kevinmaps"
-    compileSdk = flutter.compileSdkVersion
+    // permission_handler needs a newer Android SDK than Flutter's own.
+    compileSdk = 37
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
