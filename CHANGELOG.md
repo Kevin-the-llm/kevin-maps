@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.9.0](https://github.com/Kevin-the-llm/kevin-maps/compare/v0.8.0...v0.9.0) (2026-12-30)
+
+
+### Features
+
+* search for gas, food and more along the route ([#19](https://github.com/Kevin-the-llm/kevin-maps/issues/19)) ([0ad2d30](https://github.com/Kevin-the-llm/kevin-maps/commit/0ad2d3069f51c288a39bbf937310524debae1474))
+
 ## [0.8.0](https://github.com/Kevin-the-llm/kevin-maps/compare/v0.7.0...v0.8.0) (2026-12-30)
 
 
