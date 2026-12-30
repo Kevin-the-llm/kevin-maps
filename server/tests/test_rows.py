@@ -44,6 +44,12 @@ class PlaceRowTest(unittest.TestCase):
         self.assertEqual((place.latitude, place.longitude), (42.03, -93.63))
         self.assertEqual(place.website, "")
 
+    def test_category_is_named_once_for_people(self):
+        row = place_row(basic_category="restaurant", taxonomy={"primary": "pizza_restaurant"})
+        place = place_from_row(row, {"IA"})
+        self.assertEqual(place.category, "restaurant pizza restaurant")
+        self.assertEqual(place.category_name, "Pizza restaurant")
+
     def test_closed_unsure_and_far_places_are_left_out(self):
         self.assertIsNone(place_from_row(place_row(operating_status="permanently_closed"), {"IA"}))
         self.assertIsNone(place_from_row(place_row(confidence=0.2), {"IA"}))

@@ -1,9 +1,10 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kevin_sign_in/kevin_sign_in.dart';
 import 'package:kevinmaps/ui/app.dart';
+import 'package:material_ui/material_ui.dart';
 
 void main() {
-  testWidgets('the app opens on sign-in, and the demo on the first screen', (tester) async {
+  testWidgets('the app opens on sign-in, and the demo on the search', (tester) async {
     final signIn = KevinSignIn.inMemory(signInSettings);
     addTearDown(signIn.dispose);
     await tester.pumpWidget(KevinApp(signIn: signIn));
@@ -12,8 +13,12 @@ void main() {
 
     await tester.tap(find.textContaining('Try the demo'));
     await tester.pumpAndSettle();
-    expect(find.text('Nothing here yet.'), findsOneWidget);
+    await tester.enterText(find.byType(TextField), 'coffee');
+    await tester.pumpAndSettle(const Duration(milliseconds: 400));
+    expect(find.text('Cedar Creek Coffee'), findsOneWidget);
 
+    await tester.tap(find.byTooltip('Menu'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Sign out'));
     await tester.pumpAndSettle();
     expect(find.text('Password'), findsOneWidget);

@@ -4,9 +4,9 @@ Kevin Maps is a replacement for Google Maps, with a website and a mobile app. It
 Flutter app for Android and the web, with a small Python server that you run at home. Your
 server works out every search and every route, so no company learns where you go.
 
-**What works so far:** the app opens on Kevin's sign-in screen and then on an empty first
-screen. The server answers searches for places and addresses, but the app doesn't ask it
-yet.
+**What works so far:** the app opens on Kevin's sign-in screen and then on a search for places
+and addresses. It looks around downtown Des Moines until it has a map and knows where you
+are.
 
 ## Where the code goes
 

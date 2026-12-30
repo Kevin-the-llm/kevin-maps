@@ -17,7 +17,7 @@ class Result:
 
     kind: str
     name: str
-    category: str
+    category_name: str
     address: str
     city: str
     state: str
@@ -103,7 +103,7 @@ def place_result(row, words):
     return Result(
         kind="place",
         name=row["name"],
-        category=row["category"],
+        category_name=row["category_name"],
         address=row["address"],
         city=row["city"],
         state=row["state"],
@@ -132,7 +132,7 @@ def address_result(row, words):
     return Result(
         kind="address",
         name=address,
-        category="",
+        category_name="",
         address=address,
         city=row["city"],
         state=row["state"],

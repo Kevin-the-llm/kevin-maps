@@ -47,6 +47,6 @@
   {"search": "caseys", "from": "Ames", "name": "casey", "city": "Ames"},
   {"search": "starbuks ames", "from": "Ames", "name": "starbucks", "city": "Ames"},
   {"search": "drake universty", "from": "Des Moines", "name": "drake university", "city": "Des Moines"},
-  {"search": "gas station", "from": "Ames", "category": "gas station", "city": "Ames"},
+  {"search": "gas station", "from": "Ames", "category_name": "gas station", "city": "Ames"},
   {"search": "living history farms", "from": "Des Moines", "name": "living history farms", "city": "Urbandale"}
 ]

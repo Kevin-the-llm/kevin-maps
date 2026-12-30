@@ -37,7 +37,7 @@ def is_expected(result, expected):
     """Says whether a result is the one that the list expects."""
     if split_words(result.city) != split_words(expected["city"]):
         return False
-    for field in ("name", "address", "category"):
+    for field in ("name", "address", "category_name"):
         if field in expected and not has_words(getattr(result, field), expected[field]):
             return False
     return True

@@ -16,6 +16,7 @@ def make_place(name, category, address, city, location):
     return Place(
         name=name,
         category=category,
+        category_name=category.capitalize(),
         address=address,
         city=city,
         state="IA",
