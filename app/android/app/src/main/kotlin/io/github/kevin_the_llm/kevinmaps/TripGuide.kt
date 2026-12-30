@@ -41,6 +41,8 @@ class TripGuide(context: Context) : AndroidTtsStatusListener {
     /** Starts a trip on the first route in [routeAnswer], in Valhalla's OSRM format. */
     fun start(routeAnswer: String) {
         val route = readRoute(routeAnswer)
+        // The voice outlives a trip, and the screen of a new trip shows it as on.
+        voice.setMuted(false)
         if (voice.isInitializedSuccessfully) {
             ferrostar.startNavigation(route)
             return
