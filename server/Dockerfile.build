@@ -9,7 +9,10 @@ FROM protomaps/go-pmtiles:v1.31.2@sha256:06574f01f55a78f78f887bc7ebf729a5c093c0d
 # Debian and not Alpine: Valhalla's own package needs its C library.
 FROM python:3.13-slim-bookworm@sha256:e7eb637a371cde6969075753238611dfda78dc9eeea4b5790708ebf4f1addee7
 
-RUN apt-get update && apt-get upgrade --yes && rm -rf /var/lib/apt/lists/*
+# osmium reads OpenStreetMap's files with libexpat1.
+RUN apt-get update && apt-get upgrade --yes \
+ && apt-get install --yes --no-install-recommends libexpat1 \
+ && rm -rf /var/lib/apt/lists/*
 
 COPY --from=pmtiles /go-pmtiles /usr/local/bin/go-pmtiles
 

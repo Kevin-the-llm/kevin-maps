@@ -75,7 +75,8 @@ The image writes its nginx config at start, so `/etc/nginx/conf.d` must be writa
 [kevin-deploy](https://github.com/kevin-the-llm/kevin-deploy) chart runs it once a month:
 
 1. It downloads the newest public data: the map from Protomaps, places and addresses from
-   Overture, and roads from [Geofabrik](https://download.geofabrik.de).
+   Overture, and roads, restrooms and charging stations from
+   [Geofabrik](https://download.geofabrik.de).
 2. It builds the map file, the search file and Valhalla's road data in a new folder,
    `/data/maps/<date>/`.
 3. It tries 50 real searches and 5 real trips.

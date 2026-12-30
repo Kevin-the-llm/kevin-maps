@@ -6,6 +6,7 @@ const _quickSearches = [
   ('Gas', Icons.local_gas_station, 'gas station'),
   ('Food', Icons.restaurant, 'restaurant'),
   ('Coffee', Icons.local_cafe, 'coffee shop'),
+  ('Restroom', Icons.wc, 'restroom'),
   ('Groceries', Icons.shopping_cart, 'grocery store'),
   ('Charging', Icons.ev_station, 'charging station'),
 ];

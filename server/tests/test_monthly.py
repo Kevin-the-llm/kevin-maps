@@ -47,7 +47,12 @@ class MonthlyTest(FoldersTest):
     def make(self, date, trouble=None):
         """Runs the build with steps that do nothing, or with one that fails."""
         steps = mock.patch.multiple(
-            monthly, make_map=mock.Mock(), make_search=mock.Mock(side_effect=trouble), make_roads=mock.Mock())
+            monthly,
+            make_map=mock.Mock(),
+            download_states=mock.Mock(),
+            make_search=mock.Mock(side_effect=trouble),
+            make_roads=mock.Mock(),
+        )
         with steps, contextlib.redirect_stdout(io.StringIO()):
             monthly.make_all(self.data, date, 1)
 
