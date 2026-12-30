@@ -89,6 +89,8 @@ Future<void> _searchForCoffee(WidgetTester tester) async {
   await _waitFor(tester, result);
   await tester.tap(result);
   await _waitFor(tester, find.byTooltip('Close'));
+  // The map still slides in, and a tap on a moving button can miss it.
+  await tester.pump(const Duration(milliseconds: 500));
 }
 
 /// Asks Kevin, who only searches in the demo.
