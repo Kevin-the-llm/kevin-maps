@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.0](https://github.com/Kevin-the-llm/kevin-maps/compare/v0.1.0...v0.2.0) (2026-12-30)
+
+
+### Features
+
+* serve the map from your own server ([#5](https://github.com/Kevin-the-llm/kevin-maps/issues/5)) ([6202126](https://github.com/Kevin-the-llm/kevin-maps/commit/6202126eea7dae377de37f7eb488b2199e3b0653))
+
 ## 0.1.0 (2026-12-30)
 
 
