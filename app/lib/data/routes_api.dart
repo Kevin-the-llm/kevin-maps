@@ -15,6 +15,17 @@ class TripEnd {
   final bool isMyLocation;
 }
 
+/// A stop on the way that the person added.
+class AddedStop {
+  const AddedStop({required this.name, required this.point, required this.metersFromEnd});
+
+  final String name;
+  final GeoPoint point;
+
+  /// How far before the destination it comes. Stays the same as the trip goes on.
+  final double metersFromEnd;
+}
+
 /// One way to get there.
 class TripRoute {
   const TripRoute({

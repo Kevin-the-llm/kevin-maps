@@ -14,6 +14,8 @@ The map along the route is on your phone too, until the trip ends, and so are th
 stations, restaurants and restrooms near it.
 On the way you can search for gas, food or anything else along the route, see how many
 minutes each stop adds, and add one with a tap.
+Ask Kevin takes a sentence like "coffee on the way home". Kevin only reads what you want, and
+the app finds the places and the way itself.
 You can save places like home and work, encrypted on your own server.
 The map shows where you are once you allow it, and starts at downtown Des Moines until then.
 Your position stays on your phone, except in the searches and trips you ask your own server for.

@@ -19,7 +19,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Pin at null'), findsOneWidget);
 
-    await tester.tap(find.text('Search places and addresses'));
+    await tester.tap(find.text('Search the map'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), 'coffee');
     await tester.pumpAndSettle(const Duration(milliseconds: 400));

@@ -30,6 +30,8 @@ class DirectionsScreen extends StatefulWidget {
     required this.serverAddress,
     required this.start,
     required this.destination,
+    this.mode = TravelMode.drive,
+    this.stop,
     required this.showsMyLocation,
     this.tripGuide,
     required this.buildMap,
@@ -43,6 +45,12 @@ class DirectionsScreen extends StatefulWidget {
   /// Null when the app doesn't know where the person is.
   final TripEnd? start;
   final TripEnd destination;
+
+  /// The way to travel that shows first.
+  final TravelMode mode;
+
+  /// A stop on the way, or null.
+  final AddedStop? stop;
   final bool showsMyLocation;
 
   /// Null where the app can't guide a trip.
@@ -56,7 +64,14 @@ class DirectionsScreen extends StatefulWidget {
 class _DirectionsScreenState extends State<DirectionsScreen> {
   late TripEnd? _start = widget.start;
   late TripEnd? _destination = widget.destination;
-  TravelMode _mode = TravelMode.drive;
+  late TravelMode _mode = widget.mode;
+
+  /// Goes away with a change of an end, because it was on the old way.
+  late AddedStop? _stop = widget.stop;
+
+  /// Always the same list until the stop changes, because the map draws a new
+  /// list again.
+  late List<GeoPoint> _stopPoints = [?_stop?.point];
   int _chosenRoute = 0;
 
   /// What the server answered so far. A mode without an entry is still asked.
@@ -83,9 +98,15 @@ class _DirectionsScreenState extends State<DirectionsScreen> {
   }
 
   Future<void> _findRoutesFor(TravelMode mode, TripEnd start, TripEnd destination) async {
+    final stopPoints = _stopPoints;
     ModeRoutes answer;
     try {
-      final routes = await widget.routesApi.findRoutes(start.point, destination.point, mode);
+      final routes = await widget.routesApi.findRoutes(
+        start.point,
+        destination.point,
+        mode,
+        via: stopPoints,
+      );
       answer = ModeRoutes(routes: routes);
     } on SignInAgain {
       if (mounted) closeForSignIn(context);
@@ -95,8 +116,9 @@ class _DirectionsScreenState extends State<DirectionsScreen> {
     } on NotHome {
       answer = const ModeRoutes(problem: "Can't reach home right now.");
     }
-    // The person can have changed an end of the trip in the meantime.
+    // The person can have changed the trip in the meantime.
     if (!mounted || start != _start || destination != _destination) return;
+    if (stopPoints != _stopPoints) return;
     setState(() {
       _answers[mode] = answer;
       if (mode == _mode) _fitRoutes();
@@ -118,8 +140,21 @@ class _DirectionsScreenState extends State<DirectionsScreen> {
     });
   }
 
+  void _dropStop() {
+    _stop = null;
+    _stopPoints = const [];
+  }
+
+  void _removeStop() {
+    setState(() {
+      _dropStop();
+      _findRoutes();
+    });
+  }
+
   void _swapEnds() {
     setState(() {
+      _dropStop();
       final oldStart = _start;
       _start = _destination;
       _destination = oldStart;
@@ -143,6 +178,7 @@ class _DirectionsScreenState extends State<DirectionsScreen> {
     final start = await _searchEnd();
     if (start == null || !mounted) return;
     setState(() {
+      _dropStop();
       _start = start;
       _findRoutes();
     });
@@ -152,6 +188,7 @@ class _DirectionsScreenState extends State<DirectionsScreen> {
     final destination = await _searchEnd();
     if (destination == null || !mounted) return;
     setState(() {
+      _dropStop();
       _destination = destination;
       _findRoutes();
     });
@@ -174,6 +211,7 @@ class _DirectionsScreenState extends State<DirectionsScreen> {
           route: _routes[_chosenRoute],
           destination: _destination!,
           mode: _mode,
+          stop: _stop,
           buildMap: widget.buildMap,
         ),
       ),
@@ -227,6 +265,7 @@ class _DirectionsScreenState extends State<DirectionsScreen> {
       move: _move,
       routes: _routes,
       chosenRoute: _chosenRoute,
+      choices: _stopPoints,
       showsMyLocation: widget.showsMyLocation,
       onCenterChanged: (_) {},
       onMyLocation: (_) {},
@@ -239,11 +278,19 @@ class _DirectionsScreenState extends State<DirectionsScreen> {
     }
     final answer = _answers[_mode];
     final problem = answer?.problem;
+    final stop = _stop;
     return Column(
       mainAxisSize: MainAxisSize.min,
       spacing: 8,
       children: [
         TravelModePicker(answers: _answers, chosen: _mode, onChoose: _chooseMode),
+        if (stop != null)
+          InputChip(
+            avatar: const Icon(Icons.add_location_alt_outlined),
+            label: Text('With a stop at ${stop.name}'),
+            deleteButtonTooltipMessage: 'Remove the stop',
+            onDeleted: _removeStop,
+          ),
         if (answer == null) const LinearProgressIndicator(),
         if (problem != null) Text(problem),
         for (final (index, route) in _routes.indexed)
