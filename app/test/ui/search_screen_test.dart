@@ -2,7 +2,9 @@ import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kevin_sign_in/kevin_sign_in.dart';
+import 'package:kevinmaps/data/demo_places_api.dart';
 import 'package:kevinmaps/data/models.dart';
+import 'package:kevinmaps/data/my_places.dart';
 import 'package:kevinmaps/data/search_api.dart';
 import 'package:kevinmaps/ui/search_screen.dart';
 import 'package:material_ui/material_ui.dart';
@@ -39,7 +41,11 @@ void main() {
     api = SlowSearchApi();
     await tester.pumpWidget(
       MaterialApp(
-        home: SearchScreen(api: api, center: downtownDesMoines),
+        home: SearchScreen(
+          api: api,
+          myPlaces: MyPlaces(DemoPlacesApi()),
+          center: downtownDesMoines,
+        ),
       ),
     );
   }

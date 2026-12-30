@@ -9,11 +9,13 @@ class PlaceCard extends StatelessWidget {
     super.key,
     required this.place,
     required this.onDirections,
+    required this.onSave,
     required this.onClose,
   });
 
   final FoundPlace place;
   final VoidCallback onDirections;
+  final VoidCallback onSave;
   final VoidCallback onClose;
 
   @override
@@ -46,7 +48,7 @@ class PlaceCard extends StatelessWidget {
                       label: const Text('Directions'),
                     ),
                     const SizedBox(height: 8),
-                    PlaceButtons(place: place),
+                    PlaceButtons(place: place, onSave: onSave),
                   ],
                 ),
               ),

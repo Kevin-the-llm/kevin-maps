@@ -12,6 +12,7 @@ are can guide you: it shows and says each turn, and finds a new route when you l
 one. Without a connection it follows the route on your phone and finds no new one.
 On the way you can search for gas, food or anything else along the route, see how many
 minutes each stop adds, and add one with a tap.
+You can save places like home and work, encrypted on your own server.
 The map shows where you are once you allow it, and starts at downtown Des Moines until then.
 Your position stays on your phone, except in the searches and trips you ask your own server for.
 
@@ -40,6 +41,8 @@ Every setting is an environment variable.
 | `KEVINMAPS_SEARCH_FILE` | The search file, default `/data/search.sqlite`. A new one is used at the next search |
 | `KEVINMAPS_MAP_FILE` | The map file, default `/data/map.sqlite`. A new one is used at the next request |
 | `KEVINMAPS_ROUTES_URL` | [Valhalla](https://valhalla.github.io/valhalla/), for directions. `https://`, or `http://` to a Service inside the cluster. Without it there are no directions |
+| `KEVINMAPS_STORE_KEY` | Optional: the key that encrypts saved places and recent searches. Make one with `python -m kevinmaps.store.crypto`. Without it the app can't save places |
+| `KEVINMAPS_STORE_FILE` | Where they are, default `/store/places.sqlite`. The service must be able to write there |
 | `KEVINMAPS_LOG_KEY` | Optional: the key that hides ids in the logs, so they match across restarts |
 | `KEVINMAPS_HOST`, `KEVINMAPS_PORT` | Where the API listens, default `0.0.0.0` and 8080 |
 
@@ -55,6 +58,11 @@ as Valhalla writes them, the best one first.
 `route`, a list of 2 to 1,000 positions that starts where the person is. It answers up to
 three results in the order the trip reaches them. Their `distance_km` is the way along the
 route, and `added_seconds` is how much longer the trip gets.
+
+`GET /v1/places` answers a person's `saved` places and `recent` searches. `POST` calls change
+them, and answer the same: `/v1/places/saved` and `/v1/places/recent` add a place in the
+form that a search answers, `/v1/places/saved/remove` takes an `id`, and
+`/v1/places/recent/clear` empties the list.
 
 The map under `/v1/map/` needs no login either: its tiles, fonts and icons. The tiles are
 public OpenStreetMap data, and the map view can't renew a login that ends during a trip.

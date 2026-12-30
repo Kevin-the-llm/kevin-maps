@@ -1,2 +1,5 @@
 # The server is standard library only. Add a library only with a reason in a
 # comment, and pin its version.
+
+# AES-256-GCM and HKDF for the saved places. Python has no AES of its own.
+cryptography==51.0.1

@@ -28,6 +28,14 @@ class MapsServer {
       body: body,
       headers: const {'Content-Type': 'application/json'},
     );
+    return _read(response, read);
+  }
+
+  /// Gives the answer at [path] to [read]. Throws the same as [ask].
+  Future<T> load<T>(String path, T Function(Map<String, Object?> answer) read) async =>
+      _read(await session.send('GET', path), read);
+
+  T _read<T>(HomeResponse response, T Function(Map<String, Object?> answer) read) {
     final answer = _readAnswer(response);
     try {
       return read(answer);

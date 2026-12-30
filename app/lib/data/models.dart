@@ -40,7 +40,8 @@ class FoundPlace {
       phone = json['phone'] as String,
       website = json['website'] as String,
       point = GeoPoint((json['latitude'] as num).toDouble(), (json['longitude'] as num).toDouble()),
-      distanceKm = (json['distance_km'] as num).toDouble(),
+      // A saved place has none: it depends on where the person is.
+      distanceKm = (json['distance_km'] as num? ?? 0).toDouble(),
       isAddress = json['kind'] == 'address';
 
   final String name;
@@ -61,6 +62,37 @@ class FoundPlace {
 
   /// An address has its street as its name.
   final bool isAddress;
+
+  /// The same place under the person's own name for it.
+  FoundPlace named(String ownName) {
+    return FoundPlace(
+      name: ownName,
+      categoryName: categoryName,
+      address: address,
+      city: city,
+      state: state,
+      point: point,
+      distanceKm: distanceKm,
+      phone: phone,
+      website: website,
+      // The address is no longer the name, so it shows below it.
+      isAddress: isAddress && ownName == name,
+    );
+  }
+
+  /// Writes the place as the server keeps it.
+  Map<String, Object?> toJson() => {
+    'kind': isAddress ? 'address' : 'place',
+    'name': name,
+    'category_name': categoryName,
+    'address': address,
+    'city': city,
+    'state': state,
+    'postcode': '',
+    'phone': phone,
+    'website': website,
+    ...positionJson(point),
+  };
 
   /// Its street, city and state, without the parts that nobody knows.
   String get whereText {

@@ -2,10 +2,12 @@ import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kevin_sign_in/kevin_sign_in.dart';
+import 'package:kevinmaps/data/demo_places_api.dart';
 import 'package:kevinmaps/data/demo_routes_api.dart';
 import 'package:kevinmaps/data/demo_search_api.dart';
 import 'package:kevinmaps/data/maps_server.dart';
 import 'package:kevinmaps/data/models.dart';
+import 'package:kevinmaps/data/my_places.dart';
 import 'package:kevinmaps/data/routes_api.dart';
 import 'package:kevinmaps/data/trip_guide.dart';
 import 'package:kevinmaps/ui/directions_screen.dart';
@@ -72,6 +74,7 @@ Future<void> _openDirections(
       MaterialPageRoute(
         builder: (_) => DirectionsScreen(
           searchApi: const DemoSearchApi(),
+          myPlaces: MyPlaces(DemoPlacesApi()),
           routesApi: routesApi,
           serverAddress: null,
           start: start,

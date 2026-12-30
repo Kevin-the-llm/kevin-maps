@@ -14,8 +14,9 @@ RUN pip install --no-cache-dir -r requirements.txt \
  && pip uninstall -y pip
 COPY kevinmaps ./kevinmaps
 
-# Pod Security "restricted": a fixed non-root user. It only reads /data.
-RUN adduser -D -H -u 10001 kevinmaps && mkdir /data
+# Pod Security "restricted": a fixed non-root user. It only reads /data, and
+# writes the saved places to /store.
+RUN adduser -D -H -u 10001 kevinmaps && mkdir /data /store && chown 10001:10001 /store
 USER 10001:10001
 
 ENV PYTHONUNBUFFERED=1 \

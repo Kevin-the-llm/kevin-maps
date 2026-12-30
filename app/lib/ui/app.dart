@@ -1,13 +1,16 @@
 import 'package:kevin_sign_in/kevin_sign_in.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../data/demo_places_api.dart';
 import '../data/demo_routes_api.dart';
 import '../data/demo_search_api.dart';
+import '../data/http_places_api.dart';
 import '../data/http_routes_api.dart';
 import '../data/http_search_api.dart';
 import '../data/location_access.dart';
 import '../data/maps_server.dart';
 import '../data/phone_trip_guide.dart';
+import '../data/places_api.dart';
 import '../data/routes_api.dart';
 import '../data/search_api.dart';
 import '../data/trip_guide.dart';
@@ -49,12 +52,13 @@ class KevinApp extends StatelessWidget {
           return _buildFirstScreen(
             HttpSearchApi(server),
             HttpRoutesApi(server),
+            HttpPlacesApi(server),
             session.serviceAddress,
             tripGuide: phoneTripGuide(),
           );
         },
         buildDemo: (context) =>
-            _buildFirstScreen(const DemoSearchApi(), const DemoRoutesApi(), null),
+            _buildFirstScreen(const DemoSearchApi(), const DemoRoutesApi(), DemoPlacesApi(), null),
       ),
     );
   }
@@ -62,12 +66,14 @@ class KevinApp extends StatelessWidget {
   Widget _buildFirstScreen(
     SearchApi api,
     RoutesApi routesApi,
+    PlacesApi placesApi,
     String? serverAddress, {
     TripGuide? tripGuide,
   }) {
     return MapScreen(
       api: api,
       routesApi: routesApi,
+      placesApi: placesApi,
       serverAddress: serverAddress,
       tripGuide: tripGuide,
       buildMap: buildMap,
