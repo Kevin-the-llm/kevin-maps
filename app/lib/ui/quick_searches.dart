@@ -1,12 +1,14 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../data/places_on_trip.dart';
+
 /// What people look for on the way: the button, its icon, and the words that
 /// find it on the server.
 const _quickSearches = [
-  ('Gas', Icons.local_gas_station, 'gas station'),
-  ('Food', Icons.restaurant, 'restaurant'),
+  ('Gas', Icons.local_gas_station, gasWords),
+  ('Food', Icons.restaurant, foodWords),
   ('Coffee', Icons.local_cafe, 'coffee shop'),
-  ('Restroom', Icons.wc, 'restroom'),
+  ('Restroom', Icons.wc, restroomWords),
   ('Groceries', Icons.shopping_cart, 'grocery store'),
   ('Charging', Icons.ev_station, 'charging station'),
 ];

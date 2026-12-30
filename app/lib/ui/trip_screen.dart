@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/maps_server.dart';
 import '../data/models.dart';
+import '../data/places_on_trip.dart';
 import '../data/route_ahead.dart';
 import '../data/routes_api.dart';
 import '../data/search_api.dart';
@@ -85,6 +86,9 @@ class _TripScreenState extends State<TripScreen> {
   Future<void> _lastRouteChange = Future.value();
   bool _isSearchOpen = false;
 
+  /// For a search without a connection.
+  late PlacesOnTrip _placesOnTrip;
+
   /// What the search along the route found.
   List<GeoPoint> _choices = const [];
 
@@ -94,6 +98,7 @@ class _TripScreenState extends State<TripScreen> {
   @override
   void initState() {
     super.initState();
+    _loadPlacesOnTrip();
     _subscription = widget.tripGuide.updates.listen(_tripChanged);
     unawaited(_start());
   }
@@ -101,9 +106,15 @@ class _TripScreenState extends State<TripScreen> {
   @override
   void dispose() {
     _newRoutePause?.cancel();
+    _placesOnTrip.cancel();
     unawaited(_subscription.cancel());
     unawaited(widget.tripGuide.stop());
     super.dispose();
+  }
+
+  void _loadPlacesOnTrip() {
+    _placesOnTrip = PlacesOnTrip(widget.searchApi, _routes.single.points, widget.mode);
+    unawaited(_placesOnTrip.load());
   }
 
   Future<void> _start() async {
@@ -185,6 +196,8 @@ class _TripScreenState extends State<TripScreen> {
           _routes = [routes.first];
           _stops = stops;
         });
+        _placesOnTrip.cancel();
+        _loadPlacesOnTrip();
       }
       return null;
     } on NotHome {
@@ -199,10 +212,16 @@ class _TripScreenState extends State<TripScreen> {
     }
   }
 
-  Future<List<PlaceAhead>> _searchAlongRoute(String text) {
+  Future<List<PlaceAhead>> _searchAlongRoute(String text) async {
     final update = _update!;
     final route = routeAhead(_routes.single.points, update.position!, update.metersLeft);
-    return widget.searchApi.searchAlong(text, route, widget.mode);
+    try {
+      return await widget.searchApi.searchAlong(text, route, widget.mode);
+    } on NotHome {
+      return _placesOnTrip.find(text, _update!.metersLeft) ?? (throw const NotHome());
+    } on SignInAgain {
+      return _placesOnTrip.find(text, _update!.metersLeft) ?? (throw const SignInAgain());
+    }
   }
 
   void _showPlacesAhead(List<PlaceAhead> places) {
@@ -230,13 +249,15 @@ class _TripScreenState extends State<TripScreen> {
     _closeSearch();
     final problem = await _changeRoute((stops) => _withStop(stops, newStop));
     if (!mounted) return;
+    // Without a way there, the person still sees where it is.
+    if (problem != null) setState(() => _choices = [found.place.point]);
     ScaffoldMessenger.of(context).showSnackBar(
       problem == null
           ? SnackBar(
               content: Text('Added ${found.place.name}.'),
               action: SnackBarAction(label: 'Undo', onPressed: () => _removeStop(newStop)),
             )
-          : SnackBar(content: Text(problem)),
+          : SnackBar(content: Text('$problem ${found.place.name} stays on the map.')),
     );
   }
 

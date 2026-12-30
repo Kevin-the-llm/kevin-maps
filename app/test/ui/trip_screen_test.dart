@@ -6,7 +6,9 @@ import 'package:kevin_sign_in/kevin_sign_in.dart';
 import 'package:kevinmaps/data/demo_routes_api.dart';
 import 'package:kevinmaps/data/demo_search_api.dart';
 import 'package:kevinmaps/data/models.dart';
+import 'package:kevinmaps/data/places_on_trip.dart';
 import 'package:kevinmaps/data/routes_api.dart';
+import 'package:kevinmaps/data/search_api.dart';
 import 'package:kevinmaps/data/trip_guide.dart';
 import 'package:kevinmaps/ui/map_view.dart';
 import 'package:kevinmaps/ui/trip_screen.dart';
@@ -72,6 +74,19 @@ class CountingRoutesApi implements RoutesApi {
   }
 }
 
+/// Answers like the demo until the connection is gone.
+class LosingSearchApi extends DemoSearchApi {
+  bool isConnected = true;
+
+  @override
+  Future<List<PlaceAhead>> searchAlong(String text, List<GeoPoint> route, TravelMode mode) async {
+    if (!isConnected) throw const NotHome();
+    if (text != gasWords) return const [];
+    final places = await super.searchAlong(text, route, mode);
+    return [for (final found in places) found.withDistance(3)];
+  }
+}
+
 TripUpdate _going({bool isOffRoute = false, int stopsLeft = 1}) {
   return TripUpdate(
     phase: TripPhase.going,
@@ -87,7 +102,12 @@ TripUpdate _going({bool isOffRoute = false, int stopsLeft = 1}) {
   );
 }
 
-Future<void> _openTrip(WidgetTester tester, FakeTripGuide guide, {RoutesApi? routesApi}) async {
+Future<void> _openTrip(
+  WidgetTester tester,
+  FakeTripGuide guide, {
+  RoutesApi? routesApi,
+  SearchApi searchApi = const DemoSearchApi(),
+}) async {
   addTearDown(guide.sent.close);
   final routes = await const DemoRoutesApi().findRoutes(_here, _dentist.point, TravelMode.drive);
   await tester.pumpWidget(const MaterialApp(home: Scaffold(body: Text('The map'))));
@@ -97,7 +117,7 @@ Future<void> _openTrip(WidgetTester tester, FakeTripGuide guide, {RoutesApi? rou
       MaterialPageRoute(
         builder: (_) => TripScreen(
           tripGuide: guide,
-          searchApi: const DemoSearchApi(),
+          searchApi: searchApi,
           routesApi: routesApi ?? CountingRoutesApi(),
           serverAddress: null,
           route: routes.first,
@@ -311,6 +331,28 @@ void main() {
     await tester.pumpAndSettle();
     expect(guide.newRoutes, hasLength(2));
     expect(api.lastVia, isEmpty);
+  });
+
+  testWidgets('without a connection it still finds gas, and shows where it is', (tester) async {
+    final guide = FakeTripGuide();
+    final searchApi = LosingSearchApi();
+    final routesApi = CountingRoutesApi(const NotHome());
+    await _openTrip(tester, guide, routesApi: routesApi, searchApi: searchApi);
+    await _send(tester, guide, _going());
+    searchApi.isConnected = false;
+    await tester.tap(find.byTooltip('Search along the route'));
+    await tester.pump();
+    await tester.tap(find.text('Coffee'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('No connection'), findsOneWidget);
+
+    await tester.tap(find.text('Gas'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Riverside Gas'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Riverside Gas stays on the map.'), findsOneWidget);
+    expect(_map(tester).choices, hasLength(1));
+    expect(guide.newRoutes, isEmpty);
   });
 
   testWidgets('says when the person is there, and stays until they close it', (tester) async {
