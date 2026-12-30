@@ -18,12 +18,16 @@ class AlongRoutePanel extends StatefulWidget {
   const AlongRoutePanel({
     super.key,
     required this.search,
+    this.firstSearch,
     required this.onFound,
     required this.onChosen,
     required this.onClose,
   });
 
   final SearchAlongRoute search;
+
+  /// Searched at once, because the driver already said it. Or null.
+  final String? firstSearch;
 
   /// Told what a search found, so that the map can show it.
   final ValueChanged<List<PlaceAhead>> onFound;
@@ -40,6 +44,13 @@ class _AlongRoutePanelState extends State<AlongRoutePanel> {
   /// Null until the first answer.
   List<PlaceAhead>? _places;
   String? _problem;
+
+  @override
+  void initState() {
+    super.initState();
+    final firstSearch = widget.firstSearch;
+    if (firstSearch != null) unawaited(_search(firstSearch));
+  }
 
   Future<void> _search(String typedText) async {
     final text = typedText.trim();

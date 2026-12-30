@@ -13,10 +13,12 @@ import '../data/routes_api.dart';
 import '../data/search_api.dart';
 import '../data/trip_guide.dart';
 import '../data/trip_news.dart';
+import '../data/trip_voice.dart';
 import 'along_route_panel.dart';
 import 'map_view.dart';
 import 'road_event_sign.dart';
 import 'trip_bar.dart';
+import 'trip_voice_bar.dart';
 import 'turn_banner.dart';
 
 /// How long the app waits before it asks for a new route again.
@@ -46,6 +48,7 @@ class TripScreen extends StatefulWidget {
     required this.destination,
     required this.mode,
     this.stop,
+    this.voice,
     required this.buildMap,
   });
 
@@ -59,6 +62,9 @@ class TripScreen extends StatefulWidget {
 
   /// A stop that [route] already has, or null.
   final AddedStop? stop;
+
+  /// Null when the driver can't speak to the app.
+  final TripVoice? voice;
   final BuildMap buildMap;
 
   @override
@@ -88,6 +94,10 @@ class _TripScreenState extends State<TripScreen> {
   /// Ends when the last change of the route is done.
   Future<void> _lastRouteChange = Future.value();
   bool _isSearchOpen = false;
+  bool _isVoiceOpen = false;
+
+  /// What the driver said to look for. Null when they opened the search by hand.
+  String? _spokenSearch;
 
   /// For a search without a connection.
   PlacesOnTrip? _placesOnTrip;
@@ -328,9 +338,47 @@ class _TripScreenState extends State<TripScreen> {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(problem)));
   }
 
-  void _toggleSound() {
-    setState(() => _isMuted = !_isMuted);
-    unawaited(widget.tripGuide.setMuted(_isMuted));
+  void _setMuted(bool isMuted) {
+    setState(() => _isMuted = isMuted);
+    unawaited(widget.tripGuide.setMuted(isMuted));
+  }
+
+  void _openVoice() {
+    setState(() => _isVoiceOpen = true);
+    // The microphone would hear the spoken turns too.
+    unawaited(widget.tripGuide.setMuted(true));
+  }
+
+  /// Lets the guide speak again. Runs after the trip too, so it has no setState.
+  void _endQuiet() => unawaited(widget.tripGuide.setMuted(_isMuted));
+
+  void _closeVoice() => setState(() => _isVoiceOpen = false);
+
+  void _doRequest(SpokenRequest request) {
+    _closeVoice();
+    final search = request.search;
+    final problem = request.problem;
+    if (search != null) _openSearch(search);
+    if (problem != null) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(problem)));
+    }
+    switch (request.command) {
+      case TripCommand.mute:
+        _setMuted(true);
+      case TripCommand.unmute:
+        _setMuted(false);
+      case TripCommand.end:
+        _close();
+      case null:
+        break;
+    }
+  }
+
+  void _openSearch([String? spokenSearch]) {
+    setState(() {
+      _isSearchOpen = true;
+      _spokenSearch = spokenSearch;
+    });
   }
 
   void _followAgain() {
@@ -390,9 +438,19 @@ class _TripScreenState extends State<TripScreen> {
     if (_isSearchOpen && update.phase == TripPhase.going) {
       return AlongRoutePanel(
         search: _searchAlongRoute,
+        firstSearch: _spokenSearch,
         onFound: _showPlacesAhead,
         onChosen: _addStop,
         onClose: _closeSearch,
+      );
+    }
+    final voice = widget.voice;
+    if (_isVoiceOpen && voice != null && update.phase == TripPhase.going) {
+      return TripVoiceBar(
+        voice: voice,
+        onRecorded: _endQuiet,
+        onRequest: _doRequest,
+        onClose: _closeVoice,
       );
     }
     return TripBar(update: update, destination: widget.destination.name, onEnd: _close);
@@ -440,7 +498,8 @@ class _TripScreenState extends State<TripScreen> {
   }
 
   Widget _buildButtons() {
-    final canSearch = _update?.phase == TripPhase.going && !_isSearchOpen;
+    final isPanelOpen = _isSearchOpen || _isVoiceOpen;
+    final canAsk = _update?.phase == TripPhase.going && !isPanelOpen;
     return Column(
       spacing: 12,
       children: [
@@ -451,17 +510,24 @@ class _TripScreenState extends State<TripScreen> {
             onPressed: _followAgain,
             child: const Icon(Icons.navigation),
           ),
-        if (canSearch)
+        if (canAsk && widget.voice != null)
+          FloatingActionButton(
+            heroTag: 'voice',
+            tooltip: 'Say it to Kevin',
+            onPressed: _openVoice,
+            child: const Icon(Icons.mic),
+          ),
+        if (canAsk)
           FloatingActionButton(
             heroTag: 'search',
             tooltip: 'Search along the route',
-            onPressed: () => setState(() => _isSearchOpen = true),
+            onPressed: _openSearch,
             child: const Icon(Icons.search),
           ),
         FloatingActionButton(
           heroTag: 'sound',
           tooltip: _isMuted ? 'Turn the voice on' : 'Mute the voice',
-          onPressed: _toggleSound,
+          onPressed: () => _setMuted(!_isMuted),
           child: Icon(_isMuted ? Icons.volume_off : Icons.volume_up),
         ),
       ],

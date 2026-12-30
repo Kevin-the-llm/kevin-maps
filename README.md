@@ -15,7 +15,8 @@ one. Without a connection it follows the route on your phone and finds no new on
 The map along the route is on your phone too, until the trip ends, and so are the gas
 stations, restaurants and restrooms near it.
 On the way you can search for gas, food or anything else along the route, see how many
-minutes each stop adds, and add one with a tap.
+minutes each stop adds, and add one with a tap. On the phone you can also say it, or say
+"mute" or "stop". The app does those two without asking Kevin.
 Ask Kevin takes a sentence like "coffee on the way home", typed or, on the phone, spoken.
 Kevin only reads what you want, and the app finds the places and the way itself. Your own
 server turns the sound into words, and nobody keeps it.

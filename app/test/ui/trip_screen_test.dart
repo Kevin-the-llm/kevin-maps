@@ -5,19 +5,23 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:kevin_sign_in/kevin_sign_in.dart';
 import 'package:kevinmaps/data/demo_routes_api.dart';
 import 'package:kevinmaps/data/demo_search_api.dart';
+import 'package:kevinmaps/data/kevin_api.dart';
 import 'package:kevinmaps/data/models.dart';
 import 'package:kevinmaps/data/places_on_trip.dart';
 import 'package:kevinmaps/data/road_news.dart';
 import 'package:kevinmaps/data/routes_api.dart';
 import 'package:kevinmaps/data/search_api.dart';
 import 'package:kevinmaps/data/trip_guide.dart';
+import 'package:kevinmaps/data/trip_voice.dart';
 import 'package:kevinmaps/ui/map_view.dart';
 import 'package:kevinmaps/ui/road_event_sign.dart';
 import 'package:kevinmaps/ui/trip_screen.dart';
 import 'package:kevinmaps/ui/turn_banner.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../data/ask_kevin_test.dart' show FixedKevinApi;
 import 'fake_map.dart';
+import 'fake_recorder.dart';
 
 const _here = GeoPoint(41.59, -93.61);
 const _dentist = TripEnd(name: 'Dentist', point: GeoPoint(41.6, -93.7));
@@ -147,6 +151,7 @@ Future<void> _openTrip(
   FakeTripGuide guide, {
   RoutesApi? routesApi,
   SearchApi searchApi = const DemoSearchApi(),
+  TripVoice? voice,
 }) async {
   addTearDown(guide.sent.close);
   final routes = await const DemoRoutesApi().findRoutes(_here, _dentist.point, TravelMode.drive);
@@ -163,6 +168,7 @@ Future<void> _openTrip(
           route: routes.first,
           destination: _dentist,
           mode: TravelMode.drive,
+          voice: voice,
           buildMap: FakeMap.new,
         ),
       ),
@@ -175,6 +181,29 @@ Future<void> _send(WidgetTester tester, FakeTripGuide guide, TripUpdate update) 
   guide.sent.add(update);
   await tester.pump();
   await tester.pump();
+}
+
+/// Says a sentence during a trip. Kevin understands it as [wish].
+Future<FakeTripGuide> _say(
+  WidgetTester tester,
+  String sentence, {
+  KevinWish wish = const KevinWish(job: KevinJob.nothing),
+}) async {
+  final guide = FakeTripGuide();
+  final recorder = FakeRecorder();
+  final voice = TripVoice(
+    recorder: recorder,
+    kevinApi: FixedKevinApi(wish, heard: sentence),
+  );
+  await _openTrip(tester, guide, voice: voice);
+  await _send(tester, guide, _going());
+  await tester.tap(find.byTooltip('Say it to Kevin'));
+  await tester.pump();
+  expect(find.text("I'm listening."), findsOneWidget);
+  expect(guide.isMuted, isTrue);
+  recorder.hear(Uint8List(44));
+  await tester.pumpAndSettle();
+  return guide;
 }
 
 FakeMap _map(WidgetTester tester) => tester.widget<FakeMap>(find.byType(FakeMap));
@@ -348,6 +377,48 @@ void main() {
     await _send(tester, guide, _going(isOffRoute: true));
     expect(api.lastVia, isEmpty);
     await tester.pump(timeBetweenNewRoutes);
+  });
+
+  testWidgets('a spoken search shows places to tap', (tester) async {
+    const wish = KevinWish(job: KevinJob.find, what: gasWords);
+    final guide = await _say(tester, 'Find me some gas.', wish: wish);
+    expect(find.text('Riverside Gas'), findsOneWidget);
+    expect(guide.isMuted, isFalse);
+  });
+
+  testWidgets('mute works without Kevin', (tester) async {
+    final guide = await _say(tester, 'Mute.');
+    expect(guide.isMuted, isTrue);
+    expect(find.byTooltip('Turn the voice on'), findsOneWidget);
+  });
+
+  testWidgets('stop ends the trip', (tester) async {
+    await _say(tester, 'Hey Kevin, stop!');
+    expect(find.text('The map'), findsOneWidget);
+  });
+
+  testWidgets('says what the driver can ask when Kevin has no job', (tester) async {
+    final guide = await _say(tester, 'Tell me a joke.');
+    expect(find.textContaining('You can say'), findsOneWidget);
+    expect(find.byTooltip('Say it to Kevin'), findsOneWidget);
+    expect(guide.isMuted, isFalse);
+  });
+
+  testWidgets('closing the microphone turns it off and the voice on', (tester) async {
+    final guide = FakeTripGuide();
+    final recorder = FakeRecorder();
+    const kevinApi = FixedKevinApi(KevinWish(job: KevinJob.nothing));
+    final voice = TripVoice(recorder: recorder, kevinApi: kevinApi);
+    await _openTrip(tester, guide, voice: voice);
+    await _send(tester, guide, _going());
+    await tester.tap(find.byTooltip('Say it to Kevin'));
+    await tester.pump();
+    await tester.tap(find.byTooltip('Close the microphone'));
+    await tester.pump();
+    expect(recorder.isStopped, isTrue);
+    recorder.hear(null);
+    await tester.pump();
+    expect(guide.isMuted, isFalse);
   });
 
   testWidgets('a stop added while a new route is on its way is not lost', (tester) async {
