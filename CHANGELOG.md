@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.24.0](https://github.com/Kevin-the-llm/kevin-maps/compare/v0.23.1...v0.24.0) (2026-12-30)
+
+
+### Features
+
+* open addresses from other apps ([#51](https://github.com/Kevin-the-llm/kevin-maps/issues/51)) ([e126fb3](https://github.com/Kevin-the-llm/kevin-maps/commit/e126fb3f953dec3834aff3e6fe1855e9dcecbce4))
+
 ## [0.23.1](https://github.com/Kevin-the-llm/kevin-maps/compare/v0.23.0...v0.23.1) (2026-12-30)
 
 
