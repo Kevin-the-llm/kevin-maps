@@ -6,6 +6,7 @@ import dataclasses
 import os
 
 from kevinmaps.api.errors import bad_request, no_map_yet, no_route, not_found, routes_down
+from kevinmaps.api.kevin_calls import post_ask
 from kevinmaps.api.place_calls import get_places, post_clear_recent, post_recent, post_remove_saved, post_saved
 from kevinmaps.api.routing import compile_routes
 from kevinmaps.api.values import read_degrees, read_text
@@ -215,6 +216,7 @@ ROUTES = compile_routes([
     ("POST", "/v1/places/saved/remove", post_remove_saved, True),
     ("POST", "/v1/places/recent", post_recent, True),
     ("POST", "/v1/places/recent/clear", post_clear_recent, True),
+    ("POST", "/v1/kevin/ask", post_ask, True),
     ("GET", "/v1/map/tiles/{zoom}/{x}/{y}", get_tile, False),
     ("GET", "/v1/map/fonts/{font}/{letters}.pbf", get_letters, False),
     ("GET", "/v1/map/sprites/{name}", get_sprite, False),

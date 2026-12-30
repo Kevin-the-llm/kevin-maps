@@ -45,6 +45,7 @@ Every setting is an environment variable.
 | `KEVINMAPS_ROUTES_URL` | [Valhalla](https://valhalla.github.io/valhalla/), for directions. `https://`, or `http://` to a Service inside the cluster. Without it there are no directions |
 | `KEVINMAPS_STORE_KEY` | Optional: the key that encrypts saved places and recent searches. Make one with `python -m kevinmaps.store.crypto`. Without it the app can't save places |
 | `KEVINMAPS_STORE_FILE` | Where they are, default `/store/places.sqlite`. The service must be able to write there |
+| `KEVINMAPS_LIBRECHAT_EMAIL`, `KEVINMAPS_LIBRECHAT_PASSWORD` | Optional: a login of Kevin's own at LibreChat, for Ask Kevin. LibreChat needs a `maps-helper` entry without tools |
 | `KEVINMAPS_LOG_KEY` | Optional: the key that hides ids in the logs, so they match across restarts |
 | `KEVINMAPS_HOST`, `KEVINMAPS_PORT` | Where the API listens, default `0.0.0.0` and 8080 |
 
@@ -65,6 +66,10 @@ route, and `added_seconds` is how much longer the trip gets.
 them, and answer the same: `/v1/places/saved` and `/v1/places/recent` add a place in the
 form that a search answers, `/v1/places/saved/remove` takes an `id`, and
 `/v1/places/recent/clear` empties the list.
+
+`POST /v1/kevin/ask` takes a `sentence` and answers what it asks for: `do` is `find`,
+`along`, `go` or empty, with `what` to look for, where `to` go, and the `mode`. The app does
+the rest, so Kevin sees only the sentence.
 
 The map under `/v1/map/` needs no login either: its tiles, fonts and icons. The tiles are
 public OpenStreetMap data, and the map view can't renew a login that ends during a trip.
