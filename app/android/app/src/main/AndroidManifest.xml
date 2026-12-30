@@ -77,9 +77,10 @@
         <meta-data
             android:name="com.google.android.gms.car.application"
             android:resource="@xml/car_app"/>
+        <!-- 2 tells how many places the car lets us list. Android Auto has it since 2021. -->
         <meta-data
             android:name="androidx.car.app.minCarApiLevel"
-            android:value="1"/>
+            android:value="2"/>
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
         <meta-data

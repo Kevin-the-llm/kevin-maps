@@ -35,8 +35,7 @@ class PhoneTripGuide implements TripGuide {
 
   @override
   Future<void> start(TripRoute route) async {
-    // For the notification with the next turn. The trip works without it too.
-    await Permission.notification.request();
+    await _askForNotification();
     // Asked before the start, so that a stop always comes after it.
     unawaited(_saveMap(route));
     await _calls.invokeMethod<void>('start', {
@@ -57,6 +56,16 @@ class PhoneTripGuide implements TripGuide {
 
   @override
   Future<void> stop() => _calls.invokeMethod<void>('stop');
+
+  /// For the notification with the next turn. The trip works without it too.
+  Future<void> _askForNotification() async {
+    try {
+      await Permission.notification.request();
+    } on PlatformException {
+      // The car starts a trip without a screen on the phone that could ask.
+      return;
+    }
+  }
 
   /// Saves the map along the route, for where there is no connection. The trip
   /// works without it too.

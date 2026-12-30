@@ -48,7 +48,8 @@ class TripGuide(context: Context) : AndroidTtsStatusListener {
         val route = readRoute(routeAnswer)
         // The voice outlives a trip, and the screen of a new trip shows it as on.
         voice.setMuted(false)
-        if (voice.isInitializedSuccessfully) {
+        // After close(), the voice is gone but still counts as initialized.
+        if (voice.tts != null && voice.isInitializedSuccessfully) {
             ferrostar.startNavigation(route)
             return
         }
@@ -72,7 +73,7 @@ class TripGuide(context: Context) : AndroidTtsStatusListener {
         ferrostar.stopNavigation()
     }
 
-    /** Stops for good. */
+    /** Ends the trip and lets go of the phone's voice. The next trip starts it again. */
     fun close() {
         stop()
         voice.shutdown()

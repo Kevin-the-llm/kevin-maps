@@ -539,6 +539,49 @@ void main() {
     expect(find.byType(TripScreen), findsNothing);
   });
 
+  testWidgets('a new trip takes the place of the one before', (tester) async {
+    final firstGuide = FakeTripGuide();
+    final trips = Trips();
+    final route = (await const DemoRoutesApi().findRoutes(
+      _here,
+      _dentist.point,
+      TravelMode.drive,
+    )).first;
+    OngoingTrip makeTrip(FakeTripGuide guide, String destination) {
+      addTearDown(guide.sent.close);
+      return OngoingTrip(
+        guide: guide,
+        searchApi: const DemoSearchApi(),
+        routesApi: const DemoRoutesApi(),
+        route: route,
+        destination: TripEnd(name: destination, point: _dentist.point),
+        mode: TravelMode.drive,
+      );
+    }
+
+    // The car started it before the phone's app opened.
+    await trips.start(makeTrip(firstGuide, 'Bakery'));
+    await tester.pumpWidget(
+      MaterialApp(
+        home: TripGate(
+          trips: trips,
+          buildTrip: (trip) => Scaffold(body: Text(trip.destination.name)),
+          child: const Scaffold(body: Text('The map')),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Bakery'), findsOneWidget);
+
+    await trips.start(makeTrip(FakeTripGuide(), 'Dentist'));
+    await tester.pumpAndSettle();
+    expect(firstGuide.isStopped, isTrue);
+    expect(find.text('Dentist'), findsOneWidget);
+    trips.end();
+    await tester.pumpAndSettle();
+    expect(find.text('The map'), findsOneWidget);
+  });
+
   testWidgets('the back gesture asks first', (tester) async {
     final guide = FakeTripGuide();
     await _openTrip(tester, guide);
