@@ -7,6 +7,7 @@ import argparse
 import os
 
 from kevinmaps.search.index import add_addresses, add_places, create_search_file, finish_search_file
+from mapbuild.osm_hours import HoursNearby, with_hours
 from mapbuild.overture import read_addresses, read_places
 
 
@@ -28,15 +29,16 @@ def read_arguments():
     return parser.parse_args()
 
 
-def build(places_path, addresses_path, box, output_path, filesystem=None, more_places=()):
+def build(places_path, addresses_path, box, output_path, filesystem=None, more_places=(), hours=None):
     """Writes a finished search file, or leaves none. More places are those that
-    Overture lacks."""
+    Overture lacks, and the hours are for all of them."""
     unfinished_path = f"{output_path}.unfinished"
     if os.path.exists(unfinished_path):
         os.remove(unfinished_path)
     connection = create_search_file(unfinished_path)
-    add_places(connection, read_places(places_path, filesystem, box))
-    add_places(connection, more_places)
+    hours = hours or HoursNearby()
+    add_places(connection, with_hours(read_places(places_path, filesystem, box), hours))
+    add_places(connection, with_hours(more_places, hours))
     add_addresses(connection, read_addresses(addresses_path, filesystem, box))
     finish_search_file(connection)
     os.replace(unfinished_path, output_path)

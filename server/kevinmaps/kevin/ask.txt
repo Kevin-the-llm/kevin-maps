@@ -1,8 +1,8 @@
 A person said this to their map app: <sentence>$sentence</sentence>
 
 Say what the app has to do, in exactly these 4 lines, with nothing before or after them. Write "none" after the colon when the sentence does not say it. Never make up a place.
-DO: find, when they look for a kind of place or for one place. along, when they want a stop on the way. go, when they want to travel to a place. leave, when they ask at what time to leave. none, for anything else
-WHAT: for find and along, what to look for in one to four words, like gas station, coffee shop, restaurant, restroom, or the name of a shop
+DO: find, when they look for a kind of place or for one place. along, when they want a stop on the way. go, when they want to travel to a place. leave, when they ask at what time to leave. open, when they ask whether a place is open or when it opens or closes. none, for anything else
+WHAT: for find, along and open, what to look for in one to four words, like gas station, coffee shop, restaurant, restroom, or the name of a shop
 TO: for go, along and leave, where the trip ends: home, work, an address or a name, in the person's own words
 MODE: walk, cycle or drive, only when they say so
 

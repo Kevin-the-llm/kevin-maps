@@ -12,6 +12,7 @@ import shutil
 import subprocess
 
 from mapbuild import build_map, build_search, check_searches, download, folders, roads
+from mapbuild.osm_hours import read_osm_hours
 from mapbuild.osm_places import read_osm_places
 
 STATES = {
@@ -66,7 +67,7 @@ def make_search(road_files, map_folder):
     build_search.build(
         f"{release}/theme=places/type=place",
         f"{release}/theme=addresses/type=address",
-        REGION_BOX, search_file, overture, read_osm_places(road_files))
+        REGION_BOX, search_file, overture, read_osm_places(road_files), read_osm_hours(road_files))
     check_searches.check(search_file)
 
 

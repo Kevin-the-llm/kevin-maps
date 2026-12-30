@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../data/models.dart';
+import 'opening_words.dart';
 import 'place_buttons.dart';
 
 /// What the app knows about the chosen place, below the map.
@@ -22,6 +23,7 @@ class PlaceCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     final quietStyle = TextStyle(fontSize: 15, height: 1.4, color: colors.onSurfaceVariant);
+    final hours = place.hours;
     return Material(
       color: colors.surface,
       child: SafeArea(
@@ -40,6 +42,8 @@ class PlaceCard extends StatelessWidget {
                       style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
                     ),
                     if (place.categoryName.isNotEmpty) Text(place.categoryName, style: quietStyle),
+                    if (hours != null)
+                      Text(openingText(context, hours, DateTime.now()), style: quietStyle),
                     if (place.whereText.isNotEmpty) Text(place.whereText, style: quietStyle),
                     const SizedBox(height: 14),
                     FilledButton.icon(

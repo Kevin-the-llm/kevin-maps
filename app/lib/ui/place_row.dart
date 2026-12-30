@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/models.dart';
 import 'distance_words.dart';
+import 'opening_words.dart';
 
 /// One search result: its name, what and where it is, and how far away.
 class PlaceRow extends StatelessWidget {
@@ -23,6 +24,7 @@ class PlaceRow extends StatelessWidget {
       height: 1.4,
       color: Theme.of(context).colorScheme.onSurfaceVariant,
     );
+    final hours = place.hours;
     return InkWell(
       onTap: onTap,
       child: Padding(
@@ -41,6 +43,8 @@ class PlaceRow extends StatelessWidget {
                   ),
                   if (when != null) Text(when!, style: quietStyle),
                   if (place.categoryName.isNotEmpty) Text(place.categoryName, style: quietStyle),
+                  if (hours != null)
+                    Text(openingText(context, hours, DateTime.now()), style: quietStyle),
                   if (place.whereText.isNotEmpty) Text(place.whereText, style: quietStyle),
                 ],
               ),

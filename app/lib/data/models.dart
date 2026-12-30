@@ -1,3 +1,5 @@
+import 'opening_hours.dart';
+
 /// A point on the earth.
 class GeoPoint {
   const GeoPoint(this.latitude, this.longitude);
@@ -30,6 +32,7 @@ class FoundPlace {
     this.phone = '',
     this.website = '',
     this.isAddress = false,
+    this.hours,
   });
 
   /// Reads a result as the server sends it.
@@ -44,7 +47,8 @@ class FoundPlace {
       point = GeoPoint((json['latitude'] as num).toDouble(), (json['longitude'] as num).toDouble()),
       // A saved place has none: it depends on where the person is.
       distanceKm = (json['distance_km'] as num? ?? 0).toDouble(),
-      isAddress = json['kind'] == 'address';
+      isAddress = json['kind'] == 'address',
+      hours = OpeningHours.fromJson(json['hours']);
 
   final String name;
 
@@ -65,6 +69,9 @@ class FoundPlace {
   /// An address has its street as its name.
   final bool isAddress;
 
+  /// Null when nobody knows them. A saved place has none, because they change.
+  final OpeningHours? hours;
+
   /// The same place, seen from somewhere else.
   FoundPlace withDistance(double newDistanceKm) {
     return FoundPlace(
@@ -78,6 +85,7 @@ class FoundPlace {
       phone: phone,
       website: website,
       isAddress: isAddress,
+      hours: hours,
     );
   }
 
@@ -95,6 +103,7 @@ class FoundPlace {
       website: website,
       // The address is no longer the name, so it shows below it.
       isAddress: isAddress && ownName == name,
+      hours: hours,
     );
   }
 

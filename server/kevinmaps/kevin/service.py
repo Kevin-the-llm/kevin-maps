@@ -17,7 +17,7 @@ from kevinmaps.routes import COSTINGS
 
 PROMPT = string.Template((Path(__file__).parent / "ask.txt").read_text(encoding="utf-8").strip())
 LABELS = ("DO", "WHAT", "TO", "MODE")
-JOBS = ("find", "along", "go", "leave")
+JOBS = ("find", "along", "go", "leave", "open")
 LONGEST_WORDS = 200
 
 # Shorter than the minute after which a proxy gives up on an answer.
@@ -64,7 +64,7 @@ def read_wish(answer):
     mode = parts.get("MODE", "").lower()
     if job and job not in JOBS:
         return None
-    if job in ("find", "along") and not what:
+    if job in ("find", "along", "open") and not what:
         return None
     if job == "go" and not destination:
         return None

@@ -22,7 +22,8 @@ Kevin only reads what you want, and the app finds the places and the way itself.
 server turns the sound into words, and nobody keeps it.
 "Take me to the dentist" finds the address in Kevin Calendar and shows it. The trip starts
 only after your tap. "When do I have to leave?" works out the time for your next event and can
-set an alarm in the phone's clock app.
+set an alarm in the phone's clock app. "Is the library open?" shows the usual hours, where
+OpenStreetMap has them.
 You can save places like home and work, encrypted on your own server.
 The map shows where you are once you allow it, and starts at downtown Des Moines until then.
 Your position stays on your phone, except in the searches and trips you ask your own server for.
@@ -86,10 +87,10 @@ form that a search answers, `/v1/places/saved/remove` takes an `id`, and
 `/v1/places/recent/clear` empties the list.
 
 `POST /v1/kevin/ask` takes a `sentence` and answers what it asks for: `do` is `find`,
-`along`, `go`, `leave` or empty, with `what` to look for, where `to` go, and the `mode`. The
-app does the rest, so Kevin sees only the sentence. `POST /v1/kevin/hear` takes a recorded sentence,
-a .wav file of at most 20 seconds as base64 text in `sound`, and answers its `text`. The
-speech program is at home too, and nobody keeps the sound.
+`along`, `go`, `leave`, `open` or empty, with `what` to look for, where `to` go, and the
+`mode`. The app does the rest, so Kevin sees only the sentence. `POST /v1/kevin/hear` takes a
+recorded sentence, a .wav file of at most 20 seconds as base64 text in `sound`, and answers its
+`text`. The speech program is at home too, and nobody keeps the sound.
 
 `POST /v1/calendar/places` takes `words` and a position, and answers the person's coming
 `events` with these words, or the next ones without words. Each has a place on the map: the

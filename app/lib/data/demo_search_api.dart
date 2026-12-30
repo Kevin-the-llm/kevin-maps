@@ -1,10 +1,15 @@
 import 'models.dart';
+import 'opening_hours.dart';
 import 'routes_api.dart';
 import 'search_api.dart';
 
 /// The demo's search: a few made-up places, and no server.
 class DemoSearchApi implements SearchApi {
   const DemoSearchApi();
+
+  /// From 6 in the morning to 9 at night.
+  static const _day = [(360, 1260)];
+  static const _everyDay = OpeningHours([_day, _day, _day, _day, _day, _day, _day]);
 
   static const _places = [
     FoundPlace(
@@ -17,6 +22,7 @@ class DemoSearchApi implements SearchApi {
       distanceKm: 1.3,
       phone: '+15155550123',
       website: 'https://example.com',
+      hours: _everyDay,
     ),
     FoundPlace(
       name: 'Prairie Roasters',
