@@ -13,6 +13,8 @@ system_image="system-images;android-35;google_apis;x86_64"
 sdk_tools="$ANDROID_HOME/cmdline-tools/latest/bin"
 adb="$ANDROID_HOME/platform-tools/adb"
 boot_timeout_seconds=600
+# With the usual 2560, Android ran low on memory while starting.
+phone_memory_megabytes=4096
 app_id="io.github.kevin_the_llm.kevinmaps"
 # A good run of one test takes less than two minutes.
 test_timeout_seconds=600
@@ -47,6 +49,7 @@ make_phone() {
 
 start_phone() {
   "$ANDROID_HOME/emulator/emulator" -avd "$phone_name" -port 5554 \
+    -memory "$phone_memory_megabytes" \
     -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect &
   emulator_pid=$!
   trap stop_phone EXIT
@@ -79,7 +82,7 @@ wait_until_phone_is_ready() {
 print_phone_log() {
   echo "The end of the test phone's log:"
   "$adb" -s "$phone_serial" logcat -d -b main,system,crash -s \
-    ActivityManager:I AndroidRuntime:E DEBUG:F flutter:I lowmemorykiller:I | tail -n 200 || true
+    ActivityManager:I AndroidRuntime:E DEBUG:F adbd:I flutter:I lowmemorykiller:I | tail -n 200 || true
 }
 
 # Puts the phone at the start of the route in short_route.dart, and lets the app
