@@ -98,6 +98,7 @@ class ApiTest(unittest.TestCase):
             {"text": "x" * 201},
             {"latitude": "42"},
             {"latitude": 91},
+            {"latitude": 10**400},
             {"longitude": True},
             {"longitude": float("nan")},
         ]
