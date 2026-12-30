@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.23.1](https://github.com/Kevin-the-llm/kevin-maps/compare/v0.23.0...v0.23.1) (2026-12-30)
+
+
+### Bug Fixes
+
+* find "Target in Ames" and addresses from an email ([#49](https://github.com/Kevin-the-llm/kevin-maps/issues/49)) ([5bdfe14](https://github.com/Kevin-the-llm/kevin-maps/commit/5bdfe14a1c77d8500600e87698083fe8bcbe10be))
+
 ## [0.23.0](https://github.com/Kevin-the-llm/kevin-maps/compare/v0.22.0...v0.23.0) (2026-12-30)
 
 
