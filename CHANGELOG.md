@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.17.0](https://github.com/Kevin-the-llm/kevin-maps/compare/v0.16.0...v0.17.0) (2026-12-30)
+
+
+### Features
+
+* tell about snow and ice on the way in Iowa ([#36](https://github.com/Kevin-the-llm/kevin-maps/issues/36)) ([8723b77](https://github.com/Kevin-the-llm/kevin-maps/commit/8723b7731c041d084f9f23099e3795c0c6d0813a))
+
 ## [0.16.0](https://github.com/Kevin-the-llm/kevin-maps/compare/v0.15.0...v0.16.0) (2026-12-30)
 
 
