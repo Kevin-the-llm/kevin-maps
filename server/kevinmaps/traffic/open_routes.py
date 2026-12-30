@@ -23,9 +23,13 @@ class CheckedRoute:
         """Lists the closed roads that the route still uses."""
         return [found for found in self.events_on_route if found.event.kind == CLOSED]
 
+    def added_seconds(self):
+        """Returns how much longer the traffic of now makes the trip."""
+        return sum(found.added_seconds for found in self.events_on_route)
+
     def seconds_now(self):
         """Returns how long the trip takes with the traffic of now."""
-        return self.route["duration"] + sum(found.added_seconds for found in self.events_on_route)
+        return self.route["duration"] + self.added_seconds()
 
 
 @dataclasses.dataclass(frozen=True)
@@ -61,7 +65,7 @@ def ask_around(routes, stops, mode, avoid):
 
 
 def find_open_routes(routes, stops, mode, events, speeds):
-    """Returns the best routes that no closure is known on, the fastest one first.
+    """Returns the best routes that no closure is known on.
 
     Only a road that a route really uses is avoided, and the new route is checked
     again. When every way is closed, the routes come with their closures."""
@@ -83,8 +87,10 @@ def find_open_routes(routes, stops, mode, events, speeds):
         # A later answer can be worse, and an open route is never given up for it.
         open_routes = without_closures(checked) or open_routes
     shown = open_routes or checked
-    # Valhalla knows no traffic, so its best route can be slower now.
-    shown.sort(key=CheckedRoute.seconds_now)
+    # Valhalla's order also counts turns, tolls and bike lanes. So it stays, unless
+    # there is a jam on the best route, which Valhalla can't know.
+    if shown[0].added_seconds() > 0:
+        shown.sort(key=CheckedRoute.seconds_now)
     still_met = {found.event.id for route in shown for found in route.closures()}
     avoided = [closure for event_id, closure in met_closures.items() if event_id not in still_met]
     return OpenRoutes(shown, avoided)

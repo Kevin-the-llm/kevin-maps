@@ -109,6 +109,12 @@ class JamsTest(unittest.TestCase):
         found = find_open_routes(routes, [START, END], "drive", [], [make_speed(41.65, 10)])
         self.assertEqual([checked.route for checked in found.routes], [other_way, self.route])
 
+    def test_without_a_jam_the_order_is_valhallas(self):
+        long_way = make_route(make_step([START, (41.65, -93.55), END], "Oak Street", kmh=100))
+        routes = FakeRoutes([long_way, self.route])
+        found = find_open_routes(routes, [START, END], "cycle", [], [])
+        self.assertEqual([checked.route for checked in found.routes], [long_way, self.route])
+
 
 class SpeedNewsTest(unittest.TestCase):
     def test_old_speeds_are_no_speeds(self):
