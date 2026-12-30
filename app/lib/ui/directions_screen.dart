@@ -8,8 +8,6 @@ import '../data/models.dart';
 import '../data/my_places.dart';
 import '../data/routes_api.dart';
 import '../data/search_api.dart';
-import '../data/trip_guide.dart';
-import '../data/trip_voice.dart';
 import 'close_for_sign_in.dart';
 import 'map_view.dart';
 import 'road_news_words.dart';
@@ -17,10 +15,17 @@ import 'route_choice.dart';
 import 'search_screen.dart';
 import 'travel_mode_picker.dart';
 import 'trip_ends_card.dart';
-import 'trip_screen.dart';
 
 /// How much of the map's top the card with the two ends covers.
 const _coveredTop = 130.0;
+
+/// Starts a trip on [route] from where the person is. Returns why it can't, or null.
+typedef StartTrip = Future<String?> Function(
+  TripRoute route,
+  TripEnd destination,
+  TravelMode mode,
+  AddedStop? stop,
+);
 
 /// The ways from one place to another, on the map and in a list.
 class DirectionsScreen extends StatefulWidget {
@@ -35,8 +40,7 @@ class DirectionsScreen extends StatefulWidget {
     this.mode = TravelMode.drive,
     this.stop,
     required this.showsMyLocation,
-    this.tripGuide,
-    this.tripVoice,
+    this.startTrip,
     required this.buildMap,
   });
 
@@ -57,10 +61,7 @@ class DirectionsScreen extends StatefulWidget {
   final bool showsMyLocation;
 
   /// Null where the app can't guide a trip.
-  final TripGuide? tripGuide;
-
-  /// Null when the driver can't speak to the app.
-  final TripVoice? tripVoice;
+  final StartTrip? startTrip;
   final BuildMap buildMap;
 
   @override
@@ -203,27 +204,15 @@ class _DirectionsScreenState extends State<DirectionsScreen> {
   /// A trip can only begin where the person is.
   bool get _canStart {
     final isHere = _start?.isMyLocation ?? false;
-    return isHere && widget.tripGuide != null && _routes.isNotEmpty;
+    return isHere && widget.startTrip != null && _routes.isNotEmpty;
   }
 
-  void _startTrip() {
-    Navigator.of(context).push<void>(
-      MaterialPageRoute(
-        settings: const RouteSettings(name: TripScreen.routeName),
-        builder: (_) => TripScreen(
-          tripGuide: widget.tripGuide!,
-          searchApi: widget.searchApi,
-          routesApi: widget.routesApi,
-          serverAddress: widget.serverAddress,
-          route: _routes[_chosenRoute],
-          destination: _destination!,
-          mode: _mode,
-          stop: _stop,
-          voice: widget.tripVoice,
-          buildMap: widget.buildMap,
-        ),
-      ),
-    );
+  /// The trip screen opens by itself, when the trip has begun.
+  Future<void> _startTrip() async {
+    final route = _routes[_chosenRoute];
+    final problem = await widget.startTrip!(route, _destination!, _mode, _stop);
+    if (problem == null || !mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(problem)));
   }
 
   @override

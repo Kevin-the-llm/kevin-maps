@@ -1,16 +1,25 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kevin_sign_in/kevin_sign_in.dart';
+import 'package:kevinmaps/data/trips.dart';
 import 'package:kevinmaps/ui/app.dart';
+import 'package:kevinmaps/ui/trip_screen.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'data/trips_test.dart' show makeTrip;
 import 'ui/fake_map.dart';
+import 'ui/trip_screen_test.dart' show FakeTripGuide;
 
 void main() {
   testWidgets('the app opens on sign-in, and the demo on the map', (tester) async {
     final signIn = KevinSignIn.inMemory(signInSettings);
     addTearDown(signIn.dispose);
     await tester.pumpWidget(
-      KevinApp(signIn: signIn, buildMap: FakeMap.new, locationAccess: FakeLocationAccess()),
+      KevinApp(
+        signIn: signIn,
+        trips: Trips(),
+        buildMap: FakeMap.new,
+        locationAccess: FakeLocationAccess(),
+      ),
     );
     expect(find.text(appTitle), findsOneWidget);
     expect(find.text('Password'), findsOneWidget);
@@ -41,5 +50,31 @@ void main() {
     await tester.tap(find.text('Sign out'));
     await tester.pumpAndSettle();
     expect(find.text('Password'), findsOneWidget);
+  });
+
+  testWidgets('a trip and its screen go away with the login', (tester) async {
+    final signIn = KevinSignIn.inMemory(signInSettings);
+    addTearDown(signIn.dispose);
+    final trips = Trips();
+    await tester.pumpWidget(
+      KevinApp(
+        signIn: signIn,
+        trips: trips,
+        buildMap: FakeMap.new,
+        locationAccess: FakeLocationAccess(),
+      ),
+    );
+    signIn.startDemo();
+    await tester.pumpAndSettle();
+    final guide = FakeTripGuide();
+    await trips.start(await makeTrip(guide));
+    await tester.pumpAndSettle();
+    expect(find.byType(TripScreen), findsOneWidget);
+
+    await signIn.signOut();
+    await tester.pumpAndSettle();
+    expect(find.byType(TripScreen), findsNothing);
+    expect(find.text('Password'), findsOneWidget);
+    expect(guide.isStopped, isTrue);
   });
 }
