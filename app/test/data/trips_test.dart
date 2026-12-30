@@ -17,7 +17,7 @@ class _BrokenTripGuide extends FakeTripGuide {
   Future<void> start(TripRoute route) async => throw MissingPluginException();
 }
 
-Future<OngoingTrip> _makeTrip(FakeTripGuide guide) async {
+Future<OngoingTrip> makeTrip(FakeTripGuide guide) async {
   addTearDown(guide.sent.close);
   final routes = await const DemoRoutesApi().findRoutes(_here, _there, TravelMode.drive);
   return OngoingTrip(
@@ -34,11 +34,11 @@ void main() {
   test('a trip can start after one that broke', () async {
     final trips = Trips();
     final brokenGuide = _BrokenTripGuide();
-    final brokenTrip = await _makeTrip(brokenGuide);
+    final brokenTrip = await makeTrip(brokenGuide);
     await expectLater(trips.start(brokenTrip), throwsA(isA<MissingPluginException>()));
     expect(brokenGuide.sent.hasListener, isFalse);
 
-    final trip = await _makeTrip(FakeTripGuide());
+    final trip = await makeTrip(FakeTripGuide());
     expect(await trips.start(trip), isNull);
     expect(trips.current, trip);
     trips.end();
