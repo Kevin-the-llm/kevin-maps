@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import 'kevin_api.dart';
+import 'maps_server.dart';
 import 'models.dart';
 import 'my_places.dart';
 import 'places_api.dart';
@@ -13,6 +14,7 @@ class KevinChoice {
   const KevinChoice({
     required this.place,
     this.addedTime,
+    this.event,
     this.isTrip = false,
     this.stop,
     this.mode = TravelMode.drive,
@@ -23,6 +25,9 @@ class KevinChoice {
 
   /// How much longer the trip takes with it. Null for the other jobs.
   final Duration? addedTime;
+
+  /// The event of the person's calendar that is there, or null.
+  final CalendarPlace? event;
 
   /// Whether the person asked for a trip, and not only for the place.
   final bool isTrip;
@@ -40,6 +45,9 @@ class KevinAnswer {
   /// Where a trip with a stop goes. Null when the choice itself is the place.
   final FoundPlace? destination;
 }
+
+/// Where a trip can end, and the event there if it is from the calendar.
+typedef _Destination = ({FoundPlace place, CalendarPlace? event});
 
 /// Does what Kevin understood, with the app's own search and directions. So every
 /// place, distance and time comes from the map, and none from Kevin.
@@ -88,11 +96,20 @@ class AskKevin {
   }
 
   Future<KevinAnswer> _go(KevinWish wish) async {
-    final destination = await _findDestination(wish.destination);
-    if (destination == null) return KevinAnswer(_notFoundWords(wish.destination));
+    final ends = await _findDestinations(wish.destination);
+    if (ends.isEmpty) return KevinAnswer(_notFoundWords(wish.destination));
+    final isInCalendar = ends.first.event != null;
     return KevinAnswer(
-      'Is this the right place?',
-      choices: [KevinChoice(place: destination, isTrip: true, mode: wish.mode ?? TravelMode.drive)],
+      isInCalendar ? 'This is in your calendar.' : 'Is this the right place?',
+      choices: [
+        for (final (:place, :event) in ends)
+          KevinChoice(
+            place: place,
+            event: event,
+            isTrip: true,
+            mode: wish.mode ?? TravelMode.drive,
+          ),
+      ],
     );
   }
 
@@ -106,8 +123,9 @@ class AskKevin {
     if (wish.destination.isEmpty) {
       return KevinAnswer('Where are you going? Say it like “${wish.what} on the way home”.');
     }
-    final destination = await _findDestination(wish.destination);
-    if (destination == null) return KevinAnswer(_notFoundWords(wish.destination));
+    final ends = await _findDestinations(wish.destination);
+    if (ends.isEmpty) return KevinAnswer(_notFoundWords(wish.destination));
+    final destination = ends.first.place;
     final mode = wish.mode ?? TravelMode.drive;
     final routes = await routesApi.findRoutes(start, destination.point, mode);
     final route = routes.first;
@@ -135,17 +153,38 @@ class AskKevin {
     );
   }
 
-  /// Looks in the person's own places first, because "work" means theirs.
-  Future<FoundPlace?> _findDestination(String words) async {
+  /// Returns the places that the words can mean, the likely one first. Looks in
+  /// the person's own places before all others, because "work" means theirs.
+  Future<List<_Destination>> _findDestinations(String words) async {
     final wanted = _withoutSmallWords(words);
     for (final saved in myPlaces.saved) {
-      if (_withoutSmallWords(saved.title) == wanted) return saved.place.named(saved.title);
+      if (_withoutSmallWords(saved.title) != wanted) continue;
+      return [(place: saved.place.named(saved.title), event: null)];
     }
     // Some shop is called "Home", and that is never the one.
-    if (_isLabel(wanted)) return null;
+    if (_isLabel(wanted)) return const [];
+    final event = await _findEvent(wanted);
     final places = await searchApi.search(wanted, myLocation ?? center);
-    return places.isEmpty ? null : places.first;
+    return [
+      if (event != null) (place: event.place, event: event),
+      // The words can be a shop's name too, with an event there by chance.
+      if (places.isNotEmpty && !_isAt(event, places.first)) (place: places.first, event: null),
+    ];
   }
+
+  /// Returns the person's next event with these words, like "dentist", or null.
+  Future<CalendarPlace?> _findEvent(String words) async {
+    try {
+      final events = await kevinApi.findEvents(words, myLocation ?? center);
+      return events.isEmpty ? null : events.first;
+    } on ServerRefused {
+      // An older server knows no calendar, and the map can still have the place.
+      return null;
+    }
+  }
+
+  bool _isAt(CalendarPlace? event, FoundPlace place) =>
+      event != null && event.place.point.isSameAs(place.point);
 
   String _notFoundWords(String destination) {
     if (_isLabel(_withoutSmallWords(destination))) {

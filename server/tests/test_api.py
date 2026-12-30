@@ -13,6 +13,7 @@ import time
 import unittest
 
 from kevinmaps.api.auth import LoginCheckDown
+from kevinmaps.appointments import CalendarEvent
 from kevinmaps.api.server import Services, make_api_server
 from kevinmaps.kevin import KevinBusy
 from kevinmaps.kevin.client import ScriptedKevin
@@ -92,6 +93,18 @@ class FakeEars:
         if self.words is None:
             raise KevinBusy("no speech program")
         return self.words
+
+
+class FakeCalendar:
+    """Has these events for every search."""
+
+    def __init__(self, events):
+        self.events = events
+        self.asked = []
+
+    def find_coming(self, words, token):
+        self.asked.append((words, token))
+        return self.events
 
 
 class FakeAuth:
@@ -369,6 +382,23 @@ class ApiTest(unittest.TestCase):
         too_long = base64.b64encode(b"RIFF" + bytes(640 * 1024)).decode()
         for sound in (None, "not base64!", base64.b64encode(b"MP3").decode(), too_long):
             self.assertEqual(self.ask("POST", "/v1/kevin/hear", {"sound": sound})[0], 400)
+
+    def test_the_calendar_says_where_an_event_is(self):
+        self.build_search()
+        question = {"words": "dentist", "latitude": 42.0, "longitude": -93.6}
+        self.assertEqual(self.ask("POST", "/v1/calendar/places", question), (200, {"events": []}))
+        calendar = FakeCalendar([
+            CalendarEvent("Dentist, online", "Room 4", "2026-12-31"),
+            CalendarEvent("Dentist", "Secret Bakery, 1 Main Street, Ames", "2027-01-02T15:00:00Z")])
+        self.server.services.calendar = calendar
+        status, body = self.ask("POST", "/v1/calendar/places", question)
+        self.assertEqual(status, 200)
+        [event] = body["events"]
+        self.assertEqual((event["title"], event["start"]), ("Dentist", "2027-01-02T15:00:00Z"))
+        self.assertEqual(event["place"]["address"], "1 Main St")
+        self.assertEqual(calendar.asked, [("dentist", "good")])
+        self.assertNotIn("dentist", self.wait_for_log("/v1/calendar/places").lower())
+        self.assertEqual(self.ask("POST", "/v1/calendar/places", question, token=None)[0], 401)
 
     def test_kevin_can_be_missing_or_busy(self):
         self.assertEqual(self.ask("POST", "/v1/kevin/ask", {"sentence": "Gas"})[1]["code"], "kevin_busy")

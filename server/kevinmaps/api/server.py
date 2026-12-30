@@ -16,6 +16,7 @@ from kevinmaps.api.auth import LibreChatAuth, LoginCheckDown
 from kevinmaps.api.calls import ROUTES, FileAnswer
 from kevinmaps.api.errors import ApiError, bad_request, login_check_down, not_found, sign_in_again
 from kevinmaps.api.routing import find_route
+from kevinmaps.appointments import HomeCalendar
 from kevinmaps.kevin.ears import HomeEars
 from kevinmaps.kevin.service import MapsKevin
 from kevinmaps.logjson import hide_id, log
@@ -46,6 +47,8 @@ class Services:
     road_news: RoadNews | None = None
     # None until the home has a speech program.
     ears: HomeEars | None = None
+    # None until the home has Kevin Calendar.
+    calendar: HomeCalendar | None = None
 
 
 class LimitedServer(ThreadingHTTPServer):

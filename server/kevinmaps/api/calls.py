@@ -5,6 +5,7 @@ import contextlib
 import dataclasses
 import os
 
+from kevinmaps.api.calendar_calls import post_calendar_places
 from kevinmaps.api.errors import bad_request, no_map_yet, no_route, not_found, routes_down
 from kevinmaps.api.kevin_calls import post_ask, post_hear
 from kevinmaps.api.place_calls import get_places, post_clear_recent, post_recent, post_remove_saved, post_saved
@@ -52,14 +53,6 @@ def get_health(_request):
     return 200, {"ok": True}
 
 
-def result_json(result):
-    """Makes the JSON for one result. The score only matters for the order."""
-    fields = dataclasses.asdict(result)
-    del fields["score"]
-    fields["distance_km"] = round(result.distance_km, 2)
-    return fields
-
-
 def post_search(request):
     """POST /v1/search
 
@@ -75,7 +68,7 @@ def post_search(request):
     # Opened for each search, so a new monthly map is used without a restart.
     with contextlib.closing(open_search_file(search_file)) as connection:
         results = search(connection, text, latitude, longitude)
-    return 200, {"results": [result_json(result) for result in results]}
+    return 200, {"results": [result.as_json() for result in results]}
 
 
 def read_positions(body, name, most):
@@ -235,7 +228,7 @@ def post_search_along(request):
         raise routes_down() from None
     results = []
     for added_seconds, found in best:
-        fields = result_json(found.place)
+        fields = found.place.as_json()
         fields["distance_km"] = round(found.km_ahead, 2)
         fields["added_seconds"] = round(added_seconds)
         results.append(fields)
@@ -298,6 +291,7 @@ ROUTES = compile_routes([
     ("POST", "/v1/places/recent/clear", post_clear_recent, True),
     ("POST", "/v1/kevin/ask", post_ask, True),
     ("POST", "/v1/kevin/hear", post_hear, True),
+    ("POST", "/v1/calendar/places", post_calendar_places, True),
     ("GET", "/v1/map/tiles/{zoom}/{x}/{y}", get_tile, False),
     ("GET", "/v1/map/fonts/{font}/{letters}.pbf", get_letters, False),
     ("GET", "/v1/map/sprites/{name}", get_sprite, False),
