@@ -63,6 +63,13 @@ void main() {
     addTearDown(guide.sent.close);
   });
 
+  test('opens before the car comes, and answers its hello later', () async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    final desk = CarDesk(trips, () => null);
+    await desk.open();
+    expect(await desk.answer(const MethodCall('hello')), isEmpty);
+  });
+
   test('home and work come first, and the last searches at the end', () async {
     await places.addRecent(_place('Bakery'));
     await places.save(_place('Grandma'), PlaceLabel.other);

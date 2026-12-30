@@ -42,13 +42,18 @@ class CarDesk {
 
   static const _line = MethodChannel('io.github.kevin_the_llm.kevinmaps/car');
 
-  /// Starts to answer. The car can already wait for it.
-  Future<void> open() {
+  /// Starts to answer. The car can already wait for it, or open the app later.
+  Future<void> open() async {
     _line.setMethodCallHandler(answer);
-    return _line.invokeMethod<void>('ready');
+    try {
+      await _line.invokeMethod<void>('ready');
+    } on MissingPluginException {
+      // Another Kevin app started this one. The car says hello when it comes.
+    }
   }
 
   Future<Map<String, Object?>> answer(MethodCall call) async {
+    if (call.method == 'hello') return const {};
     final services = _findServices();
     if (services == null) return _problem('Sign in to Kevin Maps on your phone first.');
     try {

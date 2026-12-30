@@ -20,7 +20,10 @@ data class CarAnswer(val problem: String? = null, val places: List<CarPlace> = e
 class CarLine(messenger: BinaryMessenger) {
     private val channel = MethodChannel(messenger, "io.github.kevin_the_llm.kevinmaps/car")
 
-    /** The Dart side takes a moment to start when the car opens the app. */
+    /**
+     * When the car opens the app, the Dart side takes a moment to start, and then says "ready".
+     * When it already runs for another Kevin app, that was too early, but it answers "hello".
+     */
     private var isReady = false
     private val waitingQuestions = mutableListOf<() -> Unit>()
 
@@ -33,6 +36,7 @@ class CarLine(messenger: BinaryMessenger) {
                 result.notImplemented()
             }
         }
+        channel.invokeMethod("hello", null, HelloReader(::dartIsReady))
     }
 
     fun askPlaces(onAnswer: (CarAnswer) -> Unit) = ask("places", emptyMap(), onAnswer)
@@ -56,6 +60,15 @@ class CarLine(messenger: BinaryMessenger) {
         waitingQuestions.forEach { askNow -> askNow() }
         waitingQuestions.clear()
     }
+}
+
+/** No answer to "hello" only means that the Dart side still starts. */
+private class HelloReader(private val onAnswer: () -> Unit) : MethodChannel.Result {
+    override fun success(result: Any?) = onAnswer()
+
+    override fun error(errorCode: String, errorMessage: String?, errorDetails: Any?) = Unit
+
+    override fun notImplemented() = Unit
 }
 
 private class AnswerReader(private val onAnswer: (CarAnswer) -> Unit) : MethodChannel.Result {
