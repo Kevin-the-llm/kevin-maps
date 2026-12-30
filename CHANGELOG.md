@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.26.0](https://github.com/Kevin-the-llm/kevin-maps/compare/v0.25.0...v0.26.0) (2026-12-30)
+
+
+### Features
+
+* show traffic jams on Iowa's freeways ([#56](https://github.com/Kevin-the-llm/kevin-maps/issues/56)) ([5cba3f0](https://github.com/Kevin-the-llm/kevin-maps/commit/5cba3f048e0fe70cc3eb31877d09fb0e4ab31a5a))
+
 ## [0.25.0](https://github.com/Kevin-the-llm/kevin-maps/compare/v0.24.0...v0.25.0) (2026-12-30)
 
 
