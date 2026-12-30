@@ -17,7 +17,7 @@ Your position stays on your phone, except in the searches to your own server.
 | --- | --- |
 | `app/` | The Flutter app, for Android and the web. The release APK is built unsigned, and `scripts/build-apk.sh` signs it |
 | `server/kevinmaps/` | The Python service. `api/` answers the app, and `search/` writes and reads the search file |
-| `server/mapbuild/` | The map build, which turns public map data into the files that the service reads. It isn't in the server image |
+| `server/mapbuild/` | The map build, which turns public map data into the files that the service reads. It has an image of its own, `kevin-maps-build` |
 | `server/tests/` | The tests of both |
 | `web/` | The image that serves the app's web build, built from the repo root |
 
@@ -59,6 +59,30 @@ The web image passes sign-in calls at `/kevin/api/auth/` to Kevin's chat server:
 | `KEVIN_INGRESS_NETWORK` | Where the ingress's requests come from, default `10.0.0.0/8`. Only from there is `X-Real-IP` believed, which keeps the limit on sign-in tries per person |
 
 The image writes its nginx config at start, so `/etc/nginx/conf.d` must be writable.
+
+## The monthly build
+
+`python -m mapbuild.monthly` makes the whole map of Iowa and its six neighbors, and the
+[kevin-deploy](https://github.com/kevin-the-llm/kevin-deploy) chart runs it once a month:
+
+1. It downloads the newest public data: the map from Protomaps, places and addresses from
+   Overture, and roads from [Geofabrik](https://download.geofabrik.de).
+2. It builds the map file, the search file and Valhalla's road data in a new folder,
+   `/data/maps/<date>/`.
+3. It tries 50 real searches and 5 real trips.
+4. Only then `/data/current` points to the new folder. When any step fails, the old map
+   stays in use. The map before the new one stays too.
+
+`python -m mapbuild.serve_routes` runs Valhalla with the map in use, and ends when that
+changes, so that it starts again with the new roads. It throws Valhalla's own log away,
+because that would hold every trip.
+
+| Variable | Meaning |
+| --- | --- |
+| `KEVINMAPS_DATA_FOLDER` | Where the maps are, default `/data` |
+| `KEVINMAPS_BUILD_THREADS`, `KEVINMAPS_ROUTE_THREADS` | How many threads build the roads and work out the routes, default 4 |
+
+To make one of the files by hand, see the next two parts.
 
 ## The search file
 
@@ -115,7 +139,7 @@ To see the map when you run the website from your computer, get that copy first 
 | `server` | `scripts/test-server.sh`: the server's tests, in its own Python image | yes |
 | `app` | `scripts/validate-app.sh`: the analyzer and the Dart tests | yes |
 | `android` | `scripts/build-debug-apk.sh` | yes |
-| `images` | `scripts/build-images.sh`, build only | yes |
+| `images` | `scripts/build-images.sh`, build only, and `scripts/test-map-build.sh` | yes |
 | `qa-phone` | `scripts/qa-phone.sh`: uses the real app on a test phone | yes |
 | `qa-website` | `scripts/qa-website.sh`: uses the real website in Chrome | yes |
 | `review / review` | Claude code review. Clean: the merge bot approves and turns on auto-merge | yes |

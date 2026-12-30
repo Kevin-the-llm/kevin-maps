@@ -1,7 +1,7 @@
 #!/bin/sh
-# Builds the server and web app images, <repo> and <repo>-web. With --push it
-# also pushes them, tagged with the version given, to the GitHub Container
-# Registry.
+# Builds the server, web app and map build images: <repo>, <repo>-web and
+# <repo>-build. With --push it also pushes them, tagged with the version given,
+# to the GitHub Container Registry.
 #   scripts/build-images.sh 1.2.0          build only
 #   scripts/build-images.sh 1.2.0 --push   build and push
 # A push also lists each image as NAME@sha256:DIGEST in pushed-images.txt,
@@ -54,3 +54,4 @@ build_image() {
 
 build_image "$app_name" server/Dockerfile server
 build_image "$app_name-web" web/Dockerfile .
+build_image "$app_name-build" server/Dockerfile.build server

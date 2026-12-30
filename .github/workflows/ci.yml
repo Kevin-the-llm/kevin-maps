@@ -95,3 +95,6 @@ jobs:
       # Build only: a broken Dockerfile shows up on the pull request, not at release.
       - name: Build the images
         run: scripts/build-images.sh ci
+
+      - name: Test the map build in its image
+        run: scripts/test-map-build.sh ci
