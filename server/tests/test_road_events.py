@@ -6,7 +6,7 @@ import json
 import unittest
 
 from kevinmaps.polyline import decode_polyline
-from kevinmaps.routes import NoRoute, even_part, route_question
+from kevinmaps.routes import NoRoute, route_question
 from kevinmaps.traffic.client import RoadNews
 from kevinmaps.traffic.events import CLOSED, CRASH, LANE_CLOSED, ROADWORK, RoadEvent, event_json
 from kevinmaps.traffic.iowa import LINES_URL, FeedDown, fetch_events, kind_of
@@ -163,6 +163,7 @@ class FakeRoutes:
 class OpenRoutesTest(unittest.TestCase):
     closed_way = make_route(make_step([HOME, WORK], "Elm Street"))
     open_way = make_route(make_step([HOME, (41.61, -93.62), WORK], "Oak Street"))
+    other_open_way = make_route(make_step([HOME, (41.61, -93.58), WORK], "Pine Street"))
     closure = make_event("Elm St", (41.61, -93.6))
 
     def find(self, routes, *events):
@@ -200,7 +201,18 @@ class OpenRoutesTest(unittest.TestCase):
         points = [(41 + number / 1000, -93.6) for number in range(120)]
         question = route_question([HOME, WORK], "drive", points)
         self.assertEqual(len(question["exclude_locations"]), 50)
-        self.assertEqual(even_part([1, 2], 50), [1, 2])
+        self.assertEqual(question["exclude_locations"][-1]["lat"], 41.119)
+
+    def test_a_long_closure_leaves_room_for_the_next(self):
+        positions = tuple((41.6 + number / 10000, -93.6) for number in range(150))
+        long_closure = RoadEvent("IA-long", CLOSED, "Elm St", "", "Closed", positions)
+        next_closure = make_event("Oak St", (41.605, -93.61))
+        routes = FakeRoutes([self.closed_way], [self.open_way], [self.other_open_way])
+        found = self.find(routes, long_closure, next_closure)
+        self.assertEqual([checked.route for checked in found.routes], [self.other_open_way])
+        self.assertLessEqual(len(routes.avoided[1]), 8)
+        self.assertGreater(len(routes.avoided[2]), len(routes.avoided[1]))
+        self.assertLessEqual(len(routes.avoided[2]), 50)
 
 
 class RoadNewsTest(unittest.TestCase):

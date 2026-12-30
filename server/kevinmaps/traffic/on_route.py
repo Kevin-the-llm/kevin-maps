@@ -19,6 +19,8 @@ SPOT_KM = 0.025
 NEAR_KM = 0.03
 # Wider than NEAR_KM everywhere in the region, so neighbor cells are enough.
 CELL_DEGREES = 0.0005
+# Valhalla takes only so many points, and one closure must leave room for more.
+SPOTS_AVOIDED = 4
 HEADINGS = {"NB": 0, "EB": 90, "SB": 180, "WB": 270}
 SIDES = {"n", "e", "s", "w", "ne", "nw", "se", "sw", "nb", "eb", "sb", "wb"}
 
@@ -137,14 +139,22 @@ def events_on(spots, events):
     return found
 
 
+def spread_out(numbers, most):
+    """Returns at most this many of the numbers, with the first and the last."""
+    if len(numbers) <= most:
+        return numbers
+    last = len(numbers) - 1
+    return [numbers[part * last // (most - 1)] for part in range(most)]
+
+
 def points_to_avoid(on_route, spots):
-    """Lists points of the closed road for Valhalla to stay away from.
+    """Lists a few points of the closed road for Valhalla to stay away from.
 
     An event's own point can be where two roads cross. So these are on the route a
     little before and after it, where only the closed road is."""
     road = road_words(on_route.event.road)
     points = []
-    for number in on_route.spot_numbers:
+    for number in spread_out(on_route.spot_numbers, SPOTS_AVOIDED):
         for neighbor in (number - 1, number + 1):
             if 0 <= neighbor < len(spots) and road in spots[neighbor].roads:
                 points.append((spots[neighbor].latitude, spots[neighbor].longitude))

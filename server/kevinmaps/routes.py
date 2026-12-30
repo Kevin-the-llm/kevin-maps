@@ -38,13 +38,6 @@ class RoutesDown(Exception):
     """Valhalla did not answer, or its answer makes no sense."""
 
 
-def even_part(points, most):
-    """Returns at most this many of the points, evenly spread."""
-    if len(points) <= most:
-        return points
-    return [points[number * len(points) // most] for number in range(most)]
-
-
 def route_question(stops, mode, avoid=()):
     """Writes the question for Valhalla. Stops, and points of closed roads to
     avoid, are (latitude, longitude)."""
@@ -64,7 +57,8 @@ def route_question(stops, mode, avoid=()):
     if len(stops) == 2:
         question["alternates"] = OTHER_WAYS
     if avoid:
-        closed_points = even_part(avoid, MOST_CLOSED_POINTS)
+        # The newest are the closures that the last route still used.
+        closed_points = list(avoid)[-MOST_CLOSED_POINTS:]
         question["exclude_locations"] = [
             {"lat": latitude, "lon": longitude} for latitude, longitude in closed_points]
     return question
