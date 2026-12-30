@@ -36,6 +36,7 @@ void main() {
       [for (final point in points) (point.latitude, point.longitude)],
       [(41.5905, -93.611), (41.590247, -93.610895), (42.0267, -93.6465)],
     );
+    expect(encodePolyline(points), 'gmninAn~ppqDxNqEimsYhpdA');
     expect(decodePolyline(''), isEmpty);
   });
 

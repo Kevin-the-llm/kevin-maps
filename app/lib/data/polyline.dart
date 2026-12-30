@@ -40,3 +40,28 @@ List<int> _readNumbers(String text) {
 
 /// An odd number stands for a negative one.
 int _withSign(int number) => number.isOdd ? -(number + 1) ~/ 2 : number ~/ 2;
+
+/// Packs points the way that [decodePolyline] reads them.
+String encodePolyline(List<GeoPoint> points) {
+  final text = StringBuffer();
+  var latitude = 0;
+  var longitude = 0;
+  for (final point in points) {
+    final nextLatitude = (point.latitude * _stepsPerDegree).round();
+    final nextLongitude = (point.longitude * _stepsPerDegree).round();
+    _writeNumber(text, nextLatitude - latitude);
+    _writeNumber(text, nextLongitude - longitude);
+    latitude = nextLatitude;
+    longitude = nextLongitude;
+  }
+  return text.toString();
+}
+
+void _writeNumber(StringBuffer text, int step) {
+  var number = step < 0 ? -step * 2 - 1 : step * 2;
+  while (number >= 32) {
+    text.writeCharCode(number % 32 + 32 + 63);
+    number ~/= 32;
+  }
+  text.writeCharCode(number + 63);
+}

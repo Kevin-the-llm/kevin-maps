@@ -89,6 +89,12 @@ abstract interface class TripGuide {
 
   /// Goes on with another route, after the person left the first one.
   Future<void> replaceRoute(TripRoute route);
+
+  /// Saves the map along [routes], for where there is no connection, in place of
+  /// the map saved before. The trip works without it too.
+  Future<void> saveMap(List<TripRoute> routes);
   Future<void> setMuted(bool isMuted);
+
+  /// Ends the trip, and deletes the saved map.
   Future<void> stop();
 }

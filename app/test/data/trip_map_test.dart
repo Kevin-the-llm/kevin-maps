@@ -20,12 +20,13 @@ void main() {
     }
   });
 
-  test('draws the route and a copy on each side of it', () {
+  test('draws each route and a copy on each side of it', () {
     const route = [GeoPoint(41.6, -93.6), GeoPoint(41.7, -93.5)];
-    final shape = jsonDecode(linesAroundRoute(route)) as Map<String, Object?>;
+    final shape =
+        jsonDecode(linesAroundRoutes([route, route.reversed.toList()])) as Map<String, Object?>;
     final lines = shape['coordinates'] as List<Object?>;
     expect(shape['type'], 'MultiLineString');
-    expect(lines, hasLength(5));
+    expect(lines, hasLength(10));
     expect(lines.first, [
       [-93.6, 41.6],
       [-93.5, 41.7],

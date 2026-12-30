@@ -23,6 +23,7 @@ import 'package:kevinmaps/ui/turn_banner.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../data/ask_kevin_test.dart' show FixedKevinApi;
+import '../data/route_from_here_test.dart' show onEast4thStreet, readShortRoute;
 import 'fake_map.dart';
 import 'fake_recorder.dart';
 
@@ -33,6 +34,7 @@ const _dentist = TripEnd(name: 'Dentist', point: GeoPoint(41.6, -93.7));
 class FakeTripGuide implements TripGuide {
   final sent = StreamController<TripUpdate>.broadcast();
   final newRoutes = <TripRoute>[];
+  List<TripRoute> savedRoutes = const [];
   PlatformException? startProblem;
   bool isMuted = false;
   bool isStopped = false;
@@ -48,6 +50,9 @@ class FakeTripGuide implements TripGuide {
 
   @override
   Future<void> replaceRoute(TripRoute route) async => newRoutes.add(route);
+
+  @override
+  Future<void> saveMap(List<TripRoute> routes) async => savedRoutes = routes;
 
   @override
   Future<void> setMuted(bool isMuted) async => this.isMuted = isMuted;
@@ -134,11 +139,17 @@ class LosingSearchApi extends DemoSearchApi {
   }
 }
 
-TripUpdate _going({bool isOffRoute = false, int stopsLeft = 1, double metersLeft = 13200}) {
+TripUpdate _going({
+  bool isOffRoute = false,
+  int stopsLeft = 1,
+  double metersLeft = 13200,
+  GeoPoint position = _here,
+  double heading = 90,
+}) {
   return TripUpdate(
     phase: TripPhase.going,
-    position: _here,
-    heading: 90,
+    position: position,
+    heading: heading,
     isOffRoute: isOffRoute,
     stopsLeft: stopsLeft,
     metersToTurn: 80,
@@ -153,6 +164,8 @@ Future<String?> _openTrip(
   WidgetTester tester,
   FakeTripGuide guide, {
   RoutesApi? routesApi,
+  TripRoute? route,
+  List<TripRoute> otherRoutes = const [],
   SearchApi searchApi = const DemoSearchApi(),
   TripVoice? voice,
 }) async {
@@ -162,7 +175,8 @@ Future<String?> _openTrip(
     guide: guide,
     searchApi: searchApi,
     routesApi: routesApi ?? CountingRoutesApi(),
-    route: routes.first,
+    route: route ?? routes.first,
+    otherRoutes: otherRoutes,
     destination: _dentist,
     mode: TravelMode.drive,
   );
@@ -338,6 +352,42 @@ void main() {
     await tester.pump(timeBetweenNewRoutes);
     await _send(tester, guide, _going(isOffRoute: true));
     expect(api.questions, 2);
+    await tester.pump(timeBetweenNewRoutes);
+  });
+
+  testWidgets('without a connection it goes on with a saved route', (tester) async {
+    final guide = FakeTripGuide();
+    final savedRoute = readShortRoute();
+    await _openTrip(
+      tester,
+      guide,
+      routesApi: CountingRoutesApi(const NotHome()),
+      otherRoutes: [savedRoute],
+    );
+    expect(guide.savedRoutes, hasLength(2));
+    expect(guide.savedRoutes.last, savedRoute);
+
+    await _send(tester, guide, _going(isOffRoute: true, position: onEast4thStreet, heading: 165));
+    expect(guide.newRoutes.single.steps, savedRoute.steps.sublist(1));
+    expect(find.textContaining('so no new route'), findsNothing);
+    expect(find.text('No connection. This is another way there.'), findsOneWidget);
+    // Saving again would delete the map that is on the phone.
+    expect(guide.savedRoutes, hasLength(2));
+    await tester.pump(timeBetweenNewRoutes);
+  });
+
+  testWidgets('back on the road ahead without a connection, the trip goes on', (tester) async {
+    final guide = FakeTripGuide();
+    await _openTrip(
+      tester,
+      guide,
+      route: readShortRoute(),
+      routesApi: CountingRoutesApi(const NotHome()),
+    );
+    final backOnRoute = _going(isOffRoute: true, position: onEast4thStreet, heading: 165);
+    await _send(tester, guide, backOnRoute);
+    expect(guide.newRoutes, hasLength(1));
+    expect(find.textContaining('No connection'), findsNothing);
     await tester.pump(timeBetweenNewRoutes);
   });
 

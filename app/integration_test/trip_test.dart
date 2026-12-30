@@ -57,6 +57,7 @@ void main() {
     final updates = guide.updates.asBroadcastStream();
 
     final firstOnTheWay = updates.firstWhere((update) => update.phase == TripPhase.going);
+    await guide.saveMap([route]);
     await guide.start(route);
     final update = await firstOnTheWay.timeout(_timeout);
     expect(update.isOffRoute, isFalse);

@@ -119,6 +119,7 @@ class CarDesk {
       searchApi: services.search,
       routesApi: services.routes,
       route: routes.first,
+      otherRoutes: routes.sublist(1),
       destination: TripEnd(name: place.name, point: place.point),
       mode: mode,
     );
