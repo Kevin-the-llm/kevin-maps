@@ -17,6 +17,9 @@ class SlowSearchApi implements SearchApi {
     searches[text] = answer;
     return answer.future;
   }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
 FoundPlace _placeNamed(String name) => FoundPlace(

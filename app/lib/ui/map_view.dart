@@ -72,6 +72,7 @@ typedef BuildMap = Widget Function({
   required MapMove? move,
   List<TripRoute> routes,
   int chosenRoute,
+  List<GeoPoint> choices,
   required bool showsMyLocation,
   required ValueChanged<GeoPoint> onCenterChanged,
   required ValueChanged<GeoPoint> onMyLocation,
@@ -86,6 +87,7 @@ class MapView extends StatefulWidget {
     required this.move,
     this.routes = const [],
     this.chosenRoute = 0,
+    this.choices = const [],
     required this.showsMyLocation,
     required this.onCenterChanged,
     required this.onMyLocation,
@@ -100,6 +102,9 @@ class MapView extends StatefulWidget {
   /// The routes to draw. The one at [chosenRoute] stands out.
   final List<TripRoute> routes;
   final int chosenRoute;
+
+  /// Places to choose from, marked 1, 2, 3.
+  final List<GeoPoint> choices;
 
   /// Where the map has to go. Null until something moves it.
   final MapMove? move;
@@ -137,7 +142,9 @@ class _MapViewState extends State<MapView> {
   @override
   void didUpdateWidget(MapView oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.pin != oldWidget.pin) unawaited(_drawPin());
+    if (widget.pin != oldWidget.pin || widget.choices != oldWidget.choices) {
+      unawaited(_drawPins());
+    }
     final hasNewRoutes = widget.routes != oldWidget.routes;
     if (hasNewRoutes || widget.chosenRoute != oldWidget.chosenRoute) unawaited(_drawRoutes());
     if (widget.move != oldWidget.move) unawaited(_followMove());
@@ -155,11 +162,11 @@ class _MapViewState extends State<MapView> {
     });
   }
 
-  /// A new style drops the pin and the routes, so they are drawn again each time.
+  /// A new style drops the pins and the routes, so they are drawn again each time.
   void _styleLoaded() {
     _isStyleReady = true;
     _controller?.resizeWebMap();
-    unawaited(_drawPin());
+    unawaited(_drawPins());
     unawaited(_drawRoutes());
   }
 
@@ -254,21 +261,42 @@ class _MapViewState extends State<MapView> {
     );
   }
 
-  Future<void> _drawPin() async {
+  Future<void> _drawPins() async {
     final controller = _controller;
     if (controller == null || !_isStyleReady) return;
     final colors = Theme.of(context).colorScheme;
-    await controller.clearCircles();
     final pin = widget.pin;
-    if (pin == null) return;
-    await controller.addCircle(
-      CircleOptions(
-        geometry: _latLng(pin),
-        circleRadius: 10,
-        circleColor: _hexColor(colors.primary),
-        circleStrokeColor: _hexColor(colors.onPrimary),
-        circleStrokeWidth: 3,
-      ),
+    final choices = widget.choices;
+    await controller.clearCircles();
+    await controller.clearSymbols();
+    // They changed in the meantime, and draw themselves.
+    if (pin != widget.pin || choices != widget.choices) return;
+    await controller.addCircles([
+      if (pin != null) _circle(pin, 10, colors),
+      for (final choice in choices) _circle(choice, 16, colors),
+    ]);
+    await controller.addSymbols([
+      for (final (index, choice) in choices.indexed) _number(index + 1, choice, colors),
+    ]);
+  }
+
+  CircleOptions _circle(GeoPoint point, double radius, ColorScheme colors) {
+    return CircleOptions(
+      geometry: _latLng(point),
+      circleRadius: radius,
+      circleColor: _hexColor(colors.primary),
+      circleStrokeColor: _hexColor(colors.onPrimary),
+      circleStrokeWidth: 3,
+    );
+  }
+
+  SymbolOptions _number(int number, GeoPoint point, ColorScheme colors) {
+    return SymbolOptions(
+      geometry: _latLng(point),
+      textField: '$number',
+      textSize: 16,
+      textColor: _hexColor(colors.onPrimary),
+      fontNames: const ['Noto Sans Medium'],
     );
   }
 
@@ -299,6 +327,13 @@ class _MapViewState extends State<MapView> {
       styleString: style,
       initialCameraPosition: CameraPosition(target: _latLng(downtownDesMoines), zoom: _openingZoom),
       trackCameraPosition: true,
+      // The last one is on top, so that the numbers show on their circles.
+      annotationOrder: const [
+        AnnotationType.fill,
+        AnnotationType.line,
+        AnnotationType.circle,
+        AnnotationType.symbol,
+      ],
       compassEnabled: false,
       myLocationEnabled: widget.showsMyLocation,
       myLocationStyle: MyLocationStyle(fillColor: colors.primary, accuracyColor: colors.primary),

@@ -26,6 +26,7 @@ private fun describeNavigation(trip: TripState.Navigating): Map<String, Any?> {
         "metersToTurn" to trip.progress.distanceToNextManeuver,
         "metersLeft" to trip.progress.distanceRemaining,
         "secondsLeft" to trip.progress.durationRemaining,
+        "stopsLeft" to trip.remainingWaypoints.size,
         "turn" to trip.visualInstruction?.primaryContent?.let(::describeTurn),
         "turnAfter" to turnAfter(trip)?.let(::describeTurn),
     )

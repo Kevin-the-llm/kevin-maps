@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kevin_sign_in/kevin_sign_in.dart';
 import 'package:kevinmaps/data/demo_routes_api.dart';
+import 'package:kevinmaps/data/demo_search_api.dart';
 import 'package:kevinmaps/data/models.dart';
 import 'package:kevinmaps/data/routes_api.dart';
 import 'package:kevinmaps/data/trip_guide.dart';
@@ -50,22 +51,30 @@ class CountingRoutesApi implements RoutesApi {
 
   final Exception? problem;
   int questions = 0;
+  List<GeoPoint> lastVia = const [];
 
   @override
-  Future<List<TripRoute>> findRoutes(GeoPoint start, GeoPoint destination, TravelMode mode) async {
+  Future<List<TripRoute>> findRoutes(
+    GeoPoint start,
+    GeoPoint destination,
+    TravelMode mode, {
+    List<GeoPoint> via = const [],
+  }) async {
     questions++;
+    lastVia = via;
     final problem = this.problem;
     if (problem != null) throw problem;
     return const DemoRoutesApi().findRoutes(start, destination, mode);
   }
 }
 
-TripUpdate _going({bool isOffRoute = false}) {
+TripUpdate _going({bool isOffRoute = false, int stopsLeft = 1}) {
   return TripUpdate(
     phase: TripPhase.going,
     position: _here,
     heading: 90,
     isOffRoute: isOffRoute,
+    stopsLeft: stopsLeft,
     metersToTurn: 80,
     metersLeft: 13200,
     timeLeft: const Duration(minutes: 17),
@@ -84,6 +93,7 @@ Future<void> _openTrip(WidgetTester tester, FakeTripGuide guide, {RoutesApi? rou
       MaterialPageRoute(
         builder: (_) => TripScreen(
           tripGuide: guide,
+          searchApi: const DemoSearchApi(),
           routesApi: routesApi ?? CountingRoutesApi(),
           serverAddress: null,
           route: routes.first,
@@ -116,6 +126,7 @@ void main() {
       'metersToTurn': 80.0,
       'metersLeft': 13200.0,
       'secondsLeft': 1020.4,
+      'stopsLeft': 1,
       'turn': {'text': 'East 6th Street', 'type': 'TURN', 'direction': 'LEFT'},
       'turnAfter': null,
     });
@@ -206,6 +217,51 @@ void main() {
     expect(find.byType(TripScreen), findsOneWidget);
     expect(find.textContaining('Your login ended'), findsOneWidget);
     await tester.pump(timeBetweenNewRoutes);
+  });
+
+  testWidgets('one tap adds a stop, and a new route keeps it until it is passed', (tester) async {
+    final guide = FakeTripGuide();
+    final api = CountingRoutesApi();
+    await _openTrip(tester, guide, routesApi: api);
+    await _send(tester, guide, _going());
+    await tester.tap(find.byTooltip('Search along the route'));
+    await tester.pump();
+    await tester.tap(find.text('Gas'));
+    await tester.pumpAndSettle();
+    expect(_map(tester).choices, hasLength(1));
+    expect(find.text('+2 min'), findsOneWidget);
+
+    await tester.tap(find.text('Riverside Gas'));
+    await tester.pumpAndSettle();
+    expect(guide.newRoutes, hasLength(1));
+    expect(api.lastVia, hasLength(1));
+    expect(_map(tester).choices, isEmpty);
+
+    await _send(tester, guide, _going(isOffRoute: true, stopsLeft: 2));
+    expect(api.lastVia, hasLength(1));
+    await tester.pump(timeBetweenNewRoutes);
+    await _send(tester, guide, _going(isOffRoute: true));
+    expect(api.lastVia, isEmpty);
+    await tester.pump(timeBetweenNewRoutes);
+  });
+
+  testWidgets('an added stop can be taken back', (tester) async {
+    final guide = FakeTripGuide();
+    final api = CountingRoutesApi();
+    await _openTrip(tester, guide, routesApi: api);
+    await _send(tester, guide, _going());
+    await tester.tap(find.byTooltip('Search along the route'));
+    await tester.pump();
+    await tester.enterText(find.byType(TextField), 'riverside');
+    await tester.testTextInput.receiveAction(TextInputAction.search);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Riverside Gas'));
+    await tester.pumpAndSettle();
+    await _send(tester, guide, _going(stopsLeft: 2));
+    await tester.tap(find.text('Undo'));
+    await tester.pumpAndSettle();
+    expect(guide.newRoutes, hasLength(2));
+    expect(api.lastVia, isEmpty);
   });
 
   testWidgets('says when the person is there, and stays until they close it', (tester) async {

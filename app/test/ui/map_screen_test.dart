@@ -17,6 +17,9 @@ const _home = GeoPoint(42.03, -93.63);
 class SignedOutSearchApi implements SearchApi {
   @override
   Future<List<FoundPlace>> search(String text, GeoPoint center) async => throw const SignInAgain();
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
 Future<void> _openMap(

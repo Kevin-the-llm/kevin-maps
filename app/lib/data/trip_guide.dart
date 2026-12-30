@@ -37,6 +37,7 @@ class TripUpdate {
     this.metersToTurn = 0,
     this.metersLeft = 0,
     this.timeLeft = Duration.zero,
+    this.stopsLeft = 1,
     this.turn,
     this.turnAfter,
   });
@@ -53,6 +54,7 @@ class TripUpdate {
       metersToTurn: map['metersToTurn'] as double,
       metersLeft: map['metersLeft'] as double,
       timeLeft: Duration(seconds: (map['secondsLeft'] as double).round()),
+      stopsLeft: map['stopsLeft'] as int,
       turn: Turn.fromMap(map['turn'] as Map<Object?, Object?>?),
       turnAfter: Turn.fromMap(map['turnAfter'] as Map<Object?, Object?>?),
     );
@@ -69,6 +71,9 @@ class TripUpdate {
   final double metersToTurn;
   final double metersLeft;
   final Duration timeLeft;
+
+  /// The stops still to come, with the destination.
+  final int stopsLeft;
   final Turn? turn;
 
   /// Only when it follows soon after [turn].

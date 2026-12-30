@@ -46,14 +46,13 @@ class PhoneTripGuide implements TripGuide {
 
   /// Ferrostar reads a whole answer of a routing server, so this makes one.
   String _answerWith(TripRoute route) {
-    final ends = [route.points.first, route.points.last];
     return jsonEncode({
       'code': 'Ok',
       'routes': [route.json],
       'waypoints': [
-        for (final end in ends)
+        for (final stop in [route.points.first, ...route.stops])
           {
-            'location': [end.longitude, end.latitude],
+            'location': [stop.longitude, stop.latitude],
           },
       ],
     });

@@ -164,6 +164,7 @@ class _DirectionsScreenState extends State<DirectionsScreen> {
       MaterialPageRoute(
         builder: (_) => TripScreen(
           tripGuide: widget.tripGuide!,
+          searchApi: widget.searchApi,
           routesApi: widget.routesApi,
           serverAddress: widget.serverAddress,
           route: _routes[_chosenRoute],
