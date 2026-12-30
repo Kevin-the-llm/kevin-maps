@@ -14,12 +14,11 @@ RUN pip install --no-cache-dir -r requirements.txt \
  && pip uninstall -y pip
 COPY kevinmaps ./kevinmaps
 
-# Pod Security "restricted": a fixed non-root user.
-RUN adduser -D -H -u 10001 service
+# Pod Security "restricted": a fixed non-root user. It only reads /data.
+RUN adduser -D -H -u 10001 kevinmaps && mkdir /data
 USER 10001:10001
 
 ENV PYTHONUNBUFFERED=1 \
-    PYTHONDONTWRITEBYTECODE=1 \
-    PORT=8080
+    PYTHONDONTWRITEBYTECODE=1
 EXPOSE 8080
 CMD ["python", "-m", "kevinmaps.main"]
