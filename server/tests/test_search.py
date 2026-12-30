@@ -109,6 +109,12 @@ class SearchTest(unittest.TestCase):
     def test_typo_is_corrected(self):
         self.assertEqual(self.first_address("starbuks ames", DES_MOINES), ("3 Main St", "Ames"))
 
+    def test_small_words_do_not_matter(self):
+        self.assertEqual(self.first_address("the starbucks in ames", DES_MOINES), ("3 Main St", "Ames"))
+        self.assertEqual(self.first_address("Gas station near me", AMES), ("1 Main St", "Ames"))
+        self.assertEqual(self.first_address("starbuks in ames", DES_MOINES), ("3 Main St", "Ames"))
+        self.assertEqual(search(self.connection, "near me", *AMES), [])
+
     def test_nothing_found_is_an_empty_list(self):
         self.assertEqual(search(self.connection, "zzzzzz", *AMES), [])
         self.assertEqual(search(self.connection, " ,!", *AMES), [])

@@ -201,6 +201,12 @@ class ApiTest(unittest.TestCase):
         self.assertEqual((found["name"], found["city"], found["kind"]), ("Secret Bakery", "Ames", "place"))
         self.assertNotIn("score", found)
 
+    def test_search_finds_an_address_from_an_email(self):
+        self.build_search()
+        pasted = {**SEARCH, "text": "Secret Bakery, 1 Main Street, Suite 3, Ames, IA 50010, USA"}
+        status, body = self.ask("POST", "/v1/search", pasted)
+        self.assertEqual((status, [found["name"] for found in body["results"]]), (200, ["Secret Bakery"]))
+
     def test_search_needs_a_known_login(self):
         self.build_search()
         self.assertEqual(self.ask("POST", "/v1/search", SEARCH, token=None)[0], 401)

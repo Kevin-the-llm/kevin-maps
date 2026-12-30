@@ -18,6 +18,7 @@ from kevinmaps.polyline import decode_polyline
 from kevinmaps.routes import COSTINGS, NoRoute, RoutesDown
 from kevinmaps.search.along import distances_ahead, find_along_route
 from kevinmaps.search.find import open_search_file, search
+from kevinmaps.search.written import find_written_place, list_spellings
 from kevinmaps.traffic.open_routes import check_route, find_open_routes
 
 MAX_SEARCH_LENGTH = 200
@@ -69,6 +70,11 @@ def post_search(request):
     # Opened for each search, so a new monthly map is used without a restart.
     with contextlib.closing(open_search_file(search_file)) as connection:
         results = search(connection, text, latitude, longitude)
+        # An address from an email can have a suite and a country in it. Other
+        # words would only be searched for twice.
+        if not results and list_spellings(text) != [text]:
+            written_place = find_written_place(connection, text, latitude, longitude)
+            results = [written_place] if written_place else []
     return 200, {"results": [result.as_json() for result in results]}
 
 

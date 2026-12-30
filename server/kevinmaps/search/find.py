@@ -10,6 +10,8 @@ from kevinmaps.search.words import joined_words, split_words
 
 MOST_CANDIDATES = 2000
 KM_PER_DEGREE = 111.32
+# People say these between the words that count, like "Target in Ames".
+SMALL_WORDS = {"a", "an", "at", "by", "closest", "in", "me", "near", "nearby", "nearest", "of", "on", "the"}
 
 
 @dataclass
@@ -211,6 +213,11 @@ def search(connection, text, latitude, longitude, most_results=10):
     if not words:
         return []
     results = results_for_words(connection, words, latitude, longitude)
+    words_that_count = [word for word in words if word not in SMALL_WORDS]
+    if not results and words_that_count:
+        # Only now, because a name can have them, like "The Other Place".
+        words = words_that_count
+        results = results_for_words(connection, words, latitude, longitude)
     if not results:
         corrected = corrected_words(connection, words)
         if corrected != words:
