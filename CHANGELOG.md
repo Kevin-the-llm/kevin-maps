@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.5.0](https://github.com/Kevin-the-llm/kevin-maps/compare/v0.4.0...v0.5.0) (2026-12-30)
+
+
+### Features
+
+* work out directions on your own server ([#10](https://github.com/Kevin-the-llm/kevin-maps/issues/10)) ([c460764](https://github.com/Kevin-the-llm/kevin-maps/commit/c460764bf5e6efab1e80dd91ad1016f8df54cb29))
+
 ## [0.4.0](https://github.com/Kevin-the-llm/kevin-maps/compare/v0.3.0...v0.4.0) (2026-12-30)
 
 
