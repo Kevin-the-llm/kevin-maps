@@ -26,6 +26,7 @@ from kevinmaps.store.crypto import Keyring
 from kevinmaps.store.places import PlaceStore
 from kevinmaps.search.index import Place, add_places, create_search_file, finish_search_file
 from kevinmaps.traffic.events import ROADWORK, RoadEvent
+from kevinmaps.web import WebResult
 
 BAKERY = Place("Secret Bakery", "bakery", "Bakery", "1 Main St", "Ames", "IA", "50010", "", "", 0.9, 42.03, -93.63)
 SEARCH = {"text": "bakery", "latitude": 42.0, "longitude": -93.6}
@@ -108,6 +109,17 @@ class FakeCalendar:
 
     def list_coming(self, token):
         return self.events[1:]
+
+
+class FakeWeb:
+    """Has one search result for every business."""
+
+    def __init__(self):
+        self.asked = []
+
+    def find_hours(self, name, town, token):
+        self.asked.append((name, town, token))
+        return [WebResult(name, "Open daily 7 am to 3 pm", "https://bakery.example/")]
 
 
 class FakeAuth:
@@ -404,6 +416,30 @@ class ApiTest(unittest.TestCase):
         self.assertEqual((status, len(body["events"])), (200, 1))
         self.assertNotIn("dentist", self.wait_for_log("/v1/calendar/places").lower())
         self.assertEqual(self.ask("POST", "/v1/calendar/places", question, token=None)[0], 401)
+
+    def test_looks_up_hours_on_the_web(self):
+        self.build_search()
+        question = {"name": "Secret Bakery", "latitude": 42.03, "longitude": -93.63}
+        self.assertEqual(self.ask("POST", "/v1/places/hours", question)[1]["code"], "kevin_busy")
+        web = FakeWeb()
+        self.server.services.web = web
+        days = "\n".join(f"{day}: 07:00-15:00" for day in ("MO", "TU", "WE", "TH", "FR", "SA", "SU"))
+        self.server.services.kevin = MapsKevin(ScriptedKevin("RESULT: 1\n" + days))
+        answer = self.ask("POST", "/v1/places/hours", question)
+        self.assertEqual(answer, (200, {"hours": [[[420, 900]]] * 7, "url": "https://bakery.example/"}))
+        self.assertEqual(web.asked, [("Secret Bakery", "Ames, IA", "good")])
+        self.assertNotIn("Bakery", self.wait_for_log("/v1/places/hours"))
+        self.assertEqual(self.ask("POST", "/v1/places/hours", question, token=None)[0], 401)
+
+    def test_only_places_of_the_map_go_to_the_web(self):
+        self.build_search()
+        web = FakeWeb()
+        self.server.services.web = web
+        self.server.services.kevin = MapsKevin(ScriptedKevin(""))
+        for name, latitude in (("Mom's house", 42.03), ("Secret", 42.03), ("Secret Bakery", 42.5)):
+            question = {"name": name, "latitude": latitude, "longitude": -93.63}
+            self.assertEqual(self.ask("POST", "/v1/places/hours", question), (200, {"hours": None, "url": ""}))
+        self.assertEqual(web.asked, [])
 
     def test_kevin_can_be_missing_or_busy(self):
         self.assertEqual(self.ask("POST", "/v1/kevin/ask", {"sentence": "Gas"})[1]["code"], "kevin_busy")

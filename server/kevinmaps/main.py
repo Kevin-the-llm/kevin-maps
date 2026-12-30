@@ -15,6 +15,7 @@ from kevinmaps.routes import ValhallaRoutes
 from kevinmaps.store.crypto import KEY_SETTING, Keyring
 from kevinmaps.store.places import PlaceStore
 from kevinmaps.traffic.client import RoadNews
+from kevinmaps.web import HomeWeb
 
 DEFAULT_SEARCH_FILE = "/data/search.sqlite"
 DEFAULT_MAP_FILE = "/data/map.sqlite"
@@ -82,6 +83,14 @@ def make_calendar(environment):
     return HomeCalendar(calendar_url, open_without_redirects())
 
 
+def make_web(environment):
+    """Makes what asks the web, or returns None without a web search."""
+    web_url = environment.get("KEVINMAPS_WEB_URL")
+    if not web_url:
+        return None
+    return HomeWeb(web_url, open_without_redirects())
+
+
 def make_services(environment):
     """Makes everything the calls use, from the environment's settings."""
     return Services(
@@ -93,7 +102,8 @@ def make_services(environment):
         kevin=make_kevin(environment),
         road_news=make_road_news(environment),
         ears=make_ears(environment),
-        calendar=make_calendar(environment))
+        calendar=make_calendar(environment),
+        web=make_web(environment))
 
 
 def main():

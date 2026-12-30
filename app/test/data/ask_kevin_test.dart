@@ -37,6 +37,9 @@ class FixedKevinApi implements KevinApi {
   Future<List<CalendarPlace>> findEvents(String words, GeoPoint center) async => events;
 
   @override
+  Future<WebHours?> findHours(FoundPlace place) async => null;
+
+  @override
   Future<String> hear(Uint8List sound) async => heard;
 
   @override

@@ -59,6 +59,7 @@ Every setting is an environment variable.
 | `KEVINMAPS_LIBRECHAT_EMAIL`, `KEVINMAPS_LIBRECHAT_PASSWORD` | Optional: a login of Kevin's own at LibreChat, for Ask Kevin. LibreChat needs a `maps-helper` entry without tools |
 | `KEVINMAPS_VOICE_URL` | Optional: [kevin-server](https://github.com/kevin-the-llm/kevin-server)'s app address, which turns spoken sentences into words, with the same rule as `KEVINMAPS_ROUTES_URL`. Without it people can only type to Kevin |
 | `KEVINMAPS_CALENDAR_URL` | Optional: [Kevin Calendar](https://github.com/kevin-the-llm/kevin-calendar)'s service, for "take me to the dentist", with the same rule as `KEVINMAPS_ROUTES_URL` |
+| `KEVINMAPS_WEB_URL` | Optional: [kevin-server](https://github.com/kevin-the-llm/kevin-server)'s app address (0.3.42 or newer, with a web guard), with the same rule as `KEVINMAPS_ROUTES_URL`. The app can then look up opening hours that the map lacks. Only the name and town of a business on the map go to the web. It needs Kevin's login too |
 | `KEVINMAPS_LOG_KEY` | Optional: the key that hides ids in the logs, so they match across restarts |
 | `KEVINMAPS_HOST`, `KEVINMAPS_PORT` | Where the API listens, default `0.0.0.0` and 8080 |
 
@@ -95,6 +96,11 @@ recorded sentence, a .wav file of at most 20 seconds as base64 text in `sound`, 
 `POST /v1/calendar/places` takes `words` and a position, and answers the person's coming
 `events` with these words, or the next ones without words. Each has a place on the map: the
 `title`, the `start` and the `place`. The service asks Kevin Calendar with the person's own login and keeps nothing.
+
+`POST /v1/places/hours` takes the `name` and position of a place on the map, and looks its
+opening hours up on the web. Kevin reads them out of the search results, and the service
+checks that every time is in the result that he names. It answers `hours`, which is null
+when no result says it, and the `url` of that result.
 
 The map under `/v1/map/` needs no login either: its tiles, fonts and icons. The tiles are
 public OpenStreetMap data, and the map view can't renew a login that ends during a trip.
