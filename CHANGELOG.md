@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.12.0](https://github.com/Kevin-the-llm/kevin-maps/compare/v0.11.0...v0.12.0) (2026-12-30)
+
+
+### Features
+
+* keep the map along the route on the phone during a trip ([#25](https://github.com/Kevin-the-llm/kevin-maps/issues/25)) ([da41e81](https://github.com/Kevin-the-llm/kevin-maps/commit/da41e81431948cd80e29081f97e85e26bbb32d43))
+
 ## [0.11.0](https://github.com/Kevin-the-llm/kevin-maps/compare/v0.10.0...v0.11.0) (2026-12-30)
 
 
