@@ -9,6 +9,7 @@ import 'models.dart';
 import 'places_on_trip.dart';
 import 'road_news.dart';
 import 'route_ahead.dart';
+import 'route_from_here.dart';
 import 'routes_api.dart';
 import 'search_api.dart';
 import 'trip_guide.dart';
@@ -34,6 +35,7 @@ class OngoingTrip extends ChangeNotifier {
     required TripRoute route,
     required this.destination,
     required this.mode,
+    this._otherRoutes = const [],
     AddedStop? stop,
   }) : _routes = [route],
        _stops = [?stop];
@@ -66,6 +68,9 @@ class OngoingTrip extends ChangeNotifier {
   /// The added stops still to come, in the order of the trip.
   List<AddedStop> _stops;
   List<TripRoute> _routes;
+
+  /// Other ways to the destination, for when there is no connection.
+  List<TripRoute> _otherRoutes;
   TripUpdate? _update;
   bool _isMuted = false;
   bool _isClosed = false;
@@ -93,6 +98,8 @@ class OngoingTrip extends ChangeNotifier {
     _loadPlacesOnTrip();
     _subscription = _guide.updates.listen(_tripChanged);
     _newsTimer = Timer.periodic(timeBetweenRoadNews, (_) => unawaited(_refreshNews()));
+    // Asked before the start, so that a stop always comes after it.
+    _saveMap();
     try {
       await _guide.start(_routes.single);
       return null;
@@ -123,6 +130,8 @@ class OngoingTrip extends ChangeNotifier {
   void beginQuiet() => unawaited(_guide.setMuted(true));
 
   void endQuiet() => unawaited(_guide.setMuted(_isMuted));
+
+  void _saveMap() => unawaited(_guide.saveMap([..._routes, ..._otherRoutes]));
 
   void _loadPlacesOnTrip() {
     final before = _placesOnTrip;
@@ -158,22 +167,29 @@ class OngoingTrip extends ChangeNotifier {
   Future<void> _findNewRoute() async {
     if (_newRoutePause?.isActive ?? false) return;
     _newRoutePause = Timer(timeBetweenNewRoutes, () {});
-    final problem = await _changeRoute((stops) => stops);
+    final problem = await _inTurn(() async {
+      final problem = await _useNewRoute((stops) => stops, null);
+      if (problem == null || await _useSavedRoute()) return null;
+      return problem;
+    });
     if (_isClosed) return;
     _noNewRoute = problem;
     notifyListeners();
   }
 
   /// Goes on with a new route from here. Returns why there is none, or null.
-  /// One change waits for the other, so that none undoes a stop of another.
   /// With a closure, only a route [around] it will do.
-  Future<String?> _changeRoute(_ChangeStops changeStops, {RoadEvent? around}) async {
+  Future<String?> _changeRoute(_ChangeStops changeStops, {RoadEvent? around}) =>
+      _inTurn(() => _useNewRoute(changeStops, around));
+
+  /// One change waits for the other, so that none undoes a stop of another.
+  Future<String?> _inTurn(Future<String?> Function() changeRoute) async {
     final changeBefore = _lastRouteChange;
     final thisChange = Completer<void>();
     _lastRouteChange = thisChange.future;
     await changeBefore;
     try {
-      return await _useNewRoute(changeStops, around);
+      return await changeRoute();
     } finally {
       thisChange.complete();
     }
@@ -197,7 +213,9 @@ class OngoingTrip extends ChangeNotifier {
       await _guide.replaceRoute(routes.first);
       if (_isClosed) return null;
       _routes = [routes.first];
+      _otherRoutes = routes.sublist(1);
       _stops = stops;
+      _saveMap();
       _loadPlacesOnTrip();
       notifyListeners();
       return null;
@@ -211,6 +229,32 @@ class OngoingTrip extends ChangeNotifier {
     } on PlatformException {
       return 'The new route could not be read.';
     }
+  }
+
+  /// Goes on with a route on the phone, when the person is on one of them again.
+  /// The guide itself only looks for the road that they left.
+  Future<bool> _useSavedRoute() async {
+    if (!_isGoing || _stops.isNotEmpty) return false;
+    // The person may have come back while the server had time to answer.
+    if (!_update!.isOffRoute) return true;
+    final routeBefore = _routes.single;
+    final savedRoutes = [routeBefore, ..._otherRoutes];
+    for (final route in savedRoutes) {
+      final routeAhead = routeFromHere(route, _update!.position!, _update!.heading);
+      if (routeAhead == null) continue;
+      try {
+        await _guide.replaceRoute(routeAhead);
+      } on PlatformException {
+        return false;
+      }
+      if (_isClosed) return true;
+      _routes = [routeAhead];
+      _otherRoutes = [...savedRoutes]..remove(route);
+      if (route != routeBefore) onMessage?.call('No connection. This is another way there.');
+      notifyListeners();
+      return true;
+    }
+    return false;
   }
 
   /// Looks for new closures and crashes, and goes around a closure.

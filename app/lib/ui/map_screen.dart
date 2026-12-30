@@ -282,6 +282,7 @@ class _MapScreenState extends State<MapScreen> {
 
   Future<String?> _startTrip(
     TripRoute route,
+    List<TripRoute> otherRoutes,
     TripEnd destination,
     TravelMode mode,
     AddedStop? stop,
@@ -291,6 +292,7 @@ class _MapScreenState extends State<MapScreen> {
       searchApi: widget.api,
       routesApi: widget.routesApi,
       route: route,
+      otherRoutes: otherRoutes,
       destination: destination,
       mode: mode,
       stop: stop,

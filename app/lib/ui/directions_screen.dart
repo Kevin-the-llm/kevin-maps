@@ -22,6 +22,7 @@ const _coveredTop = 130.0;
 /// Starts a trip on [route] from where the person is. Returns why it can't, or null.
 typedef StartTrip = Future<String?> Function(
   TripRoute route,
+  List<TripRoute> otherRoutes,
   TripEnd destination,
   TravelMode mode,
   AddedStop? stop,
@@ -210,7 +211,8 @@ class _DirectionsScreenState extends State<DirectionsScreen> {
   /// The trip screen opens by itself, when the trip has begun.
   Future<void> _startTrip() async {
     final route = _routes[_chosenRoute];
-    final problem = await widget.startTrip!(route, _destination!, _mode, _stop);
+    final otherRoutes = [..._routes]..remove(route);
+    final problem = await widget.startTrip!(route, otherRoutes, _destination!, _mode, _stop);
     if (problem == null || !mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(problem)));
   }

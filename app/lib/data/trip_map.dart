@@ -28,20 +28,24 @@ String tripMapStyle(String serverAddress) {
   });
 }
 
-/// Returns the route and copies of it to the north, south, east and west, as a
+/// Returns each route and copies of it to the north, south, east and west, as a
 /// GeoJSON MultiLineString. The phone saves every tile that one of them crosses.
-String linesAroundRoute(List<GeoPoint> route) {
+String linesAroundRoutes(List<List<GeoPoint>> routes) {
+  final lines = [for (final route in routes) ..._linesAroundRoute(route)];
+  return jsonEncode({'type': 'MultiLineString', 'coordinates': lines});
+}
+
+List<List<List<double>>> _linesAroundRoute(List<GeoPoint> route) {
   const north = _metersAround / _metersPerDegree;
   // A degree to the east is shorter than one to the north.
   final east = north / cos(route.first.latitude * pi / 180);
-  final lines = [
+  return [
     _shifted(route, 0, 0),
     _shifted(route, north, 0),
     _shifted(route, -north, 0),
     _shifted(route, 0, east),
     _shifted(route, 0, -east),
   ];
-  return jsonEncode({'type': 'MultiLineString', 'coordinates': lines});
 }
 
 List<List<double>> _shifted(List<GeoPoint> route, double north, double east) {

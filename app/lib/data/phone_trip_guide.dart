@@ -36,8 +36,6 @@ class PhoneTripGuide implements TripGuide {
   @override
   Future<void> start(TripRoute route) async {
     await _askForNotification();
-    // Asked before the start, so that a stop always comes after it.
-    unawaited(_saveMap(route));
     await _calls.invokeMethod<void>('start', {
       'route': _answerWith(route),
       // For the map on the car's screen.
@@ -46,10 +44,8 @@ class PhoneTripGuide implements TripGuide {
   }
 
   @override
-  Future<void> replaceRoute(TripRoute route) async {
-    unawaited(_saveMap(route));
-    await _calls.invokeMethod<void>('replaceRoute', _answerWith(route));
-  }
+  Future<void> replaceRoute(TripRoute route) =>
+      _calls.invokeMethod<void>('replaceRoute', _answerWith(route));
 
   @override
   Future<void> setMuted(bool isMuted) => _calls.invokeMethod<void>('setMuted', isMuted);
@@ -67,14 +63,13 @@ class PhoneTripGuide implements TripGuide {
     }
   }
 
-  /// Saves the map along the route, for where there is no connection. The trip
-  /// works without it too.
-  Future<void> _saveMap(TripRoute route) async {
+  @override
+  Future<void> saveMap(List<TripRoute> routes) async {
     try {
       await _calls.invokeMethod<void>('saveMap', {
         'styleAddress': tripMapStyleAddress(serverAddress),
         'style': tripMapStyle(serverAddress),
-        'lines': linesAroundRoute(route.points),
+        'lines': linesAroundRoutes([for (final route in routes) route.points]),
       });
     } on PlatformException {
       return;

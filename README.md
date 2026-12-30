@@ -12,9 +12,10 @@ and a few other highways, where the state has sensors. In Iowa and Minnesota the
 around closed roads. They also show crashes, roadwork, snow and ice on the way, as far as
 the states tell. During a trip, the app looks again every five minutes. On Android, a trip
 from where you are can guide you: it shows and says each turn, and finds a new route when
-you leave the old one. Without a connection it follows the route on your phone and finds
-no new one. The map along the route is on your phone too, until the trip ends, and so are
-the gas stations, restaurants and restrooms near it. On the way you can search for gas,
+you leave the old one. Without a connection it follows the route on your phone. It finds
+no new one, but goes on with another way from the directions when you turn onto it. The
+map along these ways is on your phone too, until the trip ends, and so are the gas
+stations, restaurants and restrooms near the first one. On the way you can search for gas,
 food or anything else along the route, see how many minutes each stop adds, and add one
 with a tap. On the phone you can also say it, or say "mute" or "stop". The app does those
 two without asking Kevin. Ask Kevin takes a sentence like "coffee on the way home", typed

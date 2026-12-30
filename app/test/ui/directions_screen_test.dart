@@ -204,7 +204,7 @@ void main() {
 
   testWidgets('a trip can start only where the person is', (tester) async {
     final started = <TripRoute>[];
-    Future<String?> startTrip(TripRoute route, _, _, _) async {
+    Future<String?> startTrip(TripRoute route, _, _, _, _) async {
       started.add(route);
       return "Can't start the trip: location is off.";
     }
