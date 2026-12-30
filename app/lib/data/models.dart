@@ -19,6 +19,8 @@ class FoundPlace {
     required this.state,
     required this.point,
     required this.distanceKm,
+    this.phone = '',
+    this.website = '',
     this.isAddress = false,
   });
 
@@ -29,6 +31,8 @@ class FoundPlace {
       address = json['address'] as String,
       city = json['city'] as String,
       state = json['state'] as String,
+      phone = json['phone'] as String,
+      website = json['website'] as String,
       point = GeoPoint((json['latitude'] as num).toDouble(), (json['longitude'] as num).toDouble()),
       distanceKm = (json['distance_km'] as num).toDouble(),
       isAddress = json['kind'] == 'address';
@@ -42,6 +46,12 @@ class FoundPlace {
   final String state;
   final GeoPoint point;
   final double distanceKm;
+
+  /// Empty when nobody knows it.
+  final String phone;
+
+  /// Empty when nobody knows it.
+  final String website;
 
   /// An address has its street as its name.
   final bool isAddress;
