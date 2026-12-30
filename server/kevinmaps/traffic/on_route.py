@@ -17,8 +17,8 @@ from kevinmaps.traffic.events import RoadEvent
 # The route is looked at every 25 m, and an event is on it when it is this near.
 SPOT_KM = 0.025
 NEAR_KM = 0.03
-# Wider than NEAR_KM everywhere in the region, so neighbor cells are enough.
-CELL_DEGREES = 0.0005
+# Wider than any "near" everywhere in the region, so neighbor cells are enough.
+CELL_DEGREES = 0.001
 # Valhalla takes only so many points, and one closure must leave room for more.
 SPOTS_AVOIDED = 4
 HEADINGS = {"NB": 0, "EB": 90, "SB": 180, "WB": 270}
@@ -35,6 +35,8 @@ class Spot:
     km_ahead: float
     # The names of the road, each as a tuple of plain words.
     roads: frozenset
+    # How fast the route expects to go here, or None when it doesn't say.
+    kmh: float | None = None
 
 
 @dataclasses.dataclass(frozen=True)
@@ -44,6 +46,8 @@ class EventOnRoute:
     event: RoadEvent
     spot_numbers: tuple
     first_spot: Spot
+    # How much longer the trip takes because of it, as far as anybody knows.
+    added_seconds: float = 0
 
 
 def road_words(name):
@@ -58,6 +62,14 @@ def step_roads(step):
     return frozenset(road_words(name) for name in names) - {()}
 
 
+def step_kmh(step):
+    """Returns the speed that Valhalla expects on a step, or None."""
+    meters, seconds = step.get("distance"), step.get("duration")
+    if not meters or not seconds:
+        return None
+    return meters / seconds * 3.6
+
+
 def route_spots(route):
     """Lists points every 25 m along a route that Valhalla wrote."""
     spots = []
@@ -65,6 +77,7 @@ def route_spots(route):
     for leg in route["legs"]:
         for step in leg["steps"]:
             roads = step_roads(step)
+            kmh = step_kmh(step)
             points = decode_polyline(step["geometry"])
             for start, end in zip(points, points[1:]):
                 length = km_between(*start, *end)
@@ -75,7 +88,7 @@ def route_spots(route):
                     spots.append(Spot(
                         start[0] + (end[0] - start[0]) * part,
                         start[1] + (end[1] - start[1]) * part,
-                        heading, km_ahead + length * part, roads))
+                        heading, km_ahead + length * part, roads, kmh))
                 km_ahead += length
     return spots
 
@@ -101,16 +114,16 @@ def goes_the_same_way(heading, direction):
     return min(difference, 360 - difference) <= 90
 
 
-def nearest_spot(position, event, road, spots, cells):
+def nearest_spot(position, direction, road, spots, cells, near_km=NEAR_KM):
     """Returns the number of the spot where the route meets a position, or None."""
     row, column = cell_of(*position)
     nearest = None
-    nearest_km = NEAR_KM
+    nearest_km = near_km
     for near_row in range(row - 1, row + 2):
         for near_column in range(column - 1, column + 2):
             for number in cells.get((near_row, near_column), ()):
                 spot = spots[number]
-                if road not in spot.roads or not goes_the_same_way(spot.heading, event.direction):
+                if road not in spot.roads or not goes_the_same_way(spot.heading, direction):
                     continue
                 distance = km_between(*position, spot.latitude, spot.longitude)
                 if distance <= nearest_km:
@@ -130,7 +143,7 @@ def events_on(spots, events):
         road = road_words(event.road)
         if road not in roads_of_route:
             continue
-        numbers = {nearest_spot(position, event, road, spots, cells) for position in event.positions}
+        numbers = {nearest_spot(position, event.direction, road, spots, cells) for position in event.positions}
         numbers.discard(None)
         if numbers:
             in_order = tuple(sorted(numbers))

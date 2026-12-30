@@ -40,5 +40,8 @@ void main() {
     final news = RoadNews(isKnown: true, avoided: [_event(RoadEventKind.closed, 'Union Rd')]);
     expect(routesNoteText(news), startsWith('Goes around closed roads: Union Rd.'));
     expect(routesNoteText(news), contains('Iowa DOT'));
+    expect(routesNoteText(news), contains('Without traffic'));
+    const withTraffic = RoadNews(isKnown: true, knowsTraffic: true);
+    expect(routesNoteText(withTraffic), startsWith('Traffic only on Iowa’s freeways.'));
   });
 }

@@ -26,6 +26,7 @@ from kevinmaps.store.crypto import Keyring
 from kevinmaps.store.places import PlaceStore
 from kevinmaps.search.index import Place, add_places, create_search_file, finish_search_file
 from kevinmaps.traffic.events import ROADWORK, RoadEvent
+from kevinmaps.traffic.sensors import RoadSpeed
 from kevinmaps.web import WebResult
 
 BAKERY = Place("Secret Bakery", "bakery", "Bakery", "1 Main St", "Ames", "IA", "50010", "", "", 0.9, 42.03, -93.63)
@@ -64,7 +65,7 @@ class FakeRoutes:
             raise self.trouble
         # The packed line goes 111 m to the north.
         step = {"name": "Elm Street", "ref": "", "geometry": "_eywnA~xaxqDo}@?"}
-        return [{"distance": 58657, "legs": [{"steps": [step]}]}]
+        return [{"distance": 58657, "duration": 2306, "legs": [{"steps": [step]}]}]
 
     def added_seconds(self, route, distances, place, km_ahead, mode):
         if self.trouble:
@@ -75,11 +76,15 @@ class FakeRoutes:
 class FakeRoadNews:
     """Knows these road events."""
 
-    def __init__(self, road_events):
+    def __init__(self, road_events, road_speeds=()):
         self.road_events = road_events
+        self.road_speeds = list(road_speeds)
 
     def events(self):
         return self.road_events
+
+    def speeds(self):
+        return self.road_speeds
 
 
 class FakeEars:
@@ -250,13 +255,15 @@ class ApiTest(unittest.TestCase):
         self.assertTrue(body["knows_events"])
         self.assertEqual(body["events"], [[{
             "id": "IA-1", "kind": "roadwork", "road": "Elm St", "summary": "Road Construction",
-            "latitude": position[0], "longitude": position[1], "km_ahead": 0.0}]])
+            "latitude": position[0], "longitude": position[1], "km_ahead": 0.0,
+            "added_seconds": 0}]])
+        self.assertFalse(body["knows_traffic"])
 
     def test_tells_what_happens_on_the_route_somebody_drives(self):
         step = {"name": "Elm Street", "ref": "", "geometry": "_eywnA~xaxqDo}@?"}
         question = {"mode": "drive", "steps": [step]}
         body = self.ask("POST", "/v1/routes/events", question)[1]
-        self.assertEqual(body, {"events": [], "knows_events": False})
+        self.assertEqual(body, {"events": [], "knows_events": False, "knows_traffic": False})
         position = decode_polyline(step["geometry"])[0]
         on_it = RoadEvent("IA-1", ROADWORK, "Elm St", "", "Road Construction", (position,))
         crossing_it = RoadEvent("IA-2", ROADWORK, "Oak St", "", "Road Construction", (position,))
@@ -287,6 +294,27 @@ class ApiTest(unittest.TestCase):
         for steps in wrong_steps:
             with self.subTest(steps=steps):
                 question = {"mode": "drive", "steps": steps}
+                self.assertEqual(self.ask("POST", "/v1/routes/events", question)[0], 400)
+
+    def test_slow_traffic_on_the_route_somebody_drives(self):
+        position = decode_polyline("_eywnA~xaxqDo}@?")[0]
+        speed = RoadSpeed("CBDS01-NB", "I-35", "NB", 5, position)
+        self.services.road_news = FakeRoadNews([], [speed])
+        step = {"name": "", "ref": "I 35", "geometry": "_eywnA~xaxqDo}@?", "distance": 111, "duration": 4}
+        question = {"mode": "drive", "steps": [step]}
+        body = self.ask("POST", "/v1/routes/events", question)[1]
+        self.assertTrue(body["knows_traffic"])
+        [jam] = body["events"]
+        self.assertEqual(jam["kind"], "slow")
+        self.assertGreater(jam["added_seconds"], 60)
+        question["mode"] = "cycle"
+        self.assertEqual(self.ask("POST", "/v1/routes/events", question)[1]["events"], [])
+
+    def test_a_step_has_real_numbers(self):
+        for wrong_number in (-1, "4", True, None, float("nan"), float("inf")):
+            with self.subTest(wrong_number=wrong_number):
+                step = {"geometry": "_eywnA~xaxqDo}@?", "distance": 111, "duration": wrong_number}
+                question = {"mode": "drive", "steps": [step]}
                 self.assertEqual(self.ask("POST", "/v1/routes/events", question)[0], 400)
 
     def test_routes_need_a_login(self):

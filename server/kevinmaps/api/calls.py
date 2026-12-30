@@ -3,6 +3,7 @@ or a FileAnswer."""
 
 import contextlib
 import dataclasses
+import math
 import os
 
 from kevinmaps.api.calendar_calls import post_calendar_places
@@ -104,7 +105,8 @@ def event_on_route_json(found):
     spot = found.first_spot
     return {
         "id": found.event.id, "kind": found.event.kind, "road": found.event.road, "summary": found.event.summary,
-        "latitude": spot.latitude, "longitude": spot.longitude, "km_ahead": round(spot.km_ahead, 2)}
+        "latitude": spot.latitude, "longitude": spot.longitude, "km_ahead": round(spot.km_ahead, 2),
+        "added_seconds": round(found.added_seconds)}
 
 
 def known_road_events(services, mode):
@@ -114,6 +116,13 @@ def known_road_events(services, mode):
     if mode == "walk" or services.road_news is None:
         return None
     return services.road_news.events()
+
+
+def known_speeds(services, mode):
+    """Lists how fast cars go now, for those who drive one."""
+    if mode != "drive" or services.road_news is None:
+        return []
+    return services.road_news.speeds()
 
 
 def post_routes(request):
@@ -130,8 +139,9 @@ def post_routes(request):
     if services.routes is None:
         raise routes_down()
     road_events = known_road_events(services, mode)
+    speeds = known_speeds(services, mode)
     try:
-        found = find_open_routes(services.routes, stops, mode, road_events or [])
+        found = find_open_routes(services.routes, stops, mode, road_events or [], speeds)
     except NoRoute:
         raise no_route() from None
     except RoutesDown:
@@ -143,11 +153,12 @@ def post_routes(request):
         "routes": [checked.route for checked in found.routes],
         "events": events_by_route,
         "avoided": [event_on_route_json(closure) for closure in found.avoided],
-        "knows_events": road_events is not None}
+        "knows_events": road_events is not None,
+        "knows_traffic": bool(speeds)}
 
 
 def read_step(item):
-    """Returns the parts of a route's step that tell its road and its line."""
+    """Returns the parts of a route's step that tell its road, its line and its speed."""
     if not isinstance(item, dict):
         raise bad_request("each of the steps must be an object")
     step = {}
@@ -155,6 +166,12 @@ def read_step(item):
         value = item.get(name, "")
         if not isinstance(value, str):
             raise bad_request(f"{name} of a step must be text")
+        step[name] = value
+    for name in ("distance", "duration"):
+        # An older app sends neither, and then nobody can tell what is slow.
+        value = item.get(name, 0)
+        if isinstance(value, bool) or not isinstance(value, (int, float)) or not 0 <= value < math.inf:
+            raise bad_request(f"{name} of a step must be a number")
         step[name] = value
     return step
 
@@ -186,11 +203,14 @@ def post_route_events(request):
     body = request.read_json(MAX_DRIVEN_ROUTE_BYTES)
     steps = read_steps(body)
     mode = read_mode(body)
-    road_events = known_road_events(request.server.services, mode)
-    checked = check_route({"legs": [{"steps": steps}]}, road_events or [])
+    services = request.server.services
+    road_events = known_road_events(services, mode)
+    speeds = known_speeds(services, mode)
+    checked = check_route({"legs": [{"steps": steps}]}, road_events or [], speeds)
     return 200, {
         "events": [event_on_route_json(event) for event in checked.events_on_route],
-        "knows_events": road_events is not None}
+        "knows_events": road_events is not None,
+        "knows_traffic": bool(speeds)}
 
 
 def compare_detours(routes, route, distances, places, mode):

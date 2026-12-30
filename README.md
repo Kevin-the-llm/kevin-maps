@@ -5,29 +5,28 @@ Flutter app for Android and the web, with a small Python server that you run at 
 server works out every search and every route, so no company learns where you go.
 
 **What works so far:** the app opens on Kevin's sign-in screen and then on the map. You
-can search for places and addresses around the middle of the map, and see one of them on it,
-with buttons to call it, open its website or share it. Directions show up to three ways to
-get there by car, on foot or by bike, without traffic yet. In Iowa and Minnesota they go
+can search for places and addresses around the middle of the map, and see one of them on
+it, with buttons to call it, open its website or share it. Directions show up to three
+ways to get there by car, on foot or by bike. Traffic jams show only on Iowa's freeways
+and a few other highways, where the state has sensors. In Iowa and Minnesota they go
 around closed roads. They also show crashes, roadwork, snow and ice on the way, as far as
-the states tell. During a trip, the app looks again every five
-minutes. On Android, a trip from where you
-are can guide you: it shows and says each turn, and finds a new route when you leave the old
-one. Without a connection it follows the route on your phone and finds no new one.
-The map along the route is on your phone too, until the trip ends, and so are the gas
-stations, restaurants and restrooms near it.
-On the way you can search for gas, food or anything else along the route, see how many
-minutes each stop adds, and add one with a tap. On the phone you can also say it, or say
-"mute" or "stop". The app does those two without asking Kevin.
-Ask Kevin takes a sentence like "coffee on the way home", typed or, on the phone, spoken.
-Kevin only reads what you want, and the app finds the places and the way itself. Your own
-server turns the sound into words, and nobody keeps it.
-"Take me to the dentist" finds the address in Kevin Calendar and shows it. The trip starts
-only after your tap. "When do I have to leave?" works out the time for your next event and can
+the states tell. During a trip, the app looks again every five minutes. On Android, a trip
+from where you are can guide you: it shows and says each turn, and finds a new route when
+you leave the old one. Without a connection it follows the route on your phone and finds
+no new one. The map along the route is on your phone too, until the trip ends, and so are
+the gas stations, restaurants and restrooms near it. On the way you can search for gas,
+food or anything else along the route, see how many minutes each stop adds, and add one
+with a tap. On the phone you can also say it, or say "mute" or "stop". The app does those
+two without asking Kevin. Ask Kevin takes a sentence like "coffee on the way home", typed
+or, on the phone, spoken. Kevin only reads what you want, and the app finds the places and
+the way itself. Your own server turns the sound into words, and nobody keeps it. "Take me
+to the dentist" finds the address in Kevin Calendar and shows it. The trip starts only
+after your tap. "When do I have to leave?" works out the time for your next event and can
 set an alarm in the phone's clock app. "Is the library open?" shows the usual hours, where
-OpenStreetMap has them.
-You can save places like home and work, encrypted on your own server.
-The map shows where you are once you allow it, and starts at downtown Des Moines until then.
-Your position stays on your phone, except in the searches and trips you ask your own server for.
+OpenStreetMap has them. You can save places like home and work, encrypted on your own
+server. The map shows where you are once you allow it, and starts at downtown Des Moines
+until then. Your position stays on your phone, except in the searches and trips you ask
+your own server for.
 
 ## Where the code goes
 
@@ -126,6 +125,10 @@ apart from the service, because it needs the internet and must never see a trip.
 road counts only when a route is on the road with that name and goes that way, because the
 state's point is often at a crossing.
 
+It also downloads how fast cars go at the state's road sensors, most of them on the freeways in and
+between the cities. Where they go at less than 70 % of the speed that Valhalla expects, the route shows
+slow traffic and takes longer, and another way can come first. A speed counts for 15 minutes.
+
 The Iowa DOT also collects the news of other states, and the same program downloads it:
 
 | State | Closed roads | Crashes and roadwork | Snow and ice |
@@ -134,6 +137,8 @@ The Iowa DOT also collects the news of other states, and the same program downlo
 | Nebraska | Shown as roadwork, because it can be only a ramp | Yes | Yes |
 | South Dakota, Wisconsin, Illinois | No | No | Yes |
 | Missouri | No: its news stopped in October 2025 | No | No |
+
+A road that snow and ice make impassable counts as closed in every state of the last column.
 
 `python -m mapbuild.monthly` makes the whole map of Iowa and its six neighbors, and the
 [kevin-deploy](https://github.com/kevin-the-llm/kevin-deploy) chart runs it once a month:

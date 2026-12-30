@@ -72,6 +72,15 @@ void main() {
               'longitude': -93.6,
               'km_ahead': 20.5,
             },
+            {
+              'kind': 'slow',
+              'road': 'I-35',
+              'summary': 'Cars go about 31 mph',
+              'latitude': 41.9,
+              'longitude': -93.6,
+              'km_ahead': 31,
+              'added_seconds': 108,
+            },
             {'kind': 'something new'},
           ],
         ],
@@ -95,12 +104,15 @@ void main() {
     expect(routes.single.roads, 'I 235 East, I 35 North');
     expect(routes.single.news.isKnown, isTrue);
     expect(routes.single.news.avoided.single.road, 'Union Rd');
-    expect(routes.single.news.events.single.kind, RoadEventKind.roadwork);
-    expect(routes.single.news.events.single.kmAhead, 20.5);
+    expect(routes.single.news.events, hasLength(2));
+    expect(routes.single.news.events.first.kind, RoadEventKind.roadwork);
+    expect(routes.single.news.events.first.kmAhead, 20.5);
+    expect(routes.single.news.events.last.kind, RoadEventKind.slow);
+    expect(routes.single.durationNow, const Duration(seconds: 2414));
   });
 
   test('sends the roads of the driven route, and reads what happens on them', () async {
-    final step = {'name': 'Union Rd', 'geometry': 'abc', 'maneuver': 'Turn left'};
+    final step = {'name': 'Union Rd', 'geometry': 'abc', 'distance': 900, 'maneuver': 'Turn left'};
     final route = TripRoute(
       duration: Duration.zero,
       distanceKm: 5,
@@ -135,7 +147,7 @@ void main() {
     );
     final news = await HttpRoutesApi(serverWith(http)).findNews(route, TravelMode.drive);
     expect(http.url.toString(), 'https://maps.example/v1/routes/events');
-    final sent = {'name': 'Union Rd', 'ref': '', 'geometry': 'abc'};
+    final sent = {'name': 'Union Rd', 'ref': '', 'geometry': 'abc', 'distance': 900, 'duration': 0};
     expect(jsonDecode(http.body), {
       'mode': 'drive',
       'steps': [sent, sent],

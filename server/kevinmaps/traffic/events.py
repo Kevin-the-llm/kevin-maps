@@ -8,6 +8,7 @@ ROADWORK = "roadwork"
 CRASH = "crash"
 WINTER = "winter"
 NOT_ADVISED = "not_advised"
+SLOW = "slow"
 
 
 @dataclasses.dataclass(frozen=True)
