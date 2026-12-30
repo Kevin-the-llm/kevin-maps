@@ -22,8 +22,10 @@ class TripNews {
   final List<_TripEvent> _events;
 
   /// Returns the next event and the meters to it, or null when none is near.
+  /// Leaves out snow and ice, which can be on the whole way.
   (RoadEvent, double)? next(double metersLeft, {required double withinMeters}) {
     for (final tripEvent in _events) {
+      if (tripEvent.event.kind == RoadEventKind.winter) continue;
       final metersAhead = metersLeft - tripEvent.metersFromEnd;
       if (metersAhead > 0 && metersAhead <= withinMeters) return (tripEvent.event, metersAhead);
     }

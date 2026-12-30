@@ -14,10 +14,10 @@ class RoadEventSign extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    final isClosed = event.kind == RoadEventKind.closed;
-    final textColor = isClosed ? colors.onErrorContainer : colors.onSurface;
+    final isDangerous = event.kind.isDangerous;
+    final textColor = isDangerous ? colors.onErrorContainer : colors.onSurface;
     return Material(
-      color: isClosed ? colors.errorContainer : colors.surfaceContainerLowest,
+      color: isDangerous ? colors.errorContainer : colors.surfaceContainerLowest,
       elevation: 3,
       borderRadius: BorderRadius.circular(18),
       child: Padding(
@@ -25,7 +25,7 @@ class RoadEventSign extends StatelessWidget {
         child: Row(
           spacing: 12,
           children: [
-            Icon(isClosed ? Icons.block : Icons.warning_amber, color: textColor),
+            Icon(isDangerous ? Icons.block : Icons.warning_amber, color: textColor),
             Expanded(
               child: Text(
                 '${roadEventsText([event])}, ${turnDistanceText(metersAhead)}',

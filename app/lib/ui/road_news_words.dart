@@ -2,7 +2,9 @@ import '../data/road_news.dart';
 
 const _kindWords = {
   RoadEventKind.closed: 'Closed:',
+  RoadEventKind.notAdvised: 'Travel not advised on',
   RoadEventKind.crash: 'Crash on',
+  RoadEventKind.winter: 'Snow, ice or frost on',
   RoadEventKind.lane: 'Lane closed on',
   RoadEventKind.roadwork: 'Roadwork on',
 };

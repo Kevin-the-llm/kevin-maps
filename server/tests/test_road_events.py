@@ -9,8 +9,8 @@ import unittest
 from kevinmaps.polyline import decode_polyline
 from kevinmaps.routes import NoRoute, route_question
 from kevinmaps.traffic.client import RoadNews
-from kevinmaps.traffic.events import CLOSED, CRASH, LANE_CLOSED, ROADWORK, RoadEvent, event_json
-from kevinmaps.traffic.iowa import LINES_URL, FeedDown, fetch_events, kind_of
+from kevinmaps.traffic.events import CLOSED, CRASH, LANE_CLOSED, NOT_ADVISED, ROADWORK, WINTER, RoadEvent, event_json
+from kevinmaps.traffic.iowa import LINES_URL, WINTER_URL, FeedDown, fetch_events, kind_of
 from kevinmaps.traffic.on_route import events_on, road_words, route_spots
 from kevinmaps.traffic.open_routes import find_open_routes
 
@@ -65,29 +65,64 @@ def feed_feature(geometry, **fields):
 class FakeFeed:
     """Answers with the features for each address."""
 
-    def __init__(self, points, lines=()):
+    def __init__(self, points, lines=(), winter=()):
         self.points = list(points)
         self.lines = list(lines)
+        self.winter = list(winter)
         self.agents = set()
 
     def __call__(self, request, timeout):
         self.agents.add(request.get_header("User-agent"))
-        features = self.lines if request.full_url.startswith(LINES_URL) else self.points
+        features = self.points
+        if request.full_url.startswith(LINES_URL):
+            features = self.lines
+        if request.full_url.startswith(WINTER_URL):
+            features = self.winter
         return io.BytesIO(json.dumps({"features": features}).encode())
 
 
 class IowaFeedTest(unittest.TestCase):
     def test_reads_an_event_with_its_line(self):
         point = feed_feature({"type": "Point", "coordinates": [-93.6, 41.6]})
-        line = feed_feature({"type": "LineString", "coordinates": [[-93.6, 41.6], [-93.6, 41.7]]},
+        line = feed_feature({"type": "LineString", "coordinates": [[-93.6, 41.6], [-93.6, 41.603]]},
                             linktxt="https://new.511ia.org/event/IADOT-1NB")
         feed = FakeFeed([point, point], [line])
         with contextlib.redirect_stdout(io.StringIO()):
             events = fetch_events(feed)
         self.assertEqual(events, [RoadEvent(
             "IADOT-1NB", CLOSED, "I-35", "NB", "Closed due to flooding",
-            ((41.6, -93.6), (41.6, -93.6), (41.7, -93.6)))])
+            ((41.6, -93.6), (41.6, -93.6), (41.6015, -93.6), (41.603, -93.6)))])
         self.assertEqual(feed.agents, {"kevin-maps"})
+
+    def test_reads_snow_and_ice(self):
+        road = {"type": "LineString", "coordinates": [[-93.6, 41.6], [-93.6, 41.601]]}
+        features = []
+        for number, condition in enumerate(["Partially Covered", "Travel Not Advised", "Impassable", "Wet"]):
+            features.append({"geometry": road, "properties": {
+                "SEGMENT_ID": number, "ROUTE_NAME": "I-35", "ROAD_CONDITION": condition,
+                "HL_PAVEMENT_CONDITION": None}})
+        with contextlib.redirect_stdout(io.StringIO()):
+            events = fetch_events(FakeFeed([], winter=features))
+        self.assertEqual([event.kind for event in events], [WINTER, NOT_ADVISED, CLOSED])
+        self.assertEqual(events[0].summary, "Partially Covered")
+        self.assertEqual(events[0].positions, ((41.6, -93.6), (41.601, -93.6)))
+
+    def test_trouble_with_the_snow_leaves_the_closures(self):
+        point = feed_feature({"type": "Point", "coordinates": [-93.6, 41.6]})
+        renamed_fields = {"geometry": None, "properties": {}}
+        with contextlib.redirect_stdout(io.StringIO()) as output:
+            events = fetch_events(FakeFeed([point], winter=[renamed_fields]))
+        self.assertEqual([event.kind for event in events], [CLOSED])
+        self.assertIn("winter_failed", output.getvalue())
+
+    def test_an_empty_line_does_not_stop_the_news(self):
+        point = feed_feature({"type": "Point", "coordinates": [-93.6, 41.6]})
+        lines = []
+        for geometry in ({"type": "LineString", "coordinates": []}, {"type": "MultiLineString", "coordinates": [[]]}):
+            lines.append(feed_feature(geometry, linktxt="https://new.511ia.org/event/IADOT-1NB"))
+        with contextlib.redirect_stdout(io.StringIO()):
+            events = fetch_events(FakeFeed([point], lines))
+        self.assertEqual(events[0].positions, ((41.6, -93.6),))
 
     def test_leaves_out_what_no_trip_needs(self):
         place = {"type": "Point", "coordinates": [-93.6, 41.6]}

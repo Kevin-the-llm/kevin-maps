@@ -1,6 +1,5 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../data/road_news.dart';
 import '../data/routes_api.dart';
 import 'distance_words.dart';
 import 'duration_words.dart';
@@ -41,7 +40,7 @@ class RouteChoice extends StatelessWidget {
     final events = route.news.events;
     final eventsText = roadEventsText(events);
     if (route.roads.isEmpty && eventsText == null) return null;
-    final isClosed = events.any((event) => event.kind == RoadEventKind.closed);
+    final isDangerous = events.any((event) => event.kind.isDangerous);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -51,7 +50,7 @@ class RouteChoice extends StatelessWidget {
             eventsText,
             maxLines: 3,
             overflow: TextOverflow.ellipsis,
-            style: isClosed ? TextStyle(color: colors.error, fontWeight: FontWeight.w700) : null,
+            style: isDangerous ? TextStyle(color: colors.error, fontWeight: FontWeight.w700) : null,
           ),
       ],
     );
