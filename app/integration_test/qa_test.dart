@@ -80,10 +80,15 @@ Future<void> _type(WidgetTester tester, Finder field, String text) async {
   await tester.pump();
 }
 
-/// Searches the demo's made-up places.
+/// Searches the demo's made-up places, and shows one on the map.
 Future<void> _searchForCoffee(WidgetTester tester) async {
+  await tester.tap(find.text('Search places and addresses'));
+  await _waitFor(tester, find.byType(TextField));
   await _type(tester, find.byType(TextField), 'coffee');
-  await _waitFor(tester, find.text('Cedar Creek Coffee'));
+  final result = find.text('Cedar Creek Coffee');
+  await _waitFor(tester, result);
+  await tester.tap(result);
+  await _waitFor(tester, find.byTooltip('Close'));
 }
 
 /// Signs out, which goes back to the sign-in screen.

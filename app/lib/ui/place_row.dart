@@ -5,9 +5,10 @@ import 'distance_words.dart';
 
 /// One search result: its name, what and where it is, and how far away.
 class PlaceRow extends StatelessWidget {
-  const PlaceRow({super.key, required this.place});
+  const PlaceRow({super.key, required this.place, required this.onTap});
 
   final FoundPlace place;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -16,7 +17,8 @@ class PlaceRow extends StatelessWidget {
       height: 1.4,
       color: Theme.of(context).colorScheme.onSurfaceVariant,
     );
-    return MergeSemantics(
+    return InkWell(
+      onTap: onTap,
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 14),
         child: Row(
@@ -31,7 +33,8 @@ class PlaceRow extends StatelessWidget {
                     place.name,
                     style: const TextStyle(fontSize: 17, height: 1.35, fontWeight: FontWeight.w800),
                   ),
-                  for (final line in _detailLines()) Text(line, style: quietStyle),
+                  if (place.categoryName.isNotEmpty) Text(place.categoryName, style: quietStyle),
+                  if (place.whereText.isNotEmpty) Text(place.whereText, style: quietStyle),
                 ],
               ),
             ),
@@ -43,14 +46,5 @@ class PlaceRow extends StatelessWidget {
         ),
       ),
     );
-  }
-
-  /// The lines under the name, without the parts that nobody knows.
-  List<String> _detailLines() {
-    final streetParts = [place.address, place.city, place.state];
-    // An address already has its street as its name.
-    if (place.isAddress) streetParts.removeAt(0);
-    final where = streetParts.where((part) => part.isNotEmpty).join(', ');
-    return [place.categoryName, where].where((line) => line.isNotEmpty).toList();
   }
 }

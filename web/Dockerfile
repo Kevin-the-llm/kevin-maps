@@ -11,10 +11,11 @@ ENV PATH=/opt/flutter-pinned/bin:$PATH
 WORKDIR /src/app
 COPY app/ .
 # The page loads nothing from other hosts (the CSP in nginx.conf.template blocks
-# it), so CanvasKit and the fallback fonts are served from here too.
+# it), so CanvasKit, the map library and the fallback fonts are served from here too.
 RUN git config --global --add safe.directory '*' \
  && flutter pub get --enforce-lockfile \
  && sh tool/fetch_fallback_fonts.sh \
+ && sh tool/fetch_map_library.sh \
  && flutter build web --release --no-web-resources-cdn --no-source-maps
 
 # Stage 2: nginx as a non-root user (uid 101) on port 8080.

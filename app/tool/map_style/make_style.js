@@ -8,8 +8,12 @@ import { layers, namedFlavor } from "@protomaps/basemaps";
 import { flavorColors } from "./colors.js";
 
 const outputFolder = new URL("../../assets/map/", import.meta.url);
-const credit =
-  '<a href="https://www.openstreetmap.org/copyright">© OpenStreetMap</a> <a href="https://protomaps.com">Protomaps</a>';
+// Overture is here too, because the places that a search finds come from it.
+const credit = [
+  '<a href="https://www.openstreetmap.org/copyright">© OpenStreetMap</a>',
+  '<a href="https://protomaps.com">Protomaps</a>',
+  '<a href="https://docs.overturemaps.org/attribution/">Overture</a>',
+].join(" ");
 
 function makeStyle(brightness) {
   const flavor = { ...namedFlavor(brightness), ...flavorColors(brightness) };

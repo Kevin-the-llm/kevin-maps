@@ -4,18 +4,31 @@ import 'package:kevinmaps/ui/app.dart';
 import 'package:material_ui/material_ui.dart';
 
 void main() {
-  testWidgets('the app opens on sign-in, and the demo on the search', (tester) async {
+  testWidgets('the app opens on sign-in, and the demo on the map', (tester) async {
     final signIn = KevinSignIn.inMemory(signInSettings);
     addTearDown(signIn.dispose);
-    await tester.pumpWidget(KevinApp(signIn: signIn));
+    await tester.pumpWidget(
+      KevinApp(signIn: signIn, buildMap: (place, _) => Text('Map of ${place?.name}')),
+    );
     expect(find.text(appTitle), findsOneWidget);
     expect(find.text('Password'), findsOneWidget);
 
     await tester.tap(find.textContaining('Try the demo'));
     await tester.pumpAndSettle();
+    expect(find.text('Map of null'), findsOneWidget);
+
+    await tester.tap(find.text('Search places and addresses'));
+    await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), 'coffee');
     await tester.pumpAndSettle(const Duration(milliseconds: 400));
-    expect(find.text('Cedar Creek Coffee'), findsOneWidget);
+    await tester.tap(find.text('Cedar Creek Coffee'));
+    await tester.pumpAndSettle();
+    expect(find.text('Map of Cedar Creek Coffee'), findsOneWidget);
+    expect(find.text('512 Elm Street, Des Moines, IA'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Close'));
+    await tester.pumpAndSettle();
+    expect(find.text('Map of null'), findsOneWidget);
 
     await tester.tap(find.byTooltip('Menu'));
     await tester.pumpAndSettle();

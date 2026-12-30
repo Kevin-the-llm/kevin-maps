@@ -12,7 +12,7 @@ class SlowSearchApi implements SearchApi {
   final searches = <String, Completer<List<FoundPlace>>>{};
 
   @override
-  Future<List<FoundPlace>> search(String text, SearchCenter center) {
+  Future<List<FoundPlace>> search(String text, GeoPoint center) {
     final answer = Completer<List<FoundPlace>>();
     searches[text] = answer;
     return answer.future;
@@ -25,6 +25,7 @@ FoundPlace _placeNamed(String name) => FoundPlace(
   address: '1 Main St',
   city: 'Ames',
   state: 'IA',
+  point: downtownDesMoines,
   distanceKm: 1,
 );
 
@@ -35,7 +36,7 @@ void main() {
     api = SlowSearchApi();
     await tester.pumpWidget(
       MaterialApp(
-        home: SearchScreen(api: api, center: downtownDesMoines, onSignOut: (_) {}),
+        home: SearchScreen(api: api, center: downtownDesMoines),
       ),
     );
   }
@@ -64,7 +65,7 @@ void main() {
     expect(find.text('New Bakery'), findsOneWidget);
     expect(find.text('Old Bakery'), findsNothing);
     expect(find.text('1 Main St, Ames, IA'), findsOneWidget);
-    expect(find.text('Near downtown Des Moines'), findsOneWidget);
+    expect(find.text('Near the middle of the map'), findsOneWidget);
   });
 
   testWidgets('clearing the search drops its results', (tester) async {

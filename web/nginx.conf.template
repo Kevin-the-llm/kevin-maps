@@ -34,6 +34,12 @@ server {
     add_header Cross-Origin-Opener-Policy same-origin always;
     add_header Cache-Control $app_cache_control always;
 
+    # The map library is a module, and browsers refuse one of another type.
+    location ~ \.mjs$ {
+        types { }
+        default_type text/javascript;
+    }
+
     location / {
         try_files $uri $uri/ /index.html;
     }

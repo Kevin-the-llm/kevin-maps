@@ -4,9 +4,9 @@ Kevin Maps is a replacement for Google Maps, with a website and a mobile app. It
 Flutter app for Android and the web, with a small Python server that you run at home. Your
 server works out every search and every route, so no company learns where you go.
 
-**What works so far:** the app opens on Kevin's sign-in screen and then on a search for places
-and addresses. It looks around downtown Des Moines until it has a map and knows where you
-are.
+**What works so far:** the app opens on Kevin's sign-in screen and then on the map. You
+can search for places and addresses around the middle of the map, and see one of them on it.
+The map starts at downtown Des Moines until the app knows where you are.
 
 ## Where the code goes
 
@@ -93,6 +93,12 @@ python -m mapbuild.build_map --cutout ../cutout.pmtiles --output map.sqlite
 | Iowa and its six neighbors | 2.6 GB | 3.1 GB | 1 minute |
 
 Any map made from it has to credit OpenStreetMap.
+
+The app draws the map with [MapLibre](https://maplibre.org). Its colors are in
+`app/tool/map_style/colors.js`, and `npm ci && npm run build` in that folder writes the
+style files in `app/assets/map/`. The website serves its own copy of MapLibre GL JS.
+To see the map when you run the website from your computer, get that copy first with
+`app/tool/fetch_map_library.sh`.
 
 ## What a pull request goes through
 

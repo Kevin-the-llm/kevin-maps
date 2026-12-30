@@ -25,6 +25,7 @@ main() {
   fi
   cd app
   flutter pub get --enforce-lockfile
+  sh tool/fetch_map_library.sh
 
   chromedriver --port="$chromedriver_port" &
   chromedriver_pid=$!

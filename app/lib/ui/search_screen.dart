@@ -13,13 +13,15 @@ const searchDelay = Duration(milliseconds: 300);
 /// The longest search that the server takes.
 const _maxSearchLength = 200;
 
-/// The search box, and what it finds as the person types.
+/// The search box, and what it finds as the person types. Closes with the
+/// [FoundPlace] that the person chose.
 class SearchScreen extends StatefulWidget {
-  const SearchScreen({super.key, required this.api, required this.center, required this.onSignOut});
+  const SearchScreen({super.key, required this.api, required this.center});
 
   final SearchApi api;
-  final SearchCenter center;
-  final void Function(BuildContext context) onSignOut;
+
+  /// The middle of the map, which the search looks around.
+  final GeoPoint center;
 
   @override
   State<SearchScreen> createState() => _SearchScreenState();
@@ -103,7 +105,10 @@ class _SearchScreenState extends State<SearchScreen> {
             constraints: const BoxConstraints(maxWidth: 640),
             child: Column(
               children: [
-                Padding(padding: const EdgeInsets.fromLTRB(16, 8, 4, 4), child: _buildTopRow()),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+                  child: _buildSearchBox(),
+                ),
                 SizedBox(height: 3, child: _isSearching ? const LinearProgressIndicator() : null),
                 Expanded(child: _buildAnswer()),
               ],
@@ -111,20 +116,6 @@ class _SearchScreenState extends State<SearchScreen> {
           ),
         ),
       ),
-    );
-  }
-
-  Widget _buildTopRow() {
-    return Row(
-      children: [
-        Expanded(child: _buildSearchBox()),
-        PopupMenuButton<void>(
-          tooltip: 'Menu',
-          itemBuilder: (_) => [
-            PopupMenuItem(onTap: () => widget.onSignOut(context), child: const Text('Sign out')),
-          ],
-        ),
-      ],
     );
   }
 
@@ -149,7 +140,11 @@ class _SearchScreenState extends State<SearchScreen> {
         fillColor: colors.surfaceContainerLowest,
         enabledBorder: edge,
         focusedBorder: edge,
-        prefixIcon: const Icon(Icons.search),
+        prefixIcon: IconButton(
+          tooltip: 'Back to the map',
+          onPressed: () => Navigator.of(context).pop(),
+          icon: const Icon(Icons.arrow_back),
+        ),
         suffixIcon: _wantedText.isEmpty
             ? null
             : IconButton(
@@ -198,13 +193,16 @@ class _SearchScreenState extends State<SearchScreen> {
       padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
       itemCount: results.length + 1,
       separatorBuilder: (_, index) => index == 0 ? const SizedBox.shrink() : const Divider(),
-      itemBuilder: (_, index) => index == 0 ? _buildHeading() : PlaceRow(place: results[index - 1]),
+      itemBuilder: (_, index) => index == 0 ? _buildHeading() : _buildRow(results[index - 1]),
     );
   }
 
+  Widget _buildRow(FoundPlace place) =>
+      PlaceRow(place: place, onTap: () => Navigator.of(context).pop(place));
+
   Widget _buildHeading() {
     return Text(
-      'Near ${widget.center.name}',
+      'Near the middle of the map',
       style: TextStyle(
         fontSize: 16,
         fontWeight: FontWeight.w800,
