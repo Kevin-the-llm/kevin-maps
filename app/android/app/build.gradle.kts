@@ -24,6 +24,7 @@ android {
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
     buildTypes {
@@ -44,8 +45,21 @@ kotlin {
 dependencies {
     // Turn-by-turn navigation. It gets no way to reach the internet: see TripGuide.kt.
     implementation("com.stadiamaps.ferrostar:core:0.61.0")
+    // The trip on the car's screen, with Android Auto.
+    implementation("androidx.car.app:app:1.7.0")
+    implementation("androidx.car.app:app-projected:1.7.0")
+    implementation("com.stadiamaps.ferrostar:car-app:0.61.0")
     // The map library, as maplibre_gl brings it. TripMap.kt saves the map with it.
     compileOnly("org.maplibre.gl:android-sdk-opengl:13.7.1")
+    // For the test of the car's screen, which scripts/qa-phone.sh runs.
+    androidTestImplementation("androidx.car.app:app-testing:1.7.0") {
+        // It is for tests without a phone. On one, it takes over the permission rule and breaks it.
+        exclude(group = "org.robolectric")
+    }
+    androidTestImplementation("androidx.test.ext:junit:1.3.0")
+    // Flutter's integration_test puts very old ones into the debug app, and the test has to use the same.
+    debugImplementation("androidx.test:runner:1.7.0")
+    debugImplementation("androidx.test:rules:1.7.0")
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
 }
 

@@ -39,7 +39,11 @@ class PhoneTripGuide implements TripGuide {
     await Permission.notification.request();
     // Asked before the start, so that a stop always comes after it.
     unawaited(_saveMap(route));
-    await _calls.invokeMethod<void>('start', _answerWith(route));
+    await _calls.invokeMethod<void>('start', {
+      'route': _answerWith(route),
+      // For the map on the car's screen.
+      'mapServer': serverAddress,
+    });
   }
 
   @override

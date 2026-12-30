@@ -8,6 +8,7 @@ import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
+import io.github.kevin_the_llm.kevinmaps.car.CarTrip
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -30,6 +31,7 @@ class TripChannel(private val activity: Activity, messenger: BinaryMessenger) :
     init {
         calls.setMethodCallHandler(this)
         updates.setStreamHandler(this)
+        CarTrip.guide.value = guide
         scope.launch {
             guide.state.map { it.tripState }.collect(::tripChanged)
         }
@@ -40,6 +42,7 @@ class TripChannel(private val activity: Activity, messenger: BinaryMessenger) :
         scope.cancel()
         calls.setMethodCallHandler(null)
         updates.setStreamHandler(null)
+        CarTrip.guide.value = null
         guide.close()
         map.delete()
     }
@@ -47,7 +50,7 @@ class TripChannel(private val activity: Activity, messenger: BinaryMessenger) :
     override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
         try {
             when (call.method) {
-                "start" -> start(call.arguments as String)
+                "start" -> start(call)
                 "replaceRoute" -> guide.replaceRoute(call.arguments as String)
                 "setMuted" -> guide.setMuted(call.arguments as Boolean)
                 "saveMap" -> saveMap(call)
@@ -72,11 +75,11 @@ class TripChannel(private val activity: Activity, messenger: BinaryMessenger) :
         listener = null
     }
 
-    private fun start(routeAnswer: String) {
+    private fun start(call: MethodCall) {
         val permission = activity.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)
         // Android ends an app that follows the location in the background without it.
         if (permission != PackageManager.PERMISSION_GRANTED) throw SecurityException()
-        guide.start(routeAnswer)
+        guide.start(call.argument("route")!!, call.argument("mapServer")!!)
     }
 
     private fun saveMap(call: MethodCall) {
