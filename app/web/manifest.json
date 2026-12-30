@@ -1,11 +1,11 @@
 {
-    "name": "Kevin Template",
-    "short_name": "Kevin Template",
+    "name": "Kevin Maps",
+    "short_name": "Kevin Maps",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#FFF6EC",
-    "theme_color": "#17616B",
-    "description": "Kevin Template, a Kevin app.",
+    "theme_color": "#6E3A7E",
+    "description": "Kevin Maps, a Kevin app.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

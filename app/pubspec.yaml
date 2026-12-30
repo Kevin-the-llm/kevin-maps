@@ -1,5 +1,5 @@
-name: kevintemplate
-description: "Kevin Template, a Kevin app."
+name: kevinmaps
+description: "Kevin's maps, from your own server."
 publish_to: 'none'
 # Releases set both the version and the build number from VERSION.
 version: 0.1.0+1
