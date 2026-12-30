@@ -3,5 +3,7 @@
 pyarrow==27.0.0
 # Builds the road data, tries it, and works out the routes.
 pyvalhalla==3.9.3
+# Reads OpenStreetMap's files, for the places that Overture lacks.
+osmium==4.4.0
 # Reads the map file that Protomaps publishes.
 pmtiles==3.8.2

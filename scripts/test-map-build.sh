@@ -9,4 +9,4 @@ repository_name="${GITHUB_REPOSITORY:-kevin-the-llm/kevin-app-local}"
 image="ghcr.io/kevin-the-llm/${repository_name#*/}-build:$1"
 
 docker run --rm --volume "$PWD/server/tests:/app/tests:ro" "$image" \
-    python -m unittest tests.test_monthly
+    python -m unittest tests.test_monthly tests.test_osm_places

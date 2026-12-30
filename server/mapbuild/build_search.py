@@ -28,13 +28,15 @@ def read_arguments():
     return parser.parse_args()
 
 
-def build(places_path, addresses_path, box, output_path, filesystem=None):
-    """Writes a finished search file, or leaves none."""
+def build(places_path, addresses_path, box, output_path, filesystem=None, more_places=()):
+    """Writes a finished search file, or leaves none. More places are those that
+    Overture lacks."""
     unfinished_path = f"{output_path}.unfinished"
     if os.path.exists(unfinished_path):
         os.remove(unfinished_path)
     connection = create_search_file(unfinished_path)
     add_places(connection, read_places(places_path, filesystem, box))
+    add_places(connection, more_places)
     add_addresses(connection, read_addresses(addresses_path, filesystem, box))
     finish_search_file(connection)
     os.replace(unfinished_path, output_path)

@@ -12,8 +12,17 @@ import shutil
 import subprocess
 
 from mapbuild import build_map, build_search, check_searches, download, folders, roads
+from mapbuild.osm_places import read_osm_places
 
-STATES = ["iowa", "minnesota", "wisconsin", "illinois", "missouri", "nebraska", "south-dakota"]
+STATES = {
+    "IA": "iowa",
+    "MN": "minnesota",
+    "WI": "wisconsin",
+    "IL": "illinois",
+    "MO": "missouri",
+    "NE": "nebraska",
+    "SD": "south-dakota",
+}
 REGION_FILE = os.path.join(os.path.dirname(__file__), "region.geojson")
 # The region's west, south, east and north.
 REGION_BOX = [-104.06, 35.99, -86.8, 49.4]
@@ -22,15 +31,20 @@ DEFAULT_DATA_FOLDER = "/data"
 DEFAULT_THREADS = 4
 
 
-def make_roads(work_folder, map_folder, threads):
-    """Downloads the roads, and builds and tries the road data."""
-    road_files = []
-    for state in STATES:
+def download_states(work_folder):
+    """Downloads OpenStreetMap's file of each state. Returns their paths."""
+    road_files = {}
+    for code, state in STATES.items():
         path = os.path.join(work_folder, f"{state}.osm.pbf")
         print(f"Downloading the roads of {state}", flush=True)
         download.download_roads(state, path)
-        road_files.append(path)
-    roads.build_roads(road_files, work_folder, map_folder, threads)
+        road_files[code] = path
+    return road_files
+
+
+def make_roads(road_files, work_folder, map_folder, threads):
+    """Builds and tries the road data."""
+    roads.build_roads(list(road_files.values()), work_folder, map_folder, threads)
     roads.check_roads(map_folder)
 
 
@@ -43,7 +57,7 @@ def make_map(work_folder, map_folder, today):
     build_map.build(cutout, os.path.join(map_folder, "map.sqlite"))
 
 
-def make_search(map_folder):
+def make_search(road_files, map_folder):
     """Builds the search file, and tries it."""
     overture = download.open_overture()
     release = download.newest_overture_release(overture)
@@ -52,7 +66,7 @@ def make_search(map_folder):
     build_search.build(
         f"{release}/theme=places/type=place",
         f"{release}/theme=addresses/type=address",
-        REGION_BOX, search_file, overture)
+        REGION_BOX, search_file, overture, read_osm_places(road_files))
     check_searches.check(search_file)
 
 
@@ -67,8 +81,9 @@ def make_all(data_folder, today, threads):
     folders.make_empty_folder(map_folder)
     folders.make_empty_folder(work_folder)
     make_map(work_folder, map_folder, today)
-    make_search(map_folder)
-    make_roads(work_folder, map_folder, threads)
+    road_files = download_states(work_folder)
+    make_search(road_files, map_folder)
+    make_roads(road_files, work_folder, map_folder, threads)
     folders.use_map(data_folder, name)
     folders.remove_other_maps(data_folder, {name, old_name})
     shutil.rmtree(work_folder)
