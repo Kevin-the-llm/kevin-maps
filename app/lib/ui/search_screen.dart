@@ -74,6 +74,13 @@ class _SearchScreenState extends State<SearchScreen> {
     unawaited(_search());
   }
 
+  /// The sign-in screen comes by itself, but under this one.
+  void _closeForSignIn() {
+    // A search that the person already left must not close the map too.
+    if (!mounted || !ModalRoute.of(context)!.isCurrent) return;
+    Navigator.of(context).pop();
+  }
+
   Future<void> _search() async {
     final text = _wantedText;
     List<FoundPlace>? results;
@@ -81,7 +88,7 @@ class _SearchScreenState extends State<SearchScreen> {
     try {
       results = await widget.api.search(text, widget.center);
     } on SignInAgain {
-      // The sign-in screen comes by itself.
+      _closeForSignIn();
       return;
     } on SearchRefused catch (refusal) {
       problem = refusal.message;
