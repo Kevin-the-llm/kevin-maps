@@ -3,8 +3,10 @@ import 'dart:async';
 import 'package:kevin_sign_in/kevin_sign_in.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../data/maps_server.dart';
 import '../data/models.dart';
 import '../data/search_api.dart';
+import 'close_for_sign_in.dart';
 import 'place_row.dart';
 
 /// How long somebody stops typing before the search starts.
@@ -74,13 +76,6 @@ class _SearchScreenState extends State<SearchScreen> {
     unawaited(_search());
   }
 
-  /// The sign-in screen comes by itself, but under this one.
-  void _closeForSignIn() {
-    // A search that the person already left must not close the map too.
-    if (!mounted || !ModalRoute.of(context)!.isCurrent) return;
-    Navigator.of(context).pop();
-  }
-
   Future<void> _search() async {
     final text = _wantedText;
     List<FoundPlace>? results;
@@ -88,9 +83,9 @@ class _SearchScreenState extends State<SearchScreen> {
     try {
       results = await widget.api.search(text, widget.center);
     } on SignInAgain {
-      _closeForSignIn();
+      if (mounted) closeForSignIn(context);
       return;
-    } on SearchRefused catch (refusal) {
+    } on ServerRefused catch (refusal) {
       problem = refusal.message;
     } on NotHome {
       problem = "Can't reach home right now.";

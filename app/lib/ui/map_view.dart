@@ -1,12 +1,21 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:maplibre_gl/maplibre_gl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../data/map_style.dart';
 import '../data/models.dart';
+import '../data/routes_api.dart';
 
 const _openingZoom = 12.0;
+
+/// How much room stays around what the map fits.
+const _fitMargin = 40.0;
+
+/// How long the map takes to notice its new size, after a card opens below it.
+/// A move that starts before that ends in the wrong place.
+const _resizeTime = Duration(milliseconds: 100);
 
 /// The copy of MapLibre GL JS that tool/fetch_map_library.sh puts on the website.
 /// The browser takes a name without "./" for a package, and refuses it.
@@ -18,22 +27,48 @@ const _ownLibrary = MapLibreJsSource.urls(
 /// Tells the map where its web library is. Runs before the first map.
 void useOwnMapLibrary() => MapLibreMap.webLibrarySource = _ownLibrary;
 
-/// A place for the map to move to. A new one moves the map again, even to the
-/// same point, because the person can have moved the map away.
-class MapMove {
-  MapMove(this.point, this.zoom);
+/// Where the map has to go. A new one moves the map again, even to the same
+/// point, because the person can have moved the map away.
+sealed class MapMove {}
+
+/// Puts one point in the middle.
+class MoveToPoint extends MapMove {
+  MoveToPoint(this.point, this.zoom);
 
   final GeoPoint point;
   final double zoom;
 }
 
-/// The map itself, with a pin on [place].
+/// Fits all of these points on the map, below what covers its top.
+class MoveToFit extends MapMove {
+  MoveToFit(this.points, {required this.coveredTop});
+
+  final List<GeoPoint> points;
+  final double coveredTop;
+}
+
+/// Makes the map. Tests give their own, because the real one needs a phone or a
+/// browser to draw in.
+typedef BuildMap = Widget Function({
+  required String? serverAddress,
+  required GeoPoint? pin,
+  required MapMove? move,
+  List<TripRoute> routes,
+  int chosenRoute,
+  required bool showsMyLocation,
+  required ValueChanged<GeoPoint> onCenterChanged,
+  required ValueChanged<GeoPoint> onMyLocation,
+});
+
+/// The map itself, with a pin and the routes of a trip.
 class MapView extends StatefulWidget {
   const MapView({
     super.key,
     required this.serverAddress,
-    required this.place,
+    required this.pin,
     required this.move,
+    this.routes = const [],
+    this.chosenRoute = 0,
     required this.showsMyLocation,
     required this.onCenterChanged,
     required this.onMyLocation,
@@ -42,8 +77,12 @@ class MapView extends StatefulWidget {
   /// Where the tiles come from. Null in the demo.
   final String? serverAddress;
 
-  /// The place to show, or null for none.
-  final FoundPlace? place;
+  /// The point to mark, or null for none.
+  final GeoPoint? pin;
+
+  /// The routes to draw. The one at [chosenRoute] stands out.
+  final List<TripRoute> routes;
+  final int chosenRoute;
 
   /// Where the map has to go. Null until something moves it.
   final MapMove? move;
@@ -81,7 +120,9 @@ class _MapViewState extends State<MapView> {
   @override
   void didUpdateWidget(MapView oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.place != oldWidget.place) unawaited(_drawPin());
+    if (widget.pin != oldWidget.pin) unawaited(_drawPin());
+    final hasNewRoutes = widget.routes != oldWidget.routes;
+    if (hasNewRoutes || widget.chosenRoute != oldWidget.chosenRoute) unawaited(_drawRoutes());
     if (widget.move != oldWidget.move) unawaited(_followMove());
   }
 
@@ -97,10 +138,12 @@ class _MapViewState extends State<MapView> {
     });
   }
 
-  /// A new style drops the pin, so it is drawn again each time.
+  /// A new style drops the pin and the routes, so they are drawn again each time.
   void _styleLoaded() {
     _isStyleReady = true;
+    _controller?.resizeWebMap();
     unawaited(_drawPin());
+    unawaited(_drawRoutes());
   }
 
   void _mapCreated(MapLibreMapController controller) {
@@ -112,7 +155,73 @@ class _MapViewState extends State<MapView> {
   Future<void> _followMove() async {
     final move = widget.move;
     if (move == null) return;
-    await _controller?.animateCamera(CameraUpdate.newLatLngZoom(_latLng(move.point), move.zoom));
+    await Future<void>.delayed(_resizeTime);
+    if (!mounted || move != widget.move) return;
+    // The website's map can miss that its size changed, and then looks stretched.
+    _controller?.resizeWebMap();
+    await _controller?.animateCamera(_cameraFor(move));
+  }
+
+  CameraUpdate _cameraFor(MapMove move) {
+    switch (move) {
+      case MoveToPoint():
+        return CameraUpdate.newLatLngZoom(_latLng(move.point), move.zoom);
+      case MoveToFit():
+        return CameraUpdate.newLatLngBounds(
+          _boundsOf(move.points),
+          left: _fitMargin,
+          top: move.coveredTop + _fitMargin,
+          right: _fitMargin,
+          // The credit covers the bottom.
+          bottom: _fitMargin * 1.5,
+        );
+    }
+  }
+
+  LatLngBounds _boundsOf(List<GeoPoint> points) {
+    var south = points.first.latitude;
+    var north = south;
+    var west = points.first.longitude;
+    var east = west;
+    for (final point in points) {
+      south = min(south, point.latitude);
+      north = max(north, point.latitude);
+      west = min(west, point.longitude);
+      east = max(east, point.longitude);
+    }
+    return LatLngBounds(southwest: LatLng(south, west), northeast: LatLng(north, east));
+  }
+
+  Future<void> _drawRoutes() async {
+    final controller = _controller;
+    if (controller == null || !_isStyleReady) return;
+    final colors = Theme.of(context).colorScheme;
+    final routes = widget.routes;
+    final chosenRoute = widget.chosenRoute;
+    await controller.clearLines();
+    // The person chose another one in the meantime, which draws itself.
+    if (routes != widget.routes || chosenRoute != widget.chosenRoute) return;
+    if (routes.isEmpty) return;
+    final edgeColor = colors.surfaceContainerLowest;
+    final lines = <LineOptions>[];
+    for (final (index, route) in routes.indexed) {
+      if (index == chosenRoute) continue;
+      lines.add(_line(route, 8, edgeColor));
+      lines.add(_line(route, 5, colors.outline));
+    }
+    // The last one is on top.
+    lines.add(_line(routes[chosenRoute], 11, edgeColor));
+    lines.add(_line(routes[chosenRoute], 7, colors.primary));
+    await controller.addLines(lines);
+  }
+
+  LineOptions _line(TripRoute route, double width, Color color) {
+    return LineOptions(
+      geometry: route.points.map(_latLng).toList(),
+      lineWidth: width,
+      lineColor: _hexColor(color),
+      lineJoin: 'round',
+    );
   }
 
   Future<void> _drawPin() async {
@@ -120,11 +229,11 @@ class _MapViewState extends State<MapView> {
     if (controller == null || !_isStyleReady) return;
     final colors = Theme.of(context).colorScheme;
     await controller.clearCircles();
-    final place = widget.place;
-    if (place == null) return;
+    final pin = widget.pin;
+    if (pin == null) return;
     await controller.addCircle(
       CircleOptions(
-        geometry: _latLng(place.point),
+        geometry: _latLng(pin),
         circleRadius: 10,
         circleColor: _hexColor(colors.primary),
         circleStrokeColor: _hexColor(colors.onPrimary),

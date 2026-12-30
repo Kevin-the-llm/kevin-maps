@@ -1,9 +1,11 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kevin_sign_in/kevin_sign_in.dart';
+import 'package:kevinmaps/data/demo_routes_api.dart';
 import 'package:kevinmaps/data/demo_search_api.dart';
 import 'package:kevinmaps/data/models.dart';
 import 'package:kevinmaps/data/search_api.dart';
 import 'package:kevinmaps/ui/map_screen.dart';
+import 'package:kevinmaps/ui/map_view.dart';
 import 'package:kevinmaps/ui/search_screen.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -26,6 +28,7 @@ Future<void> _openMap(
     MaterialApp(
       home: MapScreen(
         api: api,
+        routesApi: const DemoRoutesApi(),
         serverAddress: null,
         onSignOut: (_) {},
         buildMap: FakeMap.new,
@@ -75,14 +78,14 @@ void main() {
     _map(tester).onMyLocation(_home);
     await tester.pump();
     final firstMove = _map(tester).move;
-    expect(firstMove!.point, _home);
+    expect((firstMove! as MoveToPoint).point, _home);
 
     _map(tester).onMyLocation(const GeoPoint(42.04, -93.63));
     await tester.pump();
     expect(_map(tester).move, same(firstMove));
 
     await _tapLocate(tester);
-    expect(_map(tester).move!.point.latitude, 42.04);
+    expect((_map(tester).move! as MoveToPoint).point.latitude, 42.04);
   });
 
   testWidgets('a late position does not move the map off the chosen place', (tester) async {
@@ -104,7 +107,7 @@ void main() {
     await _tapLocate(tester);
     _map(tester).onMyLocation(_home);
     await tester.pump();
-    expect(_map(tester).move!.point, _home);
+    expect((_map(tester).move! as MoveToPoint).point, _home);
   });
 
   testWidgets('without the permission the app says how to allow it', (tester) async {

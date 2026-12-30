@@ -1,0 +1,141 @@
+import 'dart:async';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:kevin_sign_in/kevin_sign_in.dart';
+import 'package:kevinmaps/data/demo_routes_api.dart';
+import 'package:kevinmaps/data/demo_search_api.dart';
+import 'package:kevinmaps/data/maps_server.dart';
+import 'package:kevinmaps/data/models.dart';
+import 'package:kevinmaps/data/routes_api.dart';
+import 'package:kevinmaps/ui/directions_screen.dart';
+import 'package:kevinmaps/ui/map_view.dart';
+import 'package:kevinmaps/ui/search_screen.dart';
+import 'package:material_ui/material_ui.dart';
+
+import 'fake_map.dart';
+
+const _home = TripEnd(name: 'Where you are', point: GeoPoint(41.59, -93.61));
+const _dentist = TripEnd(name: 'Dentist', point: GeoPoint(41.6, -93.7));
+
+/// Drives and walks like the demo, but has no way to cycle.
+class NoCyclingApi extends DemoRoutesApi {
+  @override
+  Future<List<TripRoute>> findRoutes(GeoPoint start, GeoPoint destination, TravelMode mode) {
+    if (mode == TravelMode.cycle) throw const ServerRefused('No way there on this map.');
+    return super.findRoutes(start, destination, mode);
+  }
+}
+
+/// Answers every question as if the login ended.
+class SignedOutRoutesApi implements RoutesApi {
+  @override
+  Future<List<TripRoute>> findRoutes(_, _, _) async => throw const SignInAgain();
+}
+
+/// Answers only when the test says so.
+class SlowRoutesApi implements RoutesApi {
+  final answers = <(GeoPoint, TravelMode), Completer<List<TripRoute>>>{};
+
+  @override
+  Future<List<TripRoute>> findRoutes(GeoPoint start, GeoPoint destination, TravelMode mode) {
+    final answer = Completer<List<TripRoute>>();
+    answers[(start, mode)] = answer;
+    return answer.future;
+  }
+}
+
+/// Opens the directions on top of another screen, as in the app.
+Future<void> _openDirections(
+  WidgetTester tester, {
+  RoutesApi routesApi = const DemoRoutesApi(),
+  TripEnd? start = _home,
+}) async {
+  await tester.pumpWidget(const MaterialApp(home: Text('The map')));
+  final navigator = tester.state<NavigatorState>(find.byType(Navigator));
+  unawaited(
+    navigator.push<void>(
+      MaterialPageRoute(
+        builder: (_) => DirectionsScreen(
+          searchApi: const DemoSearchApi(),
+          routesApi: routesApi,
+          serverAddress: null,
+          start: start,
+          destination: _dentist,
+          showsMyLocation: false,
+          buildMap: FakeMap.new,
+        ),
+      ),
+    ),
+  );
+  await tester.pump();
+  await tester.pump(const Duration(seconds: 1));
+}
+
+FakeMap _map(WidgetTester tester) => tester.widget<FakeMap>(find.byType(FakeMap));
+
+void main() {
+  testWidgets('shows the routes, and the chosen one on the map', (tester) async {
+    await _openDirections(tester);
+    expect(find.text('Elm Street'), findsOneWidget);
+    expect(find.text('41 min'), findsOneWidget);
+    expect(_map(tester).routes, hasLength(2));
+    expect(_map(tester).move, isA<MoveToFit>());
+
+    await tester.tap(find.text('Grand Avenue'));
+    await tester.pump();
+    expect(_map(tester).chosenRoute, 1);
+
+    await tester.tap(find.byIcon(Icons.directions_walk));
+    await tester.pumpAndSettle();
+    expect(_map(tester).chosenRoute, 0);
+    expect(find.text('45 min'), findsOneWidget);
+  });
+
+  testWidgets('one way to travel without a route leaves the others', (tester) async {
+    await _openDirections(tester, routesApi: NoCyclingApi());
+    expect(find.text('–'), findsOneWidget);
+    expect(find.text('Elm Street'), findsOneWidget);
+    await tester.tap(find.byIcon(Icons.directions_bike));
+    await tester.pumpAndSettle();
+    expect(find.text('No way there on this map.'), findsOneWidget);
+    expect(_map(tester).routes, isEmpty);
+  });
+
+  testWidgets('without a location the person chooses the start', (tester) async {
+    await _openDirections(tester, start: null);
+    expect(find.text('Choose both ends of the trip.'), findsOneWidget);
+    await tester.tap(find.text('Choose the start'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'bakery');
+    await tester.pump(searchDelay);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('The Corner Bakery House'));
+    await tester.pumpAndSettle();
+    expect(find.text('Elm Street'), findsOneWidget);
+  });
+
+  testWidgets('a late answer for the old ends is dropped', (tester) async {
+    final api = SlowRoutesApi();
+    await _openDirections(tester, routesApi: api);
+    await tester.tap(find.byTooltip('Swap start and destination'));
+    await tester.pump();
+    final oldRoutes = await const DemoRoutesApi().findRoutes(
+      _home.point,
+      _dentist.point,
+      TravelMode.drive,
+    );
+    api.answers[(_home.point, TravelMode.drive)]!.complete(oldRoutes);
+    await tester.pump();
+    expect(_map(tester).routes, isEmpty);
+    api.answers[(_dentist.point, TravelMode.drive)]!.complete(oldRoutes);
+    await tester.pump();
+    expect(_map(tester).routes, hasLength(2));
+  });
+
+  testWidgets('closes when the login ends, so sign-in can show', (tester) async {
+    await _openDirections(tester, routesApi: SignedOutRoutesApi());
+    await tester.pumpAndSettle();
+    expect(find.text('The map'), findsOneWidget);
+    expect(find.byType(DirectionsScreen), findsNothing);
+  });
+}

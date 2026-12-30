@@ -91,6 +91,32 @@ Future<void> _searchForCoffee(WidgetTester tester) async {
   await _waitFor(tester, find.byTooltip('Close'));
 }
 
+/// Some browsers let this test see a location, and then the trip starts there.
+bool _isStartLine(Widget widget) {
+  if (widget is! Text) return false;
+  return widget.data == 'Choose the start' || widget.data == 'Where you are';
+}
+
+/// Asks for the way to the place on the map, from another made-up place.
+Future<void> _openDirections(WidgetTester tester) async {
+  await tester.tap(find.text('Directions'));
+  final startLine = find.byWidgetPredicate(_isStartLine);
+  await _waitFor(tester, startLine);
+  // The screen still moves, and a tap on a moving line can miss it.
+  await tester.pump(const Duration(milliseconds: 500));
+  await tester.tap(startLine);
+  await _waitFor(tester, find.byType(TextField));
+  await _type(tester, find.byType(TextField), 'bakery');
+  final start = find.text('The Corner Bakery House');
+  await _waitFor(tester, start);
+  await tester.tap(start);
+  await _waitFor(tester, find.text('Grand Avenue'));
+  await tester.pump(const Duration(milliseconds: 500));
+  await tester.tap(find.byTooltip('Back'));
+  await _waitFor(tester, find.byTooltip('Menu'));
+  await tester.pump(const Duration(milliseconds: 500));
+}
+
 /// Signs out, which goes back to the sign-in screen.
 Future<void> _signOut(WidgetTester tester) async {
   await tester.tap(find.byTooltip('Menu'));
@@ -104,10 +130,13 @@ Future<void> _signOut(WidgetTester tester) async {
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
-  testWidgets('a person opens the app, searches the demo and signs out', (tester) async {
+  testWidgets('a person opens the app, searches the demo, asks the way and signs out', (
+    tester,
+  ) async {
     await _openApp(tester);
     await _openDemo(tester);
     await _searchForCoffee(tester);
+    await _openDirections(tester);
     await _signOut(tester);
     _report(null);
   }, timeout: const Timeout(Duration(minutes: 10)));

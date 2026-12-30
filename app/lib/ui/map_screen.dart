@@ -4,21 +4,12 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/location_access.dart';
 import '../data/models.dart';
+import '../data/routes_api.dart';
 import '../data/search_api.dart';
+import 'directions_screen.dart';
 import 'map_view.dart';
 import 'place_card.dart';
 import 'search_screen.dart';
-
-/// Makes the map. Tests give their own, because the real one needs a phone or a
-/// browser to draw in.
-typedef BuildMap = Widget Function({
-  required String? serverAddress,
-  required FoundPlace? place,
-  required MapMove? move,
-  required bool showsMyLocation,
-  required ValueChanged<GeoPoint> onCenterChanged,
-  required ValueChanged<GeoPoint> onMyLocation,
-});
 
 const _placeZoom = 16.0;
 const _myLocationZoom = 15.0;
@@ -28,6 +19,7 @@ class MapScreen extends StatefulWidget {
   const MapScreen({
     super.key,
     required this.api,
+    required this.routesApi,
     required this.serverAddress,
     required this.onSignOut,
     this.buildMap = MapView.new,
@@ -35,6 +27,7 @@ class MapScreen extends StatefulWidget {
   });
 
   final SearchApi api;
+  final RoutesApi routesApi;
 
   /// Where the map comes from. Null in the demo.
   final String? serverAddress;
@@ -86,7 +79,7 @@ class _MapScreenState extends State<MapScreen> {
     setState(() {
       _showsMyLocation = true;
       _waitsForMyLocation = myLocation == null;
-      if (myLocation != null) _move = MapMove(myLocation, _myLocationZoom);
+      if (myLocation != null) _move = MoveToPoint(myLocation, _myLocationZoom);
     });
   }
 
@@ -94,7 +87,7 @@ class _MapScreenState extends State<MapScreen> {
     _myLocation = myLocation;
     if (!_waitsForMyLocation) return;
     _waitsForMyLocation = false;
-    setState(() => _move = MapMove(myLocation, _myLocationZoom));
+    setState(() => _move = MoveToPoint(myLocation, _myLocationZoom));
   }
 
   Future<void> _openSearch() async {
@@ -106,16 +99,34 @@ class _MapScreenState extends State<MapScreen> {
     if (place == null || !mounted) return;
     setState(() {
       _place = place;
-      _move = MapMove(place.point, _placeZoom);
+      _move = MoveToPoint(place.point, _placeZoom);
       // The chosen place stays in view, unless they ask for their own again.
       _waitsForMyLocation = false;
     });
   }
 
+  void _openDirections(FoundPlace place) {
+    final myLocation = _myLocation;
+    final start = myLocation == null ? null : TripEnd(name: 'Where you are', point: myLocation);
+    Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) => DirectionsScreen(
+          searchApi: widget.api,
+          routesApi: widget.routesApi,
+          serverAddress: widget.serverAddress,
+          start: start,
+          destination: TripEnd(name: place.name, point: place.point),
+          showsMyLocation: _showsMyLocation,
+          buildMap: widget.buildMap,
+        ),
+      ),
+    );
+  }
+
   Widget _buildMap() {
     return widget.buildMap(
       serverAddress: widget.serverAddress,
-      place: _place,
+      pin: _place?.point,
       move: _move,
       showsMyLocation: _showsMyLocation,
       onCenterChanged: (center) => _center = center,
@@ -141,7 +152,12 @@ class _MapScreenState extends State<MapScreen> {
               ],
             ),
           ),
-          if (place != null) PlaceCard(place: place, onClose: () => setState(() => _place = null)),
+          if (place != null)
+            PlaceCard(
+              place: place,
+              onDirections: () => _openDirections(place),
+              onClose: () => setState(() => _place = null),
+            ),
         ],
       ),
     );

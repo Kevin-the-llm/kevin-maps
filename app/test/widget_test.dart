@@ -17,7 +17,7 @@ void main() {
 
     await tester.tap(find.textContaining('Try the demo'));
     await tester.pumpAndSettle();
-    expect(find.text('Map of null'), findsOneWidget);
+    expect(find.text('Pin at null'), findsOneWidget);
 
     await tester.tap(find.text('Search places and addresses'));
     await tester.pumpAndSettle();
@@ -25,7 +25,7 @@ void main() {
     await tester.pumpAndSettle(const Duration(milliseconds: 400));
     await tester.tap(find.text('Cedar Creek Coffee'));
     await tester.pumpAndSettle();
-    expect(find.text('Map of Cedar Creek Coffee'), findsOneWidget);
+    expect(find.text('Pin at 41.5905'), findsOneWidget);
     expect(find.text('512 Elm Street, Des Moines, IA'), findsOneWidget);
 
     expect(find.text('Call'), findsOneWidget);
@@ -34,7 +34,7 @@ void main() {
 
     await tester.tap(find.byTooltip('Close'));
     await tester.pumpAndSettle();
-    expect(find.text('Map of null'), findsOneWidget);
+    expect(find.text('Pin at null'), findsOneWidget);
 
     await tester.tap(find.byTooltip('Menu'));
     await tester.pumpAndSettle();

@@ -6,7 +6,8 @@ server works out every search and every route, so no company learns where you go
 
 **What works so far:** the app opens on Kevin's sign-in screen and then on the map. You
 can search for places and addresses around the middle of the map, and see one of them on it,
-with buttons to call it, open its website or share it.
+with buttons to call it, open its website or share it. Directions show up to three ways to
+get there by car, on foot or by bike, without traffic yet.
 The map shows where you are once you allow it, and starts at downtown Des Moines until then.
 Your position stays on your phone, except in the searches to your own server.
 
