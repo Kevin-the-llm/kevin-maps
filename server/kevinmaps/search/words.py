@@ -40,6 +40,15 @@ SHORT_FORMS = {
     "tenth": "10th",
 }
 
+# A whole search in one word, and the kind of place that it means. "Gas" alone also
+# finds shops for dry ice, and "grocerie" is what the plural rule leaves.
+KINDS_IN_ONE_WORD = {
+    "gas": ["gas", "station"],
+    "fuel": ["gas", "station"],
+    "petrol": ["gas", "station"],
+    "grocerie": ["grocery"],
+}
+
 APOSTROPHES = re.compile("['\u2018\u2019`]")
 WORD = re.compile(r"[a-z0-9]+")
 
@@ -66,6 +75,14 @@ def split_words(text):
     lowered = APOSTROPHES.sub("", lowered)
     lowered = lowered.replace("&", " and ")
     return [plain_word(word) for word in WORD.findall(lowered)]
+
+
+def search_words(text):
+    """Lists the plain words of what somebody typed or said into a search."""
+    words = split_words(text)
+    if len(words) == 1:
+        return KINDS_IN_ONE_WORD.get(words[0], words)
+    return words
 
 
 def joined_words(text):

@@ -6,10 +6,11 @@ import sqlite3
 from dataclasses import asdict, dataclass
 
 from kevinmaps.search.spelling import closest_word
-from kevinmaps.search.words import joined_words, split_words
+from kevinmaps.search.words import joined_words, search_words, split_words
 
 MOST_CANDIDATES = 2000
 KM_PER_DEGREE = 111.32
+WORD_TABLES = {"places": "place_words", "addresses": "address_words", "towns": "town_words"}
 # People say these between the words that count, like "Target in Ames".
 SMALL_WORDS = {"a", "an", "at", "by", "closest", "in", "me", "near", "nearby", "nearest", "of", "on", "the"}
 
@@ -60,7 +61,7 @@ def match_expression(words):
 
 def nearest_rows(connection, table, words, latitude, longitude):
     """Reads the rows that have every word, nearest first."""
-    word_table = "place_words" if table == "places" else "address_words"
+    word_table = WORD_TABLES[table]
     query = f"""
         SELECT {table}.*,
             (latitude - :latitude) * (latitude - :latitude)
@@ -166,14 +167,72 @@ def address_result(row, words):
     )
 
 
+def words_in(name, words):
+    """Counts the words that a name has. The last may be unfinished."""
+    name_words = split_words(name)
+    count = 0
+    for word in words:
+        if word in name_words:
+            count += 1
+    if words[-1] not in name_words and any(name_word.startswith(words[-1]) for name_word in name_words):
+        count += 1
+    return count
+
+
+def score_town(row, words):
+    """Ranks a town like a place that is surely there. Everybody knows the big
+    ones, so each tenfold of people is worth as much as being near."""
+    name_share = min(1, words_in(row["name"], words) / len(split_words(row["name"])))
+    size_bonus = 0.6 * math.log10(max(1, row["population"] / 100))
+    return 3 + 1.5 * name_share + size_bonus - distance_cost(distance_km(row))
+
+
+def town_result(row, words):
+    """Makes the result for a town."""
+    return Result(
+        # Every app shows an address without looking for its opening hours.
+        kind="address",
+        name=row["name"],
+        category_name=row["size_name"].capitalize(),
+        address=row["name"],
+        city="",
+        state=row["state"],
+        postcode="",
+        phone="",
+        website="",
+        latitude=row["latitude"],
+        longitude=row["longitude"],
+        distance_km=distance_km(row),
+        score=score_town(row, words),
+    )
+
+
+def has_towns(connection):
+    """A map from before there were towns stays in use until the next build."""
+    query = "SELECT 1 FROM sqlite_master WHERE name = 'towns'"
+    return connection.execute(query).fetchone() is not None
+
+
+def town_results(connection, words, latitude, longitude):
+    """Finds the towns whose name has some of the words, and the state the others."""
+    results = []
+    if not has_towns(connection):
+        return results
+    for row in nearest_rows(connection, "towns", words, latitude, longitude):
+        # "Iowa" alone would find every town of the state.
+        if words_in(row["name"], words):
+            results.append(town_result(row, words))
+    return results
+
+
 def looks_like_address(words):
     """Only a search with a house number needs the long list of addresses."""
     return len(words) > 1 and words[0][0].isdigit()
 
 
 def results_for_words(connection, words, latitude, longitude):
-    """Finds places, and addresses when the search has a house number."""
-    results = []
+    """Finds towns, places, and addresses when the search has a house number."""
+    results = town_results(connection, words, latitude, longitude)
     for row in nearest_rows(connection, "places", words, latitude, longitude):
         results.append(place_result(row, words))
     if looks_like_address(words):
@@ -209,7 +268,7 @@ def corrected_words(connection, words):
 
 def search(connection, text, latitude, longitude, most_results=10):
     """Finds places and addresses for what somebody typed, seen from a point."""
-    words = split_words(text)
+    words = search_words(text)
     if not words:
         return []
     results = results_for_words(connection, words, latitude, longitude)

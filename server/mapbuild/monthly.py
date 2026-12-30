@@ -67,6 +67,7 @@ def make_search(road_files, map_folder):
     build_search.build(
         f"{release}/theme=places/type=place",
         f"{release}/theme=addresses/type=address",
+        f"{release}/theme=divisions/type=division",
         REGION_BOX, search_file, overture, read_osm_places(road_files), read_osm_hours(road_files))
     check_searches.check(search_file)
 

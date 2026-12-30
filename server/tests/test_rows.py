@@ -1,7 +1,8 @@
 import struct
 import unittest
 
-from mapbuild.rows import address_from_row, place_from_row, usual_cities, with_cities, without_repeats
+from kevinmaps.search.index import Town
+from mapbuild.rows import address_from_row, place_from_row, town_from_row, usual_cities, with_cities, without_repeats
 
 POINT = struct.pack("<BIdd", 1, 1, -93.63, 42.03)
 
@@ -70,6 +71,20 @@ class AddressRowTest(unittest.TestCase):
     def test_flats_of_one_building_are_one_address(self):
         flats = [address_from_row(address_row(), {"IA"}), address_from_row(address_row(), {"IA"})]
         self.assertEqual(len(list(without_repeats(flats))), 1)
+
+
+class TownRowTest(unittest.TestCase):
+    row = {"geometry": POINT, "names": {"primary": "Ames"}, "region": "US-IA",
+           "subtype": "locality", "class": "city", "population": 66427}
+
+    def test_a_town_is_kept_also_without_its_population(self):
+        self.assertEqual(town_from_row(self.row, {"IA"}), Town("Ames", "city", "IA", 66427, 42.03, -93.63))
+        self.assertEqual(town_from_row(self.row | {"population": None}, {"IA"}).population, 0)
+
+    def test_districts_townships_and_other_states_are_left_out(self):
+        for change in ({"subtype": "neighborhood"}, {"class": None}, {"region": "US-KS"}):
+            with self.subTest(change=change):
+                self.assertIsNone(town_from_row(self.row | change, {"IA"}))
 
 
 if __name__ == "__main__":

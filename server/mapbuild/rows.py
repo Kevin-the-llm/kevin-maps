@@ -4,10 +4,12 @@ import string
 import struct
 from collections import Counter, defaultdict
 
-from kevinmaps.search.index import Address, Place
+from kevinmaps.search.index import Address, Place, Town
 
 # Overture is less than half sure that places below this still exist.
 LEAST_CONFIDENCE = 0.5
+# Overture's other localities are townships, which nobody drives to.
+TOWN_SIZES = {"city", "town", "village", "hamlet"}
 
 
 def read_point(geometry):
@@ -65,6 +67,25 @@ def place_from_row(row, states):
         phone=first_of(row["phones"]),
         website=first_of(row["websites"]),
         confidence=row["confidence"],
+        latitude=latitude,
+        longitude=longitude,
+    )
+
+
+def town_from_row(row, states):
+    """Makes a town, or None for a district, a township or one elsewhere."""
+    name = (row["names"] or {}).get("primary")
+    state = state_code(row["region"])
+    if not name or state not in states:
+        return None
+    if row["subtype"] != "locality" or row["class"] not in TOWN_SIZES:
+        return None
+    longitude, latitude = read_point(row["geometry"])
+    return Town(
+        name=name,
+        size_name=row["class"],
+        state=state,
+        population=row["population"] or 0,
         latitude=latitude,
         longitude=longitude,
     )
