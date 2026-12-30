@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.19.0](https://github.com/Kevin-the-llm/kevin-maps/compare/v0.18.0...v0.19.0) (2026-12-30)
+
+
+### Features
+
+* speak to the app during a trip ([#39](https://github.com/Kevin-the-llm/kevin-maps/issues/39)) ([841cd81](https://github.com/Kevin-the-llm/kevin-maps/commit/841cd813c2b79b482979a353eafe25f34a6bd509))
+
 ## [0.18.0](https://github.com/Kevin-the-llm/kevin-maps/compare/v0.17.0...v0.18.0) (2026-12-30)
 
 
