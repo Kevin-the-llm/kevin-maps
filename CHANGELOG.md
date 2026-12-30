@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.0](https://github.com/Kevin-the-llm/kevin-maps/compare/v0.2.0...v0.3.0) (2026-12-30)
+
+
+### Features
+
+* show the map, and search from it ([#6](https://github.com/Kevin-the-llm/kevin-maps/issues/6)) ([bedc698](https://github.com/Kevin-the-llm/kevin-maps/commit/bedc698ea8eef3c2751fa64f54e63149974b5998))
+
 ## [0.2.0](https://github.com/Kevin-the-llm/kevin-maps/compare/v0.1.0...v0.2.0) (2026-12-30)
 
 
