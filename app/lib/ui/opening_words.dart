@@ -9,8 +9,12 @@ String openingText(BuildContext context, OpeningHours hours, DateTime now) {
   final changesAt = status.changesAt;
   if (changesAt == null) return 'Always open';
   final time = TimeOfDay.fromDateTime(changesAt).format(context);
-  if (status.isOpen) return 'Open until $time';
-  if (DateUtils.isSameDay(changesAt, now)) return 'Closed. Opens at $time';
   final day = MaterialLocalizations.of(context).formatMediumDate(changesAt);
+  if (status.isOpen) {
+    // A bar that closes at 2 in the night still closes "tonight".
+    final closesWithinADay = changesAt.difference(now) < const Duration(days: 1);
+    return closesWithinADay ? 'Open until $time' : 'Open until $day, $time';
+  }
+  if (DateUtils.isSameDay(changesAt, now)) return 'Closed. Opens at $time';
   return 'Closed. Opens $day, $time';
 }

@@ -22,6 +22,13 @@ void main() {
     expect(wordsAt(8), 'Closed. Opens at 9:00 AM');
     expect(wordsAt(12), 'Open until 5:00 PM');
     expect(wordsAt(20), 'Closed. Opens Thu, Dec 31, 9:00 AM');
+    const allDay = [(0, 1440)];
+    const closedOnSunday = OpeningHours([allDay, allDay, allDay, allDay, allDay, allDay, []]);
+    String storeWordsAt(int day) =>
+        openingText(context, closedOnSunday, DateTime(2026, 12, day, 12));
+    // December 26 is a Saturday.
+    expect(storeWordsAt(30), 'Open until Sun, Jan 3, 12:00 AM');
+    expect(storeWordsAt(26), 'Open until 12:00 AM');
     final always = OpeningHours(List.filled(7, const [(0, 1440)]));
     expect(openingText(context, always, DateTime(2026)), 'Always open');
   });
