@@ -15,6 +15,7 @@ from kevinmaps.mapfile import open_map_file, read_tile
 from kevinmaps.routes import COSTINGS, NoRoute, RoutesDown
 from kevinmaps.search.along import distances_ahead, find_along_route
 from kevinmaps.search.find import open_search_file, search
+from kevinmaps.traffic.open_routes import find_open_routes
 
 MAX_SEARCH_LENGTH = 200
 MAX_STOPS = 10
@@ -95,23 +96,45 @@ def read_mode(body):
     return mode
 
 
+def event_on_route_json(found):
+    """Makes the JSON of an event, with where the route comes to it."""
+    spot = found.first_spot
+    return {
+        "kind": found.event.kind, "road": found.event.road, "summary": found.event.summary,
+        "latitude": spot.latitude, "longitude": spot.longitude, "km_ahead": round(spot.km_ahead, 2)}
+
+
 def post_routes(request):
     """POST /v1/routes
 
     The answer has the routes as Valhalla writes them, which is the format that
-    the phone's navigation reads. A POST keeps the trip out of the address."""
+    the phone's navigation reads. Next to them are the events on each route, and
+    the closed roads that the routes go around. A POST keeps the trip out of the
+    address."""
     body = request.read_json()
     stops = read_positions(body, "stops", MAX_STOPS)
     mode = read_mode(body)
-    routes = request.server.services.routes
-    if routes is None:
+    services = request.server.services
+    if services.routes is None:
         raise routes_down()
+    # The state's news is about cars. A walk often passes a closure.
+    road_events = None
+    if mode != "walk" and services.road_news is not None:
+        road_events = services.road_news.events()
     try:
-        return 200, {"routes": routes.find(stops, mode)}
+        found = find_open_routes(services.routes, stops, mode, road_events or [])
     except NoRoute:
         raise no_route() from None
     except RoutesDown:
         raise routes_down() from None
+    events_by_route = []
+    for checked in found.routes:
+        events_by_route.append([event_on_route_json(event) for event in checked.events_on_route])
+    return 200, {
+        "routes": [checked.route for checked in found.routes],
+        "events": events_by_route,
+        "avoided": [event_on_route_json(closure) for closure in found.avoided],
+        "knows_events": road_events is not None}
 
 
 def compare_detours(routes, route, distances, places, mode):

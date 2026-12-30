@@ -12,6 +12,7 @@ from kevinmaps.logjson import log
 from kevinmaps.routes import ValhallaRoutes
 from kevinmaps.store.crypto import KEY_SETTING, Keyring
 from kevinmaps.store.places import PlaceStore
+from kevinmaps.traffic.client import RoadNews
 
 DEFAULT_SEARCH_FILE = "/data/search.sqlite"
 DEFAULT_MAP_FILE = "/data/map.sqlite"
@@ -34,6 +35,14 @@ def make_routes(environment):
     if not routes_url:
         return None
     return ValhallaRoutes(routes_url, open_without_redirects())
+
+
+def make_road_news(environment):
+    """Makes the road news, or returns None when nothing fetches them."""
+    traffic_url = environment.get("KEVINMAPS_TRAFFIC_URL")
+    if not traffic_url:
+        return None
+    return RoadNews(traffic_url, open_without_redirects())
 
 
 def make_place_store(environment):
@@ -63,7 +72,8 @@ def make_services(environment):
         map_file=environment.get("KEVINMAPS_MAP_FILE") or DEFAULT_MAP_FILE,
         routes=make_routes(environment),
         places=make_place_store(environment),
-        kevin=make_kevin(environment))
+        kevin=make_kevin(environment),
+        road_news=make_road_news(environment))
 
 
 def main():

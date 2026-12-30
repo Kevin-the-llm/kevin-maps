@@ -1,5 +1,6 @@
 import 'polyline.dart';
 import 'models.dart';
+import 'road_news.dart';
 
 /// How a person travels. The names are the ones that the server knows.
 enum TravelMode { drive, walk, cycle }
@@ -35,10 +36,11 @@ class TripRoute {
     required this.points,
     this.stops = const [],
     this.json = const {},
+    this.news = const RoadNews(),
   });
 
   /// Reads a route in the format that Valhalla shares with OSRM.
-  factory TripRoute.fromJson(Map<String, Object?> json) {
+  factory TripRoute.fromJson(Map<String, Object?> json, {RoadNews news = const RoadNews()}) {
     final roads = <String>[];
     final stops = <GeoPoint>[];
     for (final leg in (json['legs'] as List<Object?>).cast<Map<String, Object?>>()) {
@@ -53,6 +55,7 @@ class TripRoute {
       points: decodePolyline(json['geometry'] as String),
       stops: stops,
       json: json,
+      news: news,
     );
   }
 
@@ -76,6 +79,9 @@ class TripRoute {
 
   /// The route as the server sent it, with every turn. Empty in the demo.
   final Map<String, Object?> json;
+
+  /// Closures, crashes and roadwork on the way.
+  final RoadNews news;
 }
 
 /// Works out the ways between two places.

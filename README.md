@@ -7,7 +7,8 @@ server works out every search and every route, so no company learns where you go
 **What works so far:** the app opens on Kevin's sign-in screen and then on the map. You
 can search for places and addresses around the middle of the map, and see one of them on it,
 with buttons to call it, open its website or share it. Directions show up to three ways to
-get there by car, on foot or by bike, without traffic yet. On Android, a trip from where you
+get there by car, on foot or by bike, without traffic yet. In Iowa they go around closed
+roads, and show crashes and roadwork on the way. On Android, a trip from where you
 are can guide you: it shows and says each turn, and finds a new route when you leave the old
 one. Without a connection it follows the route on your phone and finds no new one.
 The map along the route is on your phone too, until the trip ends, and so are the gas
@@ -45,6 +46,7 @@ Every setting is an environment variable.
 | `KEVINMAPS_SEARCH_FILE` | The search file, default `/data/search.sqlite`. A new one is used at the next search |
 | `KEVINMAPS_MAP_FILE` | The map file, default `/data/map.sqlite`. A new one is used at the next request |
 | `KEVINMAPS_ROUTES_URL` | [Valhalla](https://valhalla.github.io/valhalla/), for directions. `https://`, or `http://` to a Service inside the cluster. Without it there are no directions |
+| `KEVINMAPS_TRAFFIC_URL` | Optional: the road news below, with the same rule. Without it, routes can use closed roads |
 | `KEVINMAPS_STORE_KEY` | Optional: the key that encrypts saved places and recent searches. Make one with `python -m kevinmaps.store.crypto`. Without it the app can't save places |
 | `KEVINMAPS_STORE_FILE` | Where they are, default `/store/places.sqlite`. The service must be able to write there |
 | `KEVINMAPS_LIBRECHAT_EMAIL`, `KEVINMAPS_LIBRECHAT_PASSWORD` | Optional: a login of Kevin's own at LibreChat, for Ask Kevin. LibreChat needs a `maps-helper` entry without tools |
@@ -57,7 +59,9 @@ position.
 
 `POST /v1/routes` takes `stops`, a list of 2 to 10 positions with a `latitude` and a
 `longitude`, and `mode`, which is `drive`, `walk` or `cycle`. It answers up to three routes
-as Valhalla writes them, the best one first.
+as Valhalla writes them, the best one first. Next to them, `events` has the closures, crashes
+and roadwork on each route, `avoided` the closed roads that the routes go around, and
+`knows_events` says whether the service has news about the roads at all.
 
 `POST /v1/search/along` finds places near the rest of a trip. It takes `text`, `mode` and
 `route`, a list of 2 to 1,000 positions that starts where the person is. It answers up to
@@ -87,6 +91,14 @@ The web image passes sign-in calls at `/kevin/api/auth/` to Kevin's chat server:
 The image writes its nginx config at start, so `/etc/nginx/conf.d` must be writable.
 
 ## The monthly build
+
+`python -m kevinmaps.traffic.fetcher` downloads closures, crashes and roadwork for all of Iowa
+every five minutes, and hands them to the service on port 8090, or on
+`KEVINMAPS_TRAFFIC_PORT`. They are from the
+[Iowa DOT](https://iowadot.gov/travel-tools/iowa-511/511-data-feeds), under CC BY 4.0. Run it
+apart from the service, because it needs the internet and must never see a trip. A closed
+road counts only when a route is on the road with that name and goes that way, because the
+state's point is often at a crossing.
 
 `python -m mapbuild.monthly` makes the whole map of Iowa and its six neighbors, and the
 [kevin-deploy](https://github.com/kevin-the-llm/kevin-deploy) chart runs it once a month:

@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math';
 
+import 'package:flutter/services.dart';
 import 'package:maplibre_gl/maplibre_gl.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -19,6 +20,9 @@ const _tripTilt = 45.0;
 
 /// The time between two positions, so that the map glides from one to the next.
 const _tripMoveTime = Duration(seconds: 1);
+
+/// What the map library answers when the map is closing or starts again.
+const _mapNotReady = 'MAP_NOT_READY';
 
 /// How long the map takes to notice its new size, after a card opens below it.
 /// A move that starts before that ends in the wrong place.
@@ -143,11 +147,13 @@ class _MapViewState extends State<MapView> {
   void didUpdateWidget(MapView oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.pin != oldWidget.pin || widget.choices != oldWidget.choices) {
-      unawaited(_drawPins());
+      unawaited(_whileOpen(_drawPins));
     }
     final hasNewRoutes = widget.routes != oldWidget.routes;
-    if (hasNewRoutes || widget.chosenRoute != oldWidget.chosenRoute) unawaited(_drawRoutes());
-    if (widget.move != oldWidget.move) unawaited(_followMove());
+    if (hasNewRoutes || widget.chosenRoute != oldWidget.chosenRoute) {
+      unawaited(_whileOpen(_drawRoutes));
+    }
+    if (widget.move != oldWidget.move) unawaited(_whileOpen(_followMove));
   }
 
   Future<void> _loadStyle(Brightness brightness) async {
@@ -166,14 +172,24 @@ class _MapViewState extends State<MapView> {
   void _styleLoaded() {
     _isStyleReady = true;
     _controller?.resizeWebMap();
-    unawaited(_drawPins());
-    unawaited(_drawRoutes());
+    unawaited(_whileOpen(_drawPins));
+    unawaited(_whileOpen(_drawRoutes));
   }
 
   void _mapCreated(MapLibreMapController controller) {
     _controller = controller;
     // The move can come before the map is there to make it.
-    unawaited(_followMove());
+    unawaited(_whileOpen(_followMove));
+  }
+
+  /// Changes the map, unless it closes in the meantime. A map that starts again
+  /// loads its style, and then draws everything anew.
+  Future<void> _whileOpen(Future<void> Function() changeMap) async {
+    try {
+      await changeMap();
+    } on PlatformException catch (error) {
+      if (error.code != _mapNotReady) rethrow;
+    }
   }
 
   Future<void> _followMove() async {

@@ -8,6 +8,7 @@ import 'package:kevinmaps/data/demo_search_api.dart';
 import 'package:kevinmaps/data/maps_server.dart';
 import 'package:kevinmaps/data/models.dart';
 import 'package:kevinmaps/data/my_places.dart';
+import 'package:kevinmaps/data/road_news.dart';
 import 'package:kevinmaps/data/routes_api.dart';
 import 'package:kevinmaps/data/trip_guide.dart';
 import 'package:kevinmaps/ui/directions_screen.dart';
@@ -33,6 +34,37 @@ class NoCyclingApi extends DemoRoutesApi {
   }) {
     if (mode == TravelMode.cycle) throw const ServerRefused('No way there on this map.');
     return super.findRoutes(start, destination, mode);
+  }
+}
+
+const _closureOf63 = RoadEvent(
+  kind: RoadEventKind.closed,
+  road: 'US 63',
+  summary: 'Closed',
+  point: GeoPoint(41.6, -93.65),
+  kmAhead: 2,
+);
+const _closureOfUnion = RoadEvent(
+  kind: RoadEventKind.closed,
+  road: 'Union Rd',
+  summary: 'Closed',
+  point: GeoPoint(41.6, -93.66),
+  kmAhead: 3,
+);
+
+/// Has one route, over a closed road.
+class ClosedRoadApi implements RoutesApi {
+  @override
+  Future<List<TripRoute>> findRoutes(_, _, _, {List<GeoPoint> via = const []}) async {
+    return const [
+      TripRoute(
+        duration: Duration(minutes: 9),
+        distanceKm: 5,
+        roads: 'Elm Street',
+        points: [GeoPoint(41.59, -93.61), GeoPoint(41.6, -93.7)],
+        news: RoadNews(isKnown: true, events: [_closureOf63], avoided: [_closureOfUnion]),
+      ),
+    ];
   }
 }
 
@@ -108,6 +140,12 @@ void main() {
     await tester.pumpAndSettle();
     expect(_map(tester).chosenRoute, 0);
     expect(find.text('45 min'), findsOneWidget);
+  });
+
+  testWidgets('tells what is closed on the way, and what it goes around', (tester) async {
+    await _openDirections(tester, routesApi: ClosedRoadApi());
+    expect(find.text('Closed: US 63'), findsOneWidget);
+    expect(find.textContaining('Goes around closed roads: Union Rd.'), findsOneWidget);
   });
 
   testWidgets('one way to travel without a route leaves the others', (tester) async {
