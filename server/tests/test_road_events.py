@@ -107,6 +107,14 @@ class IowaFeedTest(unittest.TestCase):
         self.assertEqual(events[0].summary, "Partially Covered")
         self.assertEqual(events[0].positions, ((41.6, -93.6), (41.601, -93.6)))
 
+    def test_trouble_with_the_snow_leaves_the_closures(self):
+        point = feed_feature({"type": "Point", "coordinates": [-93.6, 41.6]})
+        renamed_fields = {"geometry": None, "properties": {}}
+        with contextlib.redirect_stdout(io.StringIO()) as output:
+            events = fetch_events(FakeFeed([point], winter=[renamed_fields]))
+        self.assertEqual([event.kind for event in events], [CLOSED])
+        self.assertIn("winter_failed", output.getvalue())
+
     def test_an_empty_line_does_not_stop_the_news(self):
         point = feed_feature({"type": "Point", "coordinates": [-93.6, 41.6]})
         lines = []

@@ -35,6 +35,8 @@ WINTER_KINDS = {
 # A straight road has few points, and a trip can use only its middle.
 MOST_KM_BETWEEN_POSITIONS = 0.25
 CRASH_WORDS = ("crash", "accident", "collision", "overturned", "fire")
+# A lost connection, or an answer that is not in the feed's form.
+FEED_TROUBLE = (OSError, http.client.HTTPException, ValueError, LookupError, TypeError, AttributeError)
 
 
 class FeedDown(Exception):
@@ -173,15 +175,26 @@ def make_winter_events(features):
     return events
 
 
+def fetch_winter_events(open_url):
+    """Downloads where snow and ice are. Trouble with it must not take the closures
+    away, so then there is no winter news and the rest goes on."""
+    try:
+        winter = download_features(WINTER_URL, open_url, f"ROAD_CONDITION <> '{GOOD_WINTER_ROAD}'")
+        return make_winter_events(winter)
+    except FEED_TROUBLE as error:
+        log("winter_failed", state="IA", error=type(error).__name__)
+        return []
+
+
 def fetch_events(open_url):
     """Downloads what happens on Iowa's roads now."""
     try:
         points = download_features(POINTS_URL, open_url)
         lines = download_features(LINES_URL, open_url)
-        winter = download_features(WINTER_URL, open_url, f"ROAD_CONDITION <> '{GOOD_WINTER_ROAD}'")
-        events = make_events(points, lines) + make_winter_events(winter)
-    except (OSError, http.client.HTTPException, ValueError, LookupError, TypeError, AttributeError) as error:
+        events = make_events(points, lines)
+    except FEED_TROUBLE as error:
         log("events_failed", state="IA", error=type(error).__name__)
         raise FeedDown() from None
+    events.extend(fetch_winter_events(open_url))
     log("events_fetched", state="IA", count=len(events))
     return events
