@@ -26,6 +26,10 @@ void main() {
     expect(find.text('Map of Cedar Creek Coffee'), findsOneWidget);
     expect(find.text('512 Elm Street, Des Moines, IA'), findsOneWidget);
 
+    expect(find.text('Call'), findsOneWidget);
+    expect(find.text('Website'), findsOneWidget);
+    expect(find.text('Share'), findsOneWidget);
+
     await tester.tap(find.byTooltip('Close'));
     await tester.pumpAndSettle();
     expect(find.text('Map of null'), findsOneWidget);

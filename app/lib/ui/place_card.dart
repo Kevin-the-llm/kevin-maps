@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../data/models.dart';
+import 'place_buttons.dart';
 
 /// What the app knows about the chosen place, below the map.
 class PlaceCard extends StatelessWidget {
@@ -32,6 +33,8 @@ class PlaceCard extends StatelessWidget {
                     ),
                     if (place.categoryName.isNotEmpty) Text(place.categoryName, style: quietStyle),
                     if (place.whereText.isNotEmpty) Text(place.whereText, style: quietStyle),
+                    const SizedBox(height: 14),
+                    PlaceButtons(place: place),
                   ],
                 ),
               ),

@@ -14,6 +14,8 @@ class DemoSearchApi implements SearchApi {
       state: 'IA',
       point: GeoPoint(41.5905, -93.6110),
       distanceKm: 1.3,
+      phone: '+15155550123',
+      website: 'https://example.com',
     ),
     FoundPlace(
       name: 'Prairie Roasters',
