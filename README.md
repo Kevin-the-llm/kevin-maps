@@ -49,6 +49,11 @@ position.
 `longitude`, and `mode`, which is `drive`, `walk` or `cycle`. It answers up to three routes
 as Valhalla writes them, the best one first.
 
+`POST /v1/search/along` finds places near the rest of a trip. It takes `text`, `mode` and
+`route`, a list of 2 to 1,000 positions that starts where the person is. It answers up to
+three results in the order the trip reaches them. Their `distance_km` is the way along the
+route, and `added_seconds` is how much longer the trip gets.
+
 The map under `/v1/map/` needs no login either: its tiles, fonts and icons. The tiles are
 public OpenStreetMap data, and the map view can't renew a login that ends during a trip.
 So keep the server at home or behind your VPN.

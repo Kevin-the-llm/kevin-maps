@@ -27,6 +27,13 @@ TRIP = {
 }
 
 
+SEARCH_ALONG = {
+    "text": "bakery",
+    "mode": "drive",
+    "route": [{"latitude": 41.59, "longitude": -93.61}, {"latitude": 42.1, "longitude": -93.63}],
+}
+
+
 class FakeRoutes:
     """Remembers what it is asked. Raises the trouble that a test sets."""
 
@@ -39,6 +46,11 @@ class FakeRoutes:
         if self.trouble:
             raise self.trouble
         return [{"distance": 58657}]
+
+    def added_seconds(self, route, distances, place, km_ahead, mode):
+        if self.trouble:
+            raise self.trouble
+        return 90
 
 
 class FakeAuth:
@@ -188,6 +200,37 @@ class ApiTest(unittest.TestCase):
         log = self.wait_for_log("/v1/routes")
         self.assertIn("/v1/routes", log)
         self.assertNotIn("41.59", log)
+
+    def test_search_along_the_route(self):
+        self.build_search()
+        status, body = self.ask("POST", "/v1/search/along", SEARCH_ALONG)
+        self.assertEqual(status, 200)
+        result = body["results"][0]
+        self.assertEqual((result["name"], result["added_seconds"]), ("Secret Bakery", 90))
+        self.assertAlmostEqual(result["distance_km"], 49, delta=1)
+        self.assertNotIn("41.59", self.wait_for_log("/v1/search/along"))
+
+    def test_search_along_leaves_out_what_no_road_reaches(self):
+        self.build_search()
+        self.routes.trouble = NoRoute()
+        self.assertEqual(self.ask("POST", "/v1/search/along", SEARCH_ALONG), (200, {"results": []}))
+        self.routes.trouble = RoutesDown()
+        self.assertEqual(self.ask("POST", "/v1/search/along", SEARCH_ALONG)[0], 503)
+
+    def test_wrong_searches_along_are_refused(self):
+        point = SEARCH_ALONG["route"][0]
+        wrong_changes = [
+            {"text": None},
+            {"mode": "fly"},
+            {"route": [point]},
+            {"route": [point] * 1001},
+            # Around the world and back, which would take all the memory.
+            {"route": [{"latitude": 0, "longitude": -180}, {"latitude": 0, "longitude": 180}]},
+        ]
+        for change in wrong_changes:
+            with self.subTest(change=str(change)[:60]):
+                self.assertEqual(self.ask("POST", "/v1/search/along", {**SEARCH_ALONG, **change})[0], 400)
+        self.assertEqual(self.ask("POST", "/v1/search/along", SEARCH_ALONG, token=None)[0], 401)
 
     def test_tile_comes_gzipped(self):
         self.build_map()
