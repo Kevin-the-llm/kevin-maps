@@ -6,9 +6,10 @@ import 'sharing_words.dart';
 
 /// Tells below the map who is on the way. A tap follows them.
 class SharedTripCard extends StatelessWidget {
-  const SharedTripCard({super.key, required this.trips, required this.onChosen});
+  const SharedTripCard({super.key, required this.places, required this.onChosen});
 
-  final List<SharedTrip> trips;
+  /// Only of people on a trip. The map shows the others.
+  final List<SharedPlace> places;
   final ValueChanged<Person> onChosen;
 
   @override
@@ -20,19 +21,22 @@ class SharedTripCard extends StatelessWidget {
         top: false,
         child: Column(
           mainAxisSize: MainAxisSize.min,
-          children: [for (final trip in trips) _buildTrip(context, trip, now)],
+          children: [
+            for (final place in places)
+              if (place.trip != null) _buildTrip(context, place, place.trip!, now),
+          ],
         ),
       ),
     );
   }
 
-  Widget _buildTrip(BuildContext context, SharedTrip trip, DateTime now) {
+  Widget _buildTrip(BuildContext context, SharedPlace place, TripReport trip, DateTime now) {
     return ListTile(
       minTileHeight: 72,
-      onTap: () => onChosen(trip.person),
-      leading: PersonFace(name: trip.person.name),
+      onTap: () => onChosen(place.person),
+      leading: PersonFace(name: place.person.name),
       title: Text(
-        arrivalText(context, trip, now),
+        arrivalText(context, place, trip, now),
         style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800),
       ),
       subtitle: Text(goingText(trip), style: const TextStyle(fontSize: 16)),

@@ -14,6 +14,8 @@ class Person {
   /// Stands for the person on the server. It says nothing about them.
   final String id;
   final String name;
+
+  Map<String, Object?> toJson() => {'id': id, 'name': name};
 }
 
 /// Where somebody is on a trip, and what is left of it.
@@ -52,31 +54,38 @@ class TripReport {
   };
 }
 
-/// The trip of somebody who shares it with this person.
-class SharedTrip {
-  const SharedTrip({required this.person, required this.report, required this.seenAt});
+/// Where somebody is who shares it with this person.
+class SharedPlace {
+  const SharedPlace({
+    required this.person,
+    required this.position,
+    required this.seenAt,
+    this.trip,
+  });
 
-  /// Reads a trip as the server sends it. The server gives an age and not a
+  /// Reads a place as the server sends it. The server gives an age and not a
   /// time, because the phones' clocks can differ.
-  factory SharedTrip.fromJson(Map<String, Object?> json) {
+  factory SharedPlace.fromJson(Map<String, Object?> json) {
     final age = Duration(seconds: json['seconds_ago'] as int);
-    return SharedTrip(
+    return SharedPlace(
       person: Person.fromJson(json),
-      report: TripReport.fromJson(json),
+      position: readPosition(json),
       seenAt: DateTime.now().subtract(age),
+      trip: json.containsKey('destination') ? TripReport.fromJson(json) : null,
     );
   }
 
   final Person person;
-  final TripReport report;
+  final GeoPoint position;
 
-  /// When their phone sent the report.
+  /// When their phone sent it.
   final DateTime seenAt;
 
-  DateTime get arrival => seenAt.add(report.timeLeft);
+  /// Null when they are not on a trip, or don't share it.
+  final TripReport? trip;
 }
 
-/// Shares trips with people of the same household. Throws ServerRefused, or
+/// Shares trips and places with people of the same household. Throws ServerRefused, or
 /// NotHome when the server can't be reached.
 abstract class SharingApi {
   /// Returns the others who use Kevin Maps.
@@ -87,8 +96,14 @@ abstract class SharingApi {
 
   Future<void> stopSharing();
 
-  /// Returns the trips that others share with this person.
-  Future<List<SharedTrip>> findSharedTrips();
+  /// Shows where the person is to [people], and to nobody else any more. The
+  /// server ends it at [until], or a day after the last report.
+  Future<void> sharePlace(List<Person> people, GeoPoint position, {DateTime? until});
+
+  Future<void> stopSharingPlace();
+
+  /// Returns where the others are who share it with this person, each once.
+  Future<List<SharedPlace>> findSharedPlaces();
 }
 
 /// The real sharing, through the maps server.
@@ -116,10 +131,42 @@ class HttpSharingApi implements SharingApi {
   Future<void> stopSharing() => server.ask('/v1/shared/trip/stop', const {}, (_) {});
 
   @override
-  Future<List<SharedTrip>> findSharedTrips() => server.load('/v1/shared', (answer) {
-    final trips = answer['trips'] as List<Object?>;
-    return [for (final trip in trips) SharedTrip.fromJson(trip as Map<String, Object?>)];
+  Future<void> sharePlace(List<Person> people, GeoPoint position, {DateTime? until}) {
+    final body = {
+      'with': [for (final person in people) person.id],
+      ...positionJson(position),
+      if (until != null) 'seconds_left': _secondsLeft(until),
+    };
+    return server.ask('/v1/shared/place', body, (_) {});
+  }
+
+  /// At most the server's limit. The day in November when the clocks go back is
+  /// longer, and a later report tells the rest of it.
+  int _secondsLeft(DateTime until) {
+    final secondsLeft = until.difference(DateTime.now()).inSeconds;
+    return secondsLeft.clamp(0, const Duration(days: 1).inSeconds);
+  }
+
+  @override
+  Future<void> stopSharingPlace() => server.ask('/v1/shared/place/stop', const {}, (_) {});
+
+  @override
+  Future<List<SharedPlace>> findSharedPlaces() => server.load('/v1/shared', (answer) {
+    final onTrips = _readPlaces(answer['trips'] as List<Object?>);
+    // An older server knows only trips.
+    final places = _readPlaces(answer['places'] as List<Object?>? ?? const []);
+    // A trip tells more than the place of the same person.
+    final idsOnTrips = {for (final place in onTrips) place.person.id};
+    return [
+      ...onTrips,
+      for (final place in places)
+        if (!idsOnTrips.contains(place.person.id)) place,
+    ];
   });
+
+  List<SharedPlace> _readPlaces(List<Object?> places) => [
+    for (final place in places) SharedPlace.fromJson(place as Map<String, Object?>),
+  ];
 }
 
 /// The demo has nobody to share with.
@@ -136,5 +183,11 @@ class DemoSharingApi implements SharingApi {
   Future<void> stopSharing() async {}
 
   @override
-  Future<List<SharedTrip>> findSharedTrips() async => const [];
+  Future<void> sharePlace(List<Person> people, GeoPoint position, {DateTime? until}) async {}
+
+  @override
+  Future<void> stopSharingPlace() async {}
+
+  @override
+  Future<List<SharedPlace>> findSharedPlaces() async => const [];
 }

@@ -27,11 +27,14 @@ set an alarm in the phone's clock app. "Is the library open?" shows the usual ho
 OpenStreetMap has them. You can save places like home and work, encrypted on your own
 server. The map shows where you are once you allow it, and starts at downtown Des Moines
 until then. Your position stays on your phone, except in the searches and trips you ask
-your own server for, and in a trip you share.
+your own server for, and in what you share.
 
-You can share a trip on Android with others in your household. They see where you are and
-when you arrive, until the trip ends. Your server keeps only your newest position, in
-memory, and forgets it after 30 minutes without a new one.
+On Android, you can share a trip with others in your household until you arrive, or where you
+are for an hour, a day or until you stop. They see it in the app or on the website. Outside
+of a trip, the phone tells its place about every 15 minutes, also while the app is closed if
+you allow that, and less often while it lies still. Your server keeps only the newest place,
+in memory. It forgets a trip after 30 minutes without a new report, and any other place after
+a day, or earlier when the sharing ends.
 
 A trip that you start on your phone also shows on the car's screen with Android Auto: the
 next turn, the map and the arrival time. You can also start one in the car, with a tap on a

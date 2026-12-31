@@ -24,7 +24,7 @@ class FakeSharingApi implements SharingApi {
 
   final List<Person> people;
   final heard = <String>[];
-  List<SharedTrip> sharedTrips = const [];
+  List<SharedPlace> sharedPlaces = const [];
   Exception? problem;
 
   /// Holds the answers back until it ends.
@@ -46,9 +46,22 @@ class FakeSharingApi implements SharingApi {
   }
 
   @override
-  Future<List<SharedTrip>> findSharedTrips() async {
+  Future<void> sharePlace(List<Person> people, GeoPoint position, {DateTime? until}) async {
+    final names = [for (final person in people) person.name].join(' ');
+    heard.add('$names at ${position.latitude}');
     await _answer();
-    return sharedTrips;
+  }
+
+  @override
+  Future<void> stopSharingPlace() async {
+    heard.add('stop place');
+    await _answer();
+  }
+
+  @override
+  Future<List<SharedPlace>> findSharedPlaces() async {
+    await _answer();
+    return sharedPlaces;
   }
 
   Future<void> _answer() async {
@@ -212,19 +225,39 @@ void main() {
     expect(sent['seconds_left'], 720);
 
     // The form that server/kevinmaps/api/sharing_calls.py answers.
-    final answer = {'id': 's1', 'name': 'Sam', 'seconds_ago': 20, ...report.toJson()};
-    final api = HttpSharingApi(
-      serverWith(
-        FakeHttp(
-          200,
-          jsonEncode({
-            'trips': [answer],
-          }),
-        ),
-      ),
-    );
-    final trip = (await api.findSharedTrips()).single;
-    expect((trip.person.name, trip.report.destination.name), ('Sam', 'Dentist'));
-    expect(trip.arrival.difference(DateTime.now()).inSeconds, closeTo(700, 2));
+    final samsTrip = {'id': 's1', 'name': 'Sam', 'seconds_ago': 20, ...report.toJson()};
+    final samsPlace = {
+      'id': 's1',
+      'name': 'Sam',
+      'seconds_ago': 600,
+      'latitude': 41.5,
+      'longitude': -93.6,
+    };
+    final robinsPlace = {...samsPlace, 'id': 'r1', 'name': 'Robin'};
+    final answer = {
+      'trips': [samsTrip],
+      'places': [samsPlace, robinsPlace],
+    };
+    final api = HttpSharingApi(serverWith(FakeHttp(200, jsonEncode(answer))));
+    final places = await api.findSharedPlaces();
+    expect([for (final place in places) place.person.name], ['Sam', 'Robin']);
+    expect(places.first.trip?.destination.name, 'Dentist');
+    expect(DateTime.now().difference(places.first.seenAt).inSeconds, closeTo(20, 1));
+    expect((places.last.trip, places.last.position.latitude), (null, 41.5));
+  });
+
+  test('tells the server when the sharing of a place ends', () async {
+    final http = FakeHttp(200, '{"shared_with": 1}');
+    final api = HttpSharingApi(serverWith(http));
+    const here = GeoPoint(41.59, -93.61);
+    await api.sharePlace([sam], here, until: DateTime.now().add(const Duration(hours: 1)));
+    expect(http.url.path, '/v1/shared/place');
+    final sent = jsonDecode(http.body) as Map<String, Object?>;
+    expect(sent['seconds_left'], closeTo(3600, 2));
+    // The day when the clocks go back, which is longer than the server allows.
+    await api.sharePlace([sam], here, until: DateTime.now().add(const Duration(hours: 25)));
+    expect((jsonDecode(http.body) as Map)['seconds_left'], 86400);
+    await api.sharePlace([sam], here);
+    expect((jsonDecode(http.body) as Map).containsKey('seconds_left'), isFalse);
   });
 }

@@ -2,7 +2,8 @@
 # Runs these tests on a test phone:
 # - the QA test (app/integration_test/qa_test.dart);
 # - a trip with the phone's own guide (trip_test.dart);
-# - the trip on a car's screen (TripCarScreenTest.kt).
+# - the trip on a car's screen (TripCarScreenTest.kt);
+# - a report of where the phone is, without a screen (PlaceWorkerTest.kt).
 # The phone is an Android emulator that this script makes, starts and stops.
 # Needs Flutter, the Android SDK in ANDROID_HOME, and a machine with KVM
 # (/dev/kvm).
@@ -13,6 +14,9 @@ phone_name="qa-phone"
 # The emulator listens on the port in this name.
 phone_serial="emulator-5554"
 system_image="system-images;android-35;google_apis;x86_64"
+# The one that Flutter's Gradle plugin asks for. Gradle would download it with a
+# single try. After a Flutter upgrade, take the version from FlutterExtension.kt.
+ndk="ndk;28.2.13676358"
 sdk_tools="$ANDROID_HOME/cmdline-tools/latest/bin"
 adb="$ANDROID_HOME/platform-tools/adb"
 boot_timeout_seconds=600
@@ -27,7 +31,7 @@ export ANDROID_AVD_HOME="$HOME/.android/avd"
 download_phone_software() {
   # sdkmanager asks about each license. "yes" ends with an error once
   # sdkmanager stops reading, so pipefail must not see it.
-  (yes || true) | "$sdk_tools/sdkmanager" --install emulator platform-tools "$system_image" > /dev/null
+  (yes || true) | "$sdk_tools/sdkmanager" --install emulator platform-tools "$system_image" "$ndk" > /dev/null
 }
 
 # Google's server sometimes cuts a download short.
@@ -88,6 +92,8 @@ print_phone_log() {
     ActivityManager:I AndroidRuntime:E DEBUG:F adbd:I flutter:I lowmemorykiller:I | tail -n 200 || true
   echo "What the map library said:"
   "$adb" -s "$phone_serial" logcat -d | grep -i mbgl | tail -n 100 || true
+  echo "What the phone knows about its place:"
+  "$adb" -s "$phone_serial" shell dumpsys location | head -n 150 || true
 }
 
 # Puts the phone at the start of the route in short_route.dart, and lets the app
@@ -132,9 +138,9 @@ run_test_on_phone() {
   exit 1
 }
 
-# What Android Auto would show. Gradle takes the app off the phone afterwards, so
-# this comes last.
-test_car_screen() {
+# What Android Auto would show, and a report of the place. Gradle takes the app
+# off the phone afterwards, so this comes last.
+test_without_a_screen() {
   if ! android/gradlew --project-dir android app:connectedDebugAndroidTest -Ptarget-platform=android-x64; then
     print_phone_log
     exit 1
@@ -161,7 +167,7 @@ main() {
   run_test_on_phone integration_test/qa_test.dart
   stand_at_the_start_of_the_trip
   run_test_on_phone integration_test/trip_test.dart
-  test_car_screen
+  test_without_a_screen
 }
 
 main "$@"

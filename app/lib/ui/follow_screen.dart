@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../data/shared_trips.dart';
+import '../data/shared_places.dart';
 import '../data/sharing_api.dart';
 import 'map_view.dart';
 import 'person_face.dart';
@@ -9,18 +9,21 @@ import 'sharing_words.dart';
 /// How much of the map's top the back button covers.
 const _coveredTop = 80.0;
 
-/// Follows one person on the trip that they share.
+/// Shows the streets around somebody who is not on a trip.
+const _placeZoom = 15.0;
+
+/// Follows one person who shares where they are.
 class FollowScreen extends StatefulWidget {
   const FollowScreen({
     super.key,
-    required this.sharedTrips,
+    required this.sharedPlaces,
     required this.person,
     required this.serverAddress,
     required this.showsMyLocation,
     required this.buildMap,
   });
 
-  final SharedTrips sharedTrips;
+  final SharedPlaces sharedPlaces;
   final Person person;
   final String? serverAddress;
   final bool showsMyLocation;
@@ -31,47 +34,49 @@ class FollowScreen extends StatefulWidget {
 }
 
 class _FollowScreenState extends State<FollowScreen> {
-  /// The trip as it was last, which stays on the screen when it ends.
-  late SharedTrip _trip;
+  /// Where they were last, which stays on the screen when the sharing ends.
+  late SharedPlace _place;
   late List<PersonOnMap> _people;
   late MapMove _move;
   bool _hasEnded = false;
 
   /// False after the person moved the map by hand.
-  bool _followsTrip = true;
+  bool _followsPerson = true;
 
   @override
   void initState() {
     super.initState();
-    _show(widget.sharedTrips.tripOf(widget.person)!);
-    widget.sharedTrips.addListener(_tripsChanged);
+    _show(widget.sharedPlaces.placeOf(widget.person)!);
+    widget.sharedPlaces.addListener(_placesChanged);
   }
 
   @override
   void dispose() {
-    widget.sharedTrips.removeListener(_tripsChanged);
+    widget.sharedPlaces.removeListener(_placesChanged);
     super.dispose();
   }
 
-  void _tripsChanged() {
-    final trip = widget.sharedTrips.tripOf(widget.person);
+  void _placesChanged() {
+    final place = widget.sharedPlaces.placeOf(widget.person);
     setState(() {
-      _hasEnded = trip == null;
-      if (trip == null) {
+      _hasEnded = place == null;
+      if (place == null) {
         _people = const [];
       } else {
-        _show(trip);
+        _show(place);
       }
     });
   }
 
-  void _show(SharedTrip trip) {
-    _trip = trip;
-    final position = trip.report.position;
-    _people = [PersonOnMap(name: trip.person.name, point: position)];
-    if (_followsTrip) {
-      _move = MoveToFit([position, trip.report.destination.point], coveredTop: _coveredTop);
-    }
+  void _show(SharedPlace place) {
+    _place = place;
+    final position = place.position;
+    _people = [PersonOnMap(name: place.person.name, point: position)];
+    if (!_followsPerson) return;
+    final trip = place.trip;
+    _move = trip == null
+        ? MoveToPoint(position, _placeZoom)
+        : MoveToFit([position, trip.destination.point], coveredTop: _coveredTop);
   }
 
   @override
@@ -100,10 +105,10 @@ class _FollowScreenState extends State<FollowScreen> {
 
   Widget _buildMap() {
     return Listener(
-      onPointerDown: (_) => _followsTrip = false,
+      onPointerDown: (_) => _followsPerson = false,
       child: widget.buildMap(
         serverAddress: widget.serverAddress,
-        pin: _trip.report.destination.point,
+        pin: _place.trip?.destination.point,
         move: _move,
         people: _people,
         showsMyLocation: widget.showsMyLocation,
@@ -114,8 +119,10 @@ class _FollowScreenState extends State<FollowScreen> {
   }
 
   Widget _buildWords() {
-    final now = DateTime.now();
     final name = widget.person.name;
+    final (title, lines) = _hasEnded
+        ? ('$name stopped sharing', const ['Nothing more shows here.'])
+        : _describe();
     return Row(
       spacing: 14,
       children: [
@@ -124,23 +131,24 @@ class _FollowScreenState extends State<FollowScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                _hasEnded ? '$name stopped sharing' : arrivalText(context, _trip, now),
-                style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
-              ),
-              if (_hasEnded)
-                const Text('The trip may be over.', style: TextStyle(fontSize: 17))
-              else ...[
-                Text(goingText(_trip), style: const TextStyle(fontSize: 17)),
-                Text(
-                  '${whatIsLeftText(_trip)}. ${seenText(_trip, now)}.',
-                  style: const TextStyle(fontSize: 15),
-                ),
-              ],
+              Text(title, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
+              for (final line in lines) Text(line, style: const TextStyle(fontSize: 17)),
             ],
           ),
         ),
       ],
+    );
+  }
+
+  /// Returns the title and the lines below it.
+  (String, List<String>) _describe() {
+    final now = DateTime.now();
+    final trip = _place.trip;
+    final seen = seenText(_place, now);
+    if (trip == null) return (widget.person.name, [seen]);
+    return (
+      arrivalText(context, _place, trip, now),
+      [goingText(trip), '${whatIsLeftText(trip)}. $seen.'],
     );
   }
 }

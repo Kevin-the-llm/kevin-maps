@@ -1,9 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
-import 'package:kevin_sign_in/kevin_sign_in.dart';
 
-import 'maps_server.dart';
+import 'calls_in_turn.dart';
 import 'ongoing_trip.dart';
 import 'sharing_api.dart';
 import 'trip_guide.dart';
@@ -24,8 +23,7 @@ class TripSharing extends ChangeNotifier {
   /// Runs while it is too early for the next report.
   Timer? _reportPause;
 
-  /// Ends when the last call is done, so that no report comes after the stop.
-  Future<void> _lastCall = Future.value();
+  final _calls = CallsInTurn();
   List<Person> _people = const [];
 
   /// Whether the first report to new people is on its way.
@@ -42,7 +40,7 @@ class TripSharing extends ChangeNotifier {
     final report = _makeReport();
     if (report == null) return 'The trip is over.';
     _isSharing = true;
-    final problem = await _inTurn(() async {
+    final problem = await _calls.run(() async {
       await _api.shareTrip(people, report);
       if (_isClosed) return;
       _people = people;
@@ -81,7 +79,7 @@ class TripSharing extends ChangeNotifier {
   /// the last one by itself after a while.
   Future<String?> _stop() {
     _people = const [];
-    return _inTurn(_api.stopSharing);
+    return _calls.run(_api.stopSharing);
   }
 
   void _tripChanged() {
@@ -94,7 +92,7 @@ class TripSharing extends ChangeNotifier {
     if (_reportPause?.isActive ?? false) return;
     _startPause();
     final report = _makeReport();
-    if (report != null) unawaited(_inTurn(() => _sendReport(report)));
+    if (report != null) unawaited(_calls.run(() => _sendReport(report)));
   }
 
   /// A report that gets lost is made good by the next one.
@@ -119,25 +117,5 @@ class TripSharing extends ChangeNotifier {
       timeLeft: _trip.timeLeft,
       kmLeft: update.metersLeft / 1000,
     );
-  }
-
-  /// One call waits for the other. Returns why it did not work, or null.
-  Future<String?> _inTurn(Future<void> Function() call) async {
-    final callBefore = _lastCall;
-    final thisCall = Completer<void>();
-    _lastCall = thisCall.future;
-    await callBefore;
-    try {
-      await call();
-      return null;
-    } on NotHome {
-      return "Can't reach home right now.";
-    } on SignInAgain {
-      return "Your login ended, so Kevin Maps can't share until the trip ends.";
-    } on ServerRefused catch (refusal) {
-      return refusal.message;
-    } finally {
-      thisCall.complete();
-    }
   }
 }
