@@ -1,7 +1,7 @@
-"""Each person's saved places and recent searches.
+"""Each person's saved places and recent searches, and the household's names.
 
-They are one encrypted value per person, so not even their number can be read
-from the file.
+The places are one encrypted value per person, so not even their number can be
+read from the file.
 """
 
 import contextlib
@@ -21,6 +21,7 @@ MOST_RECENT = 20
 ONLY_LABELS = ("home", "work")
 
 KEY_CHECK = "meta:key_check"
+NAMES = "meta:names"
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS people (person TEXT PRIMARY KEY, sealed BLOB NOT NULL);
 """
@@ -83,6 +84,27 @@ class PlaceStore:
         with self._changing(person_id) as lists:
             lists["recent"] = []
             return lists
+
+    def names(self):
+        """Returns the names of the people who opened the app, by person id."""
+        with self._lock:
+            return self._load_names()
+
+    def remember_name(self, person_id, name):
+        """Keeps a person's name, so that others can share a trip with them."""
+        with self._lock:
+            names = self._load_names()
+            if names.get(person_id) != name:
+                self._write(NAMES, json.dumps({**names, person_id: name}).encode())
+
+    def stand_in_id(self, person_id):
+        """Returns an id for the app, which doesn't hold the email address."""
+        return self._keyring.blind("stand-in", person_id)
+
+    def _load_names(self):
+        """Reads and decrypts the names."""
+        content = self._read(NAMES)
+        return {} if content is None else json.loads(content)
 
     @contextlib.contextmanager
     def _changing(self, person_id):

@@ -12,6 +12,7 @@ from kevinmaps.api.hours_calls import post_place_hours
 from kevinmaps.api.kevin_calls import post_ask, post_hear
 from kevinmaps.api.place_calls import get_places, post_clear_recent, post_recent, post_remove_saved, post_saved
 from kevinmaps.api.routing import compile_routes
+from kevinmaps.api.sharing_calls import get_people, get_shared, post_shared_trip, post_stop_sharing
 from kevinmaps.api.values import read_degrees, read_text
 from kevinmaps.mapassets import read_letters, read_sprite
 from kevinmaps.mapfile import open_map_file, read_tile
@@ -320,6 +321,10 @@ ROUTES = compile_routes([
     ("POST", "/v1/kevin/hear", post_hear, True),
     ("POST", "/v1/calendar/places", post_calendar_places, True),
     ("POST", "/v1/places/hours", post_place_hours, True),
+    ("GET", "/v1/people", get_people, True),
+    ("GET", "/v1/shared", get_shared, True),
+    ("POST", "/v1/shared/trip", post_shared_trip, True),
+    ("POST", "/v1/shared/trip/stop", post_stop_sharing, True),
     ("GET", "/v1/map/tiles/{zoom}/{x}/{y}", get_tile, False),
     ("GET", "/v1/map/fonts/{font}/{letters}.pbf", get_letters, False),
     ("GET", "/v1/map/sprites/{name}", get_sprite, False),

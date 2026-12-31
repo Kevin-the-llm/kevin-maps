@@ -35,6 +35,17 @@ class PlaceStoreTest(unittest.TestCase):
         reopened = self.open(b"k" * 32)
         self.assertEqual(reopened.read(ALEX)["saved"][0]["name"], "Grandma")
 
+    def test_names_are_kept_and_hidden(self):
+        self.store.remember_name(ALEX, "Alex")
+        self.store.remember_name(SAM, "Sam")
+        reopened = self.open(b"k" * 32)
+        self.assertEqual(reopened.names(), {ALEX: "Alex", SAM: "Sam"})
+        self.assertEqual(reopened.stand_in_id(ALEX), self.store.stand_in_id(ALEX))
+        with open(self.path, "rb") as file:
+            content = file.read()
+        self.assertNotIn(b"Alex", content)
+        self.assertNotIn(b"example.com", content)
+
     def test_there_is_one_home(self):
         self.store.save(ALEX, make_place("Old house", "home"))
         self.store.save(ALEX, make_place("Office", "work"))
