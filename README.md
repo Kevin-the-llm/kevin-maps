@@ -102,9 +102,13 @@ form that a search answers, `/v1/places/saved/remove` takes an `id`, and
 Maps. `POST /v1/shared/trip` shows them a trip: it takes their ids in `with`, the person's
 position, the `destination`, `seconds_left` and `km_left`. The app sends it again as the trip
 goes on, and `POST /v1/shared/trip/stop` ends it. `GET /v1/shared` answers the `trips` that
-others share with the person. The service keeps only the newest report of each trip, in
-memory, and stops showing it after 30 minutes without a new one. All of this needs
-`KEVINMAPS_STORE_KEY`, because the names are encrypted with the saved places.
+others share with the person. A trip stops to show after 30 minutes without a new report.
+
+`POST /v1/shared/place` shows them only the position, without a trip. It takes `with` and the
+position, and `seconds_left` when the sharing has an end. Without a new report, the place stops
+to show at that end, or after a day. `POST /v1/shared/place/stop` ends it, and `GET /v1/shared`
+answers them as `places`. The service keeps only the newest report of each kind, in memory.
+All of this needs `KEVINMAPS_STORE_KEY`, because the names are encrypted with the saved places.
 
 `POST /v1/kevin/ask` takes a `sentence` and answers what it asks for: `do` is `find`,
 `along`, `go`, `leave`, `open` or empty, with `what` to look for, where `to` go, and the
