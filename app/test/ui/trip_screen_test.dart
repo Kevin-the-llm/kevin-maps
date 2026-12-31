@@ -115,7 +115,7 @@ TripUpdate _going({
   int stopsLeft = 1,
   double metersLeft = 13200,
   GeoPoint position = _here,
-  double heading = 90,
+  double? heading = 90,
 }) {
   return TripUpdate(
     phase: TripPhase.going,
@@ -302,15 +302,36 @@ void main() {
     final guide = FakeTripGuide();
     await _openTrip(tester, guide);
     await _send(tester, guide, _going());
-    await tester.tap(find.byType(FakeMap));
+    await tester.drag(find.byType(FakeMap), const Offset(0, 100));
     await tester.pump();
     final moveBefore = _map(tester).move;
-    await _send(tester, guide, _going());
+    await _send(tester, guide, _going(position: onEast4thStreet));
     expect(_map(tester).move, same(moveBefore));
+    // The arrow still goes on.
+    expect(_map(tester).tripPlace!.point, onEast4thStreet);
 
     await tester.tap(find.byTooltip('Follow me again'));
     await tester.pump();
     expect(_map(tester).move, isNot(same(moveBefore)));
+  });
+
+  testWidgets('a tap on the map does not stop following', (tester) async {
+    final guide = FakeTripGuide();
+    await _openTrip(tester, guide);
+    await _send(tester, guide, _going());
+    await tester.tap(find.byType(FakeMap));
+    await _send(tester, guide, _going(position: onEast4thStreet));
+    expect(find.byTooltip('Follow me again'), findsNothing);
+    expect((_map(tester).move! as MoveWithPerson).point, onEast4thStreet);
+  });
+
+  testWidgets('the arrow keeps its direction while the person stands still', (tester) async {
+    final guide = FakeTripGuide();
+    await _openTrip(tester, guide);
+    await _send(tester, guide, _going());
+    await _send(tester, guide, _going(heading: null));
+    expect(_map(tester).isOnTrip, isTrue);
+    expect(_map(tester).tripPlace!.heading, 90);
   });
 
   testWidgets('off the route it gets a new one, and does not ask too often', (tester) async {

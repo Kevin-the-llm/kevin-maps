@@ -81,6 +81,16 @@ class PersonOnMap {
   final GeoPoint point;
 }
 
+/// Where the person is on a trip, and which way they go.
+class TripPlace {
+  const TripPlace(this.point, this.heading);
+
+  final GeoPoint point;
+
+  /// In degrees from north.
+  final double heading;
+}
+
 /// Makes the map. Tests give their own, because the real one needs a phone or a
 /// browser to draw in.
 typedef BuildMap = Widget Function({
@@ -92,6 +102,8 @@ typedef BuildMap = Widget Function({
   List<GeoPoint> choices,
   List<PersonOnMap> people,
   required bool showsMyLocation,
+  bool isOnTrip,
+  TripPlace? tripPlace,
   required ValueChanged<GeoPoint> onCenterChanged,
   required ValueChanged<GeoPoint> onMyLocation,
 });
@@ -108,6 +120,8 @@ class MapView extends StatefulWidget {
     this.choices = const [],
     this.people = const [],
     required this.showsMyLocation,
+    this.isOnTrip = false,
+    this.tripPlace,
     required this.onCenterChanged,
     required this.onMyLocation,
   });
@@ -133,6 +147,13 @@ class MapView extends StatefulWidget {
 
   /// Whether the map shows the person's own position. Needs their permission.
   final bool showsMyLocation;
+
+  /// Whether the person's position comes from [tripPlace], and not from the
+  /// phone, which doesn't know the route. Always the same for one map.
+  final bool isOnTrip;
+
+  /// Marked with an arrow. Null until the trip has a position.
+  final TripPlace? tripPlace;
 
   /// Told the middle of the map each time the map comes to rest.
   final ValueChanged<GeoPoint> onCenterChanged;
@@ -173,6 +194,7 @@ class _MapViewState extends State<MapView> {
     // The events on the route are drawn with the pins.
     if (hasNewPins || hasNewRoute) unawaited(_whileOpen(_drawPins));
     if (hasNewRoute) unawaited(_whileOpen(_drawRoutes));
+    if (widget.tripPlace != oldWidget.tripPlace) unawaited(_whileOpen(_showTripPlace));
     if (widget.move != oldWidget.move) unawaited(_whileOpen(_followMove));
   }
 
@@ -194,6 +216,7 @@ class _MapViewState extends State<MapView> {
     _controller?.resizeWebMap();
     unawaited(_whileOpen(_drawPins));
     unawaited(_whileOpen(_drawRoutes));
+    unawaited(_whileOpen(_showTripPlace));
   }
 
   void _mapCreated(MapLibreMapController controller) {
@@ -210,6 +233,14 @@ class _MapViewState extends State<MapView> {
     } on PlatformException catch (error) {
       if (error.code != _mapNotReady) rethrow;
     }
+  }
+
+  Future<void> _showTripPlace() async {
+    final place = widget.tripPlace;
+    if (place == null) return;
+    await _controller?.updateManualLocation(
+      ManualLocationUpdate(target: _latLng(place.point), bearing: place.heading),
+    );
   }
 
   Future<void> _followMove() async {
@@ -407,7 +438,16 @@ class _MapViewState extends State<MapView> {
       ],
       compassEnabled: false,
       myLocationEnabled: widget.showsMyLocation,
-      myLocationStyle: MyLocationStyle(fillColor: colors.primary, accuracyColor: colors.primary),
+      locationSource: widget.isOnTrip
+          ? const ManualLocationSource()
+          : const PlatformLocationSource(),
+      // The arrow, in place of a dot.
+      myLocationRenderMode: widget.isOnTrip ? MyLocationRenderMode.gps : MyLocationRenderMode.normal,
+      myLocationStyle: MyLocationStyle(
+        fillColor: colors.primary,
+        accuracyColor: colors.primary,
+        accuracyCircleEnabled: !widget.isOnTrip,
+      ),
       onUserLocationUpdated: _myLocationChanged,
       onMapCreated: _mapCreated,
       onStyleLoadedCallback: _styleLoaded,
