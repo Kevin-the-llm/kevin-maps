@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.30.0](https://github.com/Kevin-the-llm/kevin-maps/compare/v0.29.0...v0.30.0) (2026-12-31)
+
+
+### Features
+
+* share where you are, for an hour, a day or until you stop ([#73](https://github.com/Kevin-the-llm/kevin-maps/issues/73)) ([df48259](https://github.com/Kevin-the-llm/kevin-maps/commit/df48259467aff308527f6351f2f386fe1d97e4da))
+
 ## [0.29.0](https://github.com/Kevin-the-llm/kevin-maps/compare/v0.28.1...v0.29.0) (2026-12-31)
 
 
