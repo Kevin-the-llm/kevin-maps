@@ -35,10 +35,10 @@ class SharedTrips extends ChangeNotifier {
 
   /// Starts to look.
   void open() {
-    _appListener = AppLifecycleListener(onShow: _lookOften, onHide: () => _timer?.cancel());
-    // Another Kevin app or the car can start this one without a screen.
+    _appListener = AppLifecycleListener(onStateChange: _lookWhile);
+    // Null without a screen: another Kevin app or the car can start this one.
     final state = WidgetsBinding.instance.lifecycleState;
-    if (state == null || _shownStates.contains(state)) _lookOften();
+    if (state != null) _lookWhile(state);
   }
 
   @override
@@ -49,8 +49,12 @@ class SharedTrips extends ChangeNotifier {
     super.dispose();
   }
 
-  void _lookOften() {
-    _timer?.cancel();
+  void _lookWhile(AppLifecycleState state) {
+    if (!_shownStates.contains(state)) {
+      _timer?.cancel();
+      return;
+    }
+    if (_timer?.isActive ?? false) return;
     _timer = Timer.periodic(timeBetweenLooks, (_) => unawaited(_look()));
     unawaited(_look());
   }
