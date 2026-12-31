@@ -21,6 +21,7 @@ from kevinmaps.kevin.ears import HomeEars
 from kevinmaps.kevin.service import MapsKevin
 from kevinmaps.logjson import hide_id, log
 from kevinmaps.routes import ValhallaRoutes
+from kevinmaps.sharing import SharedTrips
 from kevinmaps.store.places import PlaceStore
 from kevinmaps.traffic.client import RoadNews
 from kevinmaps.web import HomeWeb
@@ -52,6 +53,8 @@ class Services:
     calendar: HomeCalendar | None = None
     # None until the home has a web search.
     web: HomeWeb | None = None
+    # Kept in memory only.
+    shared_trips: SharedTrips = dataclasses.field(default_factory=SharedTrips)
 
 
 class LimitedServer(ThreadingHTTPServer):

@@ -60,7 +60,7 @@ Every setting is an environment variable.
 | `KEVINMAPS_MAP_FILE` | The map file, default `/data/map.sqlite`. A new one is used at the next request |
 | `KEVINMAPS_ROUTES_URL` | [Valhalla](https://valhalla.github.io/valhalla/), for directions. `https://`, or `http://` to a Service inside the cluster. Without it there are no directions |
 | `KEVINMAPS_TRAFFIC_URL` | Optional: the road news below, with the same rule. Without it, routes can use closed roads |
-| `KEVINMAPS_STORE_KEY` | Optional: the key that encrypts saved places and recent searches. Make one with `python -m kevinmaps.store.crypto`. Without it the app can't save places |
+| `KEVINMAPS_STORE_KEY` | Optional: the key that encrypts saved places and recent searches. Make one with `python -m kevinmaps.store.crypto`. Without it the app can't save places or share trips |
 | `KEVINMAPS_STORE_FILE` | Where they are, default `/store/places.sqlite`. The service must be able to write there |
 | `KEVINMAPS_LIBRECHAT_EMAIL`, `KEVINMAPS_LIBRECHAT_PASSWORD` | Optional: a login of Kevin's own at LibreChat, for Ask Kevin. LibreChat needs a `maps-helper` entry without tools |
 | `KEVINMAPS_VOICE_URL` | Optional: [kevin-server](https://github.com/kevin-the-llm/kevin-server)'s app address, which turns spoken sentences into words, with the same rule as `KEVINMAPS_ROUTES_URL`. Without it people can only type to Kevin |
@@ -93,6 +93,14 @@ route, and `added_seconds` is how much longer the trip gets.
 them, and answer the same: `/v1/places/saved` and `/v1/places/recent` add a place in the
 form that a search answers, `/v1/places/saved/remove` takes an `id`, and
 `/v1/places/recent/clear` empties the list.
+
+`GET /v1/people` answers the `id` and `name` of the others in the household who opened Kevin
+Maps. `POST /v1/shared/trip` shows them a trip: it takes their ids in `with`, the person's
+position, the `destination`, `seconds_left` and `km_left`. The app sends it again as the trip
+goes on, and `POST /v1/shared/trip/stop` ends it. `GET /v1/shared` answers the `trips` that
+others share with the person. The service keeps only the newest report of each trip, in
+memory, and stops showing it after 30 minutes without a new one. All of this needs
+`KEVINMAPS_STORE_KEY`, because the names are encrypted with the saved places.
 
 `POST /v1/kevin/ask` takes a `sentence` and answers what it asks for: `do` is `find`,
 `along`, `go`, `leave`, `open` or empty, with `what` to look for, where `to` go, and the

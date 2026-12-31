@@ -51,6 +51,11 @@ SAVED_BAKERY = {
     "latitude": 42.03, "longitude": -93.63,
 }
 
+SAMS_TRIP = {
+    "latitude": 41.59, "longitude": -93.61, "seconds_left": 720, "km_left": 8.2,
+    "destination": {"name": "Dentist", "latitude": 41.6, "longitude": -93.7},
+}
+
 
 class FakeRoutes:
     """Remembers what it is asked. Raises the trouble that a test sets."""
@@ -128,13 +133,18 @@ class FakeWeb:
 
 
 class FakeAuth:
-    """Knows one login. "down" is a login that nobody can check right now."""
+    """Knows two logins. "down" is a login that nobody can check right now."""
+
+    def is_owner(self, person_id):
+        return person_id in ("u_alex@example.com", "u_sam@example.com")
 
     def person_for(self, token):
         if token == "down":
             raise LoginCheckDown()
         if token == "good":
             return Person("u_alex@example.com", "Alex")
+        if token == "sam":
+            return Person("u_sam@example.com", "Sam")
         return None
 
 
@@ -408,6 +418,50 @@ class ApiTest(unittest.TestCase):
         self.server.services.places = None
         status, body = self.ask("POST", "/v1/places/saved", SAVED_BAKERY)
         self.assertEqual((status, body["code"]), (503, "no_store"))
+
+    def share_with_alex(self):
+        """Sam shares a trip to the dentist with Alex."""
+        self.ask("GET", "/v1/shared")
+        people = self.ask("GET", "/v1/people", token="sam")[1]["people"]
+        self.assertEqual([person["name"] for person in people], ["Alex"])
+        trip = {**SAMS_TRIP, "with": [people[0]["id"]]}
+        # Sam's own app asks this too, which tells the service their name.
+        self.ask("GET", "/v1/shared", token="sam")
+        self.assertEqual(self.ask("POST", "/v1/shared/trip", trip, token="sam"), (200, {"shared_with": 1}))
+
+    def test_a_trip_is_shown_until_it_ends(self):
+        self.share_with_alex()
+        trips = self.ask("GET", "/v1/shared")[1]["trips"]
+        self.assertEqual([(trip["name"], trip["destination"]["name"]) for trip in trips], [("Sam", "Dentist")])
+        self.assertEqual((trips[0]["seconds_left"], trips[0]["seconds_ago"]), (720, 0))
+        self.assertEqual(self.ask("GET", "/v1/shared", token="sam")[1]["trips"], [])
+        self.ask("POST", "/v1/shared/trip/stop", {}, token="sam")
+        self.assertEqual(self.ask("GET", "/v1/shared")[1]["trips"], [])
+
+    def test_sharing_tells_no_email_address_and_logs_no_trip(self):
+        self.share_with_alex()
+        self.assertNotIn("example.com", json.dumps(self.ask("GET", "/v1/shared")))
+        self.assertNotIn("example.com", json.dumps(self.ask("GET", "/v1/people")))
+        log = self.wait_for_log("/v1/people")
+        for secret in ("Dentist", "Sam", "41.59"):
+            self.assertNotIn(secret, log)
+
+    def test_who_may_not_use_the_app_any_more_is_not_shown(self):
+        self.places.remember_name("u_robin@example.com", "Robin")
+        self.assertEqual(self.ask("GET", "/v1/people")[1], {"people": []})
+
+    def test_a_trip_for_an_unknown_person_is_shown_to_nobody(self):
+        trip = {**SAMS_TRIP, "with": ["nobody"]}
+        self.assertEqual(self.ask("POST", "/v1/shared/trip", trip, token="sam")[1], {"shared_with": 0})
+        self.assertEqual(self.ask("GET", "/v1/shared")[1]["trips"], [])
+
+    def test_wrong_trips_are_not_shared(self):
+        trip = {**SAMS_TRIP, "with": ["a"]}
+        for change in [{"with": []}, {"with": "a"}, {"with": [1]}, {"with": ["a" * 33]}, {"latitude": 91},
+                       {"seconds_left": -1}, {"km_left": True}, {"destination": "Dentist"}]:
+            with self.subTest(change=str(change)[:40]):
+                self.assertEqual(self.ask("POST", "/v1/shared/trip", {**trip, **change})[0], 400)
+        self.assertEqual(self.ask("GET", "/v1/shared", token=None)[0], 401)
 
     def test_kevin_says_what_a_sentence_means(self):
         self.server.services.kevin = MapsKevin(ScriptedKevin("DO: go\nWHAT: none\nTO: my dentist\nMODE: none"))
