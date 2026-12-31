@@ -14,6 +14,9 @@ phone_name="qa-phone"
 # The emulator listens on the port in this name.
 phone_serial="emulator-5554"
 system_image="system-images;android-35;google_apis;x86_64"
+# The one that Flutter's Gradle plugin asks for. Gradle would download it with a
+# single try. After a Flutter upgrade, take the version from FlutterExtension.kt.
+ndk="ndk;28.2.13676358"
 sdk_tools="$ANDROID_HOME/cmdline-tools/latest/bin"
 adb="$ANDROID_HOME/platform-tools/adb"
 boot_timeout_seconds=600
@@ -28,7 +31,7 @@ export ANDROID_AVD_HOME="$HOME/.android/avd"
 download_phone_software() {
   # sdkmanager asks about each license. "yes" ends with an error once
   # sdkmanager stops reading, so pipefail must not see it.
-  (yes || true) | "$sdk_tools/sdkmanager" --install emulator platform-tools "$system_image" > /dev/null
+  (yes || true) | "$sdk_tools/sdkmanager" --install emulator platform-tools "$system_image" "$ndk" > /dev/null
 }
 
 # Google's server sometimes cuts a download short.
