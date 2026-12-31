@@ -92,6 +92,8 @@ print_phone_log() {
     ActivityManager:I AndroidRuntime:E DEBUG:F adbd:I flutter:I lowmemorykiller:I | tail -n 200 || true
   echo "What the map library said:"
   "$adb" -s "$phone_serial" logcat -d | grep -i mbgl | tail -n 100 || true
+  echo "What the phone knows about its place:"
+  "$adb" -s "$phone_serial" shell dumpsys location | head -n 150 || true
 }
 
 # Puts the phone at the start of the route in short_route.dart, and lets the app
