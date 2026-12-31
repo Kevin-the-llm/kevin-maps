@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../data/models.dart';
@@ -60,8 +61,14 @@ class _TripScreenState extends State<TripScreen> {
   TripUpdate? _shownUpdate;
   MapMove? _move;
 
+  /// Where the person is and which way they go, for the arrow on the map.
+  TripPlace? _place;
+
   /// False after the person moved the map by hand.
   bool _followsPerson = true;
+
+  /// Where each finger touched the map, to tell a drag from a tap.
+  final _touches = <int, Offset>{};
   bool _isSearchOpen = false;
   bool _isVoiceOpen = false;
   bool _isSharingOpen = false;
@@ -82,6 +89,7 @@ class _TripScreenState extends State<TripScreen> {
     _trip.onMessage = _tell;
     _sharing.addListener(_sharingChanged);
     // The trip can be on its way for a while, when the car started it.
+    _updatePlace();
     _followAgain();
   }
 
@@ -102,13 +110,34 @@ class _TripScreenState extends State<TripScreen> {
   void _tripChanged() {
     setState(() {
       final update = _trip.update;
-      final position = update?.position;
       final hasMoved = update != _shownUpdate;
       _shownUpdate = update;
-      if (_followsPerson && hasMoved && position != null) {
-        _move = MoveWithPerson(position, update!.heading);
-      }
+      if (!hasMoved) return;
+      _updatePlace();
+      if (_followsPerson) _moveWithPerson();
     });
+  }
+
+  /// Someone who stands still has no heading, and keeps looking the same way.
+  void _updatePlace() {
+    final update = _trip.update;
+    final position = update?.position;
+    if (position == null) return;
+    _place = TripPlace(position, update!.heading ?? _place?.heading ?? 0);
+  }
+
+  void _moveWithPerson() {
+    final update = _trip.update;
+    final position = update?.position;
+    if (position != null) _move = MoveWithPerson(position, update!.heading);
+  }
+
+  /// Stops following when a finger drags the map. A tap moves nothing.
+  void _fingerMoved(PointerMoveEvent event) {
+    final start = _touches[event.pointer];
+    if (!_followsPerson || start == null) return;
+    if ((event.position - start).distance < kTouchSlop) return;
+    setState(() => _followsPerson = false);
   }
 
   void _showPlacesAhead(List<PlaceAhead> places) {
@@ -184,11 +213,9 @@ class _TripScreenState extends State<TripScreen> {
   }
 
   void _followAgain() {
-    final update = _trip.update;
-    final position = update?.position;
     setState(() {
       _followsPerson = true;
-      if (position != null) _move = MoveWithPerson(position, update!.heading);
+      _moveWithPerson();
     });
   }
 
@@ -272,9 +299,10 @@ class _TripScreenState extends State<TripScreen> {
 
   Widget _buildMap() {
     return Listener(
-      onPointerDown: (_) {
-        if (_followsPerson) setState(() => _followsPerson = false);
-      },
+      onPointerDown: (event) => _touches[event.pointer] = event.position,
+      onPointerMove: _fingerMoved,
+      onPointerUp: (event) => _touches.remove(event.pointer),
+      onPointerCancel: (event) => _touches.remove(event.pointer),
       child: widget.buildMap(
         serverAddress: widget.serverAddress,
         pin: _trip.destination.point,
@@ -282,6 +310,8 @@ class _TripScreenState extends State<TripScreen> {
         routes: _trip.routes,
         choices: _choices,
         showsMyLocation: true,
+        isOnTrip: true,
+        tripPlace: _place,
         onCenterChanged: (_) {},
         onMyLocation: (_) {},
       ),

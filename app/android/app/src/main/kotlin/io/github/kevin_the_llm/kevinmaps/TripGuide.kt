@@ -10,7 +10,6 @@ import com.stadiamaps.ferrostar.core.FerrostarCore
 import com.stadiamaps.ferrostar.core.RouteDeviationHandler
 import com.stadiamaps.ferrostar.core.http.HttpClientProvider
 import com.stadiamaps.ferrostar.core.http.IResponse
-import com.stadiamaps.ferrostar.core.location.AndroidLocationProvider
 import uniffi.ferrostar.CourseFiltering
 import uniffi.ferrostar.NavigationControllerConfig
 import uniffi.ferrostar.Route
@@ -96,7 +95,7 @@ class TripGuide(context: Context) : AndroidTtsStatusListener {
         val core = FerrostarCore(
             customRouteProvider = CustomRouteProvider { _, _ -> emptyList() },
             httpClient = NoHttpClient,
-            locationProvider = AndroidLocationProvider(context),
+            locationProvider = TripLocation(context),
             navigationControllerConfig = tripRules(),
             foregroundServiceManager = TripService(context),
         )
