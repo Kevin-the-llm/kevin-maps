@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.31.0](https://github.com/Kevin-the-llm/kevin-maps/compare/v0.30.0...v0.31.0) (2026-12-31)
+
+
+### Features
+
+* let Kevin look up an address or a place in the chat ([#75](https://github.com/Kevin-the-llm/kevin-maps/issues/75)) ([d2ea8c7](https://github.com/Kevin-the-llm/kevin-maps/commit/d2ea8c79989c7940853035158c7bf03a734c3dbe))
+
 ## [0.30.0](https://github.com/Kevin-the-llm/kevin-maps/compare/v0.29.0...v0.30.0) (2026-12-31)
 
 
