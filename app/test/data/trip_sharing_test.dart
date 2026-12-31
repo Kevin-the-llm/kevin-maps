@@ -254,6 +254,9 @@ void main() {
     expect(http.url.path, '/v1/shared/place');
     final sent = jsonDecode(http.body) as Map<String, Object?>;
     expect(sent['seconds_left'], closeTo(3600, 2));
+    // The day when the clocks go back, which is longer than the server allows.
+    await api.sharePlace([sam], here, until: DateTime.now().add(const Duration(hours: 25)));
+    expect((jsonDecode(http.body) as Map)['seconds_left'], 86400);
     await api.sharePlace([sam], here);
     expect((jsonDecode(http.body) as Map).containsKey('seconds_left'), isFalse);
   });

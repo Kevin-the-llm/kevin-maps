@@ -1,5 +1,3 @@
-import 'dart:math';
-
 import 'maps_server.dart';
 import 'models.dart';
 import 'routes_api.dart';
@@ -137,9 +135,16 @@ class HttpSharingApi implements SharingApi {
     final body = {
       'with': [for (final person in people) person.id],
       ...positionJson(position),
-      if (until != null) 'seconds_left': max(0, until.difference(DateTime.now()).inSeconds),
+      if (until != null) 'seconds_left': _secondsLeft(until),
     };
     return server.ask('/v1/shared/place', body, (_) {});
+  }
+
+  /// At most the server's limit. The day in November when the clocks go back is
+  /// longer, and a later report tells the rest of it.
+  int _secondsLeft(DateTime until) {
+    final secondsLeft = until.difference(DateTime.now()).inSeconds;
+    return secondsLeft.clamp(0, const Duration(days: 1).inSeconds);
   }
 
   @override
