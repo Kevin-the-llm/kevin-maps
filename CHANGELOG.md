@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.31.1](https://github.com/Kevin-the-llm/kevin-maps/compare/v0.31.0...v0.31.1) (2026-12-31)
+
+
+### Bug Fixes
+
+* show a direction arrow and your exact place during a trip ([#77](https://github.com/Kevin-the-llm/kevin-maps/issues/77)) ([4ace5ed](https://github.com/Kevin-the-llm/kevin-maps/commit/4ace5ed56efdc324f77dcb5d9618c0c23ac37b47))
+
 ## [0.31.0](https://github.com/Kevin-the-llm/kevin-maps/compare/v0.30.0...v0.31.0) (2026-12-31)
 
 
