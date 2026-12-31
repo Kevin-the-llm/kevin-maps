@@ -103,7 +103,8 @@ def make_services(environment):
         road_news=make_road_news(environment),
         ears=make_ears(environment),
         calendar=make_calendar(environment),
-        web=make_web(environment))
+        web=make_web(environment),
+        service_secret=environment.get("KEVINMAPS_SERVICE_SECRET", ""))
 
 
 def main():

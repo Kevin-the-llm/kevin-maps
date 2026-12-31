@@ -53,6 +53,8 @@ class Services:
     calendar: HomeCalendar | None = None
     # None until the home has a web search.
     web: HomeWeb | None = None
+    # Proves a call of Kevin's own server. Empty refuses them all.
+    service_secret: str = ""
     # Kept in memory only.
     shared_trips: SharedReports = dataclasses.field(default_factory=SharedReports)
     shared_places: SharedReports = dataclasses.field(default_factory=SharedReports)
