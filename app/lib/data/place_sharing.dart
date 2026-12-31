@@ -61,8 +61,10 @@ class PlaceSharing extends ChangeNotifier {
   Future<void> open() async {
     _phone.listen(_report);
     // The phone's side can come later than this one, with the first screen.
-    AppLifecycleListener(onResume: () => unawaited(_readChoice()));
+    AppLifecycleListener(onResume: () => unawaited(_reportNow()));
     await _readChoice();
+    final isOnScreen = WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
+    if (isOnScreen) await _reportNow();
   }
 
   /// Shows the place to [choice]'s people, and to nobody else. Returns why it
@@ -106,6 +108,15 @@ class PlaceSharing extends ChangeNotifier {
     final text = await _phone.readChoice();
     _choice = text == null ? null : SharingChoice.fromText(text);
     notifyListeners();
+  }
+
+  /// Reports when the person opens the app. Without "Allow all the time" the
+  /// phone rarely gets another chance.
+  Future<void> _reportNow() async {
+    await _readChoice();
+    if (_choice == null) return;
+    final position = await _phone.find();
+    if (position != null) await _report(position);
   }
 
   /// Sends where the phone is. The next report makes good one that gets lost.

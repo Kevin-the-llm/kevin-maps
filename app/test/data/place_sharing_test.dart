@@ -1,3 +1,4 @@
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kevin_sign_in/kevin_sign_in.dart';
 import 'package:kevinmaps/data/models.dart';
@@ -61,6 +62,43 @@ void main() {
     expect(await second.stop(), isNull);
     await phone.report(_there);
     expect(api.heard, ['Sam Robin at 41.59', 'Sam Robin at 41.7', 'stop place']);
+  });
+
+  test('reports when the person opens the app, only while they share', () async {
+    final screen = TestWidgetsFlutterBinding.instance;
+    addTearDown(screen.resetInternalState);
+    Future<void> openScreen() async {
+      screen.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      screen.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await pumpEventQueue();
+    }
+
+    final sharing = await startApp();
+    await openScreen();
+    expect(api.heard, isEmpty);
+
+    await sharing.share(const SharingChoice(people: [sam]));
+    phone.position = _there;
+    await openScreen();
+    expect(api.heard, ['Sam at 41.59', 'Sam at 41.7']);
+
+    phone.position = null;
+    await openScreen();
+    expect(api.heard.length, 2);
+  });
+
+  test('reports when the app starts on the screen, and not when it starts without one', () async {
+    final screen = TestWidgetsFlutterBinding.instance;
+    addTearDown(screen.resetInternalState);
+    phone.choice = const SharingChoice(people: [sam]).toText();
+    await startApp();
+    expect(api.heard, isEmpty);
+
+    screen.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await pumpEventQueue();
+    api.heard.clear();
+    await startApp();
+    expect(api.heard, ['Sam at 41.59']);
   });
 
   test('ends in time, also when the phone reports late', () async {
