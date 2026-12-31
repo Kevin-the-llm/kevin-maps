@@ -104,6 +104,10 @@ class ServicePlaceTest(unittest.TestCase):
         self.assertEqual(body["place"]["name"], "Oak Dental")
         self.assertEqual(body["nearby"], [])
 
+    def test_a_business_in_a_suite_has_the_others_in_its_house(self):
+        body = self.ask("Oak Dental in Ames")[1]
+        self.assertEqual(self.names(body["at_address"]), ["Main Street Bakery"])
+
     def test_a_town_is_no_house(self):
         body = self.ask("Ames")[1]
         self.assertEqual((body["place"]["name"], body["nearby"]), ("Ames", []))

@@ -5,7 +5,7 @@ import dataclasses
 
 from kevinmaps.search.find import Result, looks_like_address, search
 from kevinmaps.search.words import search_words, split_words
-from kevinmaps.search.written import find_written_place
+from kevinmaps.search.written import ROOM, find_written_place
 
 # What people want to have near a house: the search, and the word that the
 # category of what it finds must have.
@@ -55,10 +55,10 @@ def is_same_place(place, other):
     return (place.name, place.address, place.city) == (other.name, other.address, other.city)
 
 
-def is_at_address(place, house):
+def is_at_address(place, house_address, city):
     """Returns whether a place is in the house. Its address can end with a suite."""
-    house_words = split_words(house.address)
-    return place.city == house.city and split_words(place.address)[: len(house_words)] == house_words
+    house_words = split_words(house_address)
+    return place.city == city and split_words(place.address)[: len(house_words)] == house_words
 
 
 def find_at_address(connection, place):
@@ -66,10 +66,13 @@ def find_at_address(connection, place):
     has_number = place.address[:1].isdigit()
     if not has_number:
         return []
+    # With its suite, a business would only find itself.
+    house_address = ROOM.sub("", place.address)
     found = []
-    text = f"{place.address} {place.city}"
+    text = f"{house_address} {place.city}"
     for result in search(connection, text, place.latitude, place.longitude, most_results=50):
-        if result.kind == "place" and is_at_address(result, place) and not is_same_place(result, place):
+        is_in_house = result.kind == "place" and is_at_address(result, house_address, place.city)
+        if is_in_house and not is_same_place(result, place):
             found.append(result)
     return found[:MOST_AT_ADDRESS]
 
