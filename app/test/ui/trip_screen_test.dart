@@ -12,6 +12,7 @@ import 'package:kevinmaps/data/places_on_trip.dart';
 import 'package:kevinmaps/data/road_news.dart';
 import 'package:kevinmaps/data/routes_api.dart';
 import 'package:kevinmaps/data/search_api.dart';
+import 'package:kevinmaps/data/sharing_api.dart';
 import 'package:kevinmaps/data/trip_guide.dart';
 import 'package:kevinmaps/data/trip_voice.dart';
 import 'package:kevinmaps/data/trips.dart';
@@ -24,42 +25,12 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/ask_kevin_test.dart' show FixedKevinApi;
 import '../data/route_from_here_test.dart' show onEast4thStreet, readShortRoute;
+import 'fake_guide.dart';
 import 'fake_map.dart';
 import 'fake_recorder.dart';
 
 const _here = GeoPoint(41.59, -93.61);
 const _dentist = TripEnd(name: 'Dentist', point: GeoPoint(41.6, -93.7));
-
-/// Remembers what the screen asked for. The test sends the updates.
-class FakeTripGuide implements TripGuide {
-  final sent = StreamController<TripUpdate>.broadcast();
-  final newRoutes = <TripRoute>[];
-  List<TripRoute> savedRoutes = const [];
-  PlatformException? startProblem;
-  bool isMuted = false;
-  bool isStopped = false;
-
-  @override
-  Stream<TripUpdate> get updates => sent.stream;
-
-  @override
-  Future<void> start(TripRoute route) async {
-    final problem = startProblem;
-    if (problem != null) throw problem;
-  }
-
-  @override
-  Future<void> replaceRoute(TripRoute route) async => newRoutes.add(route);
-
-  @override
-  Future<void> saveMap(List<TripRoute> routes) async => savedRoutes = routes;
-
-  @override
-  Future<void> setMuted(bool isMuted) async => this.isMuted = isMuted;
-
-  @override
-  Future<void> stop() async => isStopped = true;
-}
 
 /// Counts the questions, and answers like the demo or fails.
 class CountingRoutesApi implements RoutesApi {
@@ -168,6 +139,7 @@ Future<String?> _openTrip(
   List<TripRoute> otherRoutes = const [],
   SearchApi searchApi = const DemoSearchApi(),
   TripVoice? voice,
+  SharingApi sharingApi = const DemoSharingApi(),
 }) async {
   addTearDown(guide.sent.close);
   final routes = await const DemoRoutesApi().findRoutes(_here, _dentist.point, TravelMode.drive);
@@ -188,6 +160,7 @@ Future<String?> _openTrip(
         buildTrip: (trip) => TripScreen(
           trip: trip,
           serverAddress: null,
+          sharingApi: sharingApi,
           voice: voice,
           buildMap: FakeMap.new,
           onEnd: trips.end,

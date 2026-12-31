@@ -7,7 +7,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'data/trips_test.dart' show makeTrip;
 import 'ui/fake_map.dart';
-import 'ui/trip_screen_test.dart' show FakeTripGuide;
+import 'ui/fake_guide.dart';
 
 void main() {
   testWidgets('the app opens on sign-in, and the demo on the map', (tester) async {

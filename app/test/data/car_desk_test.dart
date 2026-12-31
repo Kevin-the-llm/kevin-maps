@@ -12,7 +12,7 @@ import 'package:kevinmaps/data/places_api.dart';
 import 'package:kevinmaps/data/search_api.dart';
 import 'package:kevinmaps/data/trips.dart';
 
-import '../ui/trip_screen_test.dart' show FakeTripGuide;
+import '../ui/fake_guide.dart';
 
 const _here = {'latitude': 41.59, 'longitude': -93.61};
 

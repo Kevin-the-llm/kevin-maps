@@ -11,6 +11,7 @@ import 'package:kevinmaps/data/kevin_api.dart';
 import 'package:kevinmaps/data/models.dart';
 import 'package:kevinmaps/data/search_api.dart';
 import 'package:kevinmaps/data/sentence_recorder.dart';
+import 'package:kevinmaps/data/sharing_api.dart';
 import 'package:kevinmaps/data/trips.dart';
 import 'package:kevinmaps/ui/ask_kevin_screen.dart';
 import 'package:kevinmaps/ui/directions_screen.dart';
@@ -60,6 +61,7 @@ Future<void> _openMap(
   KevinApi kevinApi = const DemoKevinApi(),
   SentenceRecorder? recorder,
   AppLinks? links,
+  SharingApi sharingApi = const DemoSharingApi(),
 }) async {
   await tester.pumpWidget(
     MaterialApp(
@@ -68,6 +70,7 @@ Future<void> _openMap(
         routesApi: const DemoRoutesApi(),
         placesApi: DemoPlacesApi(),
         kevinApi: kevinApi,
+        sharingApi: sharingApi,
         serverAddress: null,
         recorder: recorder,
         links: links,

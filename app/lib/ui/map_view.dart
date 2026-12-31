@@ -9,6 +9,7 @@ import '../data/map_style.dart';
 import '../data/models.dart';
 import '../data/road_news.dart';
 import '../data/routes_api.dart';
+import 'person_face.dart';
 
 const _openingZoom = 12.0;
 
@@ -72,6 +73,14 @@ class MoveWithPerson extends MapMove {
   final double? heading;
 }
 
+/// Somebody who shows this person where they are.
+class PersonOnMap {
+  const PersonOnMap({required this.name, required this.point});
+
+  final String name;
+  final GeoPoint point;
+}
+
 /// Makes the map. Tests give their own, because the real one needs a phone or a
 /// browser to draw in.
 typedef BuildMap = Widget Function({
@@ -81,6 +90,7 @@ typedef BuildMap = Widget Function({
   List<TripRoute> routes,
   int chosenRoute,
   List<GeoPoint> choices,
+  List<PersonOnMap> people,
   required bool showsMyLocation,
   required ValueChanged<GeoPoint> onCenterChanged,
   required ValueChanged<GeoPoint> onMyLocation,
@@ -96,6 +106,7 @@ class MapView extends StatefulWidget {
     this.routes = const [],
     this.chosenRoute = 0,
     this.choices = const [],
+    this.people = const [],
     required this.showsMyLocation,
     required this.onCenterChanged,
     required this.onMyLocation,
@@ -113,6 +124,9 @@ class MapView extends StatefulWidget {
 
   /// Places to choose from, marked 1, 2, 3.
   final List<GeoPoint> choices;
+
+  /// Marked with the first letter of their name.
+  final List<PersonOnMap> people;
 
   /// Where the map has to go. Null until something moves it.
   final MapMove? move;
@@ -152,7 +166,10 @@ class _MapViewState extends State<MapView> {
     super.didUpdateWidget(oldWidget);
     final hasNewRoute =
         widget.routes != oldWidget.routes || widget.chosenRoute != oldWidget.chosenRoute;
-    final hasNewPins = widget.pin != oldWidget.pin || widget.choices != oldWidget.choices;
+    final hasNewPins =
+        widget.pin != oldWidget.pin ||
+        widget.choices != oldWidget.choices ||
+        widget.people != oldWidget.people;
     // The events on the route are drawn with the pins.
     if (hasNewPins || hasNewRoute) unawaited(_whileOpen(_drawPins));
     if (hasNewRoute) unawaited(_whileOpen(_drawRoutes));
@@ -286,19 +303,24 @@ class _MapViewState extends State<MapView> {
     final colors = Theme.of(context).colorScheme;
     final pin = widget.pin;
     final choices = widget.choices;
+    final people = widget.people;
     final events = _eventsOnRoute;
     await controller.clearCircles();
     await controller.clearSymbols();
     // They changed in the meantime, and draw themselves.
-    if (pin != widget.pin || choices != widget.choices || events != _eventsOnRoute) return;
+    final areSamePlaces = pin == widget.pin && choices == widget.choices;
+    if (!areSamePlaces || people != widget.people || events != _eventsOnRoute) return;
     await controller.addCircles([
       for (final event in events)
         if (event.kind != RoadEventKind.winter) _eventCircle(event, colors),
       if (pin != null) _circle(pin, 10, colors),
       for (final choice in choices) _circle(choice, 16, colors),
+      for (final person in people) _personCircle(person, colors),
     ]);
     await controller.addSymbols([
-      for (final (index, choice) in choices.indexed) _number(index + 1, choice, colors),
+      for (final (index, choice) in choices.indexed)
+        _text('${index + 1}', choice, colors.onPrimary),
+      for (final person in people) _text(firstLetter(person.name), person.point, colors.surface),
     ]);
   }
 
@@ -329,12 +351,22 @@ class _MapViewState extends State<MapView> {
     );
   }
 
-  SymbolOptions _number(int number, GeoPoint point, ColorScheme colors) {
+  CircleOptions _personCircle(PersonOnMap person, ColorScheme colors) {
+    return CircleOptions(
+      geometry: _latLng(person.point),
+      circleRadius: 17,
+      circleColor: _hexColor(colors.onSurface),
+      circleStrokeColor: _hexColor(colors.surfaceContainerLowest),
+      circleStrokeWidth: 3,
+    );
+  }
+
+  SymbolOptions _text(String text, GeoPoint point, Color color) {
     return SymbolOptions(
       geometry: _latLng(point),
-      textField: '$number',
+      textField: text,
       textSize: 16,
-      textColor: _hexColor(colors.onPrimary),
+      textColor: _hexColor(color),
       fontNames: const ['Noto Sans Medium'],
     );
   }

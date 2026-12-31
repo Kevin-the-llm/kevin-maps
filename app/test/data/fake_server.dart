@@ -31,7 +31,7 @@ class FakeHttp implements HomeHttp {
     Duration timeout = const Duration(seconds: 30),
   }) async {
     this.url = url;
-    this.body = body!;
+    this.body = body ?? '';
     return HomeResponse(status, Uint8List.fromList(utf8.encode(answer)));
   }
 
