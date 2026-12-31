@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.29.0](https://github.com/Kevin-the-llm/kevin-maps/compare/v0.28.1...v0.29.0) (2026-12-31)
+
+
+### Features
+
+* share a trip with your household ([#70](https://github.com/Kevin-the-llm/kevin-maps/issues/70)) ([3f1633b](https://github.com/Kevin-the-llm/kevin-maps/commit/3f1633b96564cd17908f41c051993770a8c6662e))
+
 ## [0.28.1](https://github.com/Kevin-the-llm/kevin-maps/compare/v0.28.0...v0.28.1) (2026-12-30)
 
 
