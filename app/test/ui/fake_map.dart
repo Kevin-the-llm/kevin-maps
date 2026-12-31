@@ -37,10 +37,17 @@ class FakeMap extends StatelessWidget {
 
 /// Gives the answer that a test sets, and remembers whether it was asked.
 class FakeLocationAccess implements LocationAccess {
-  FakeLocationAccess({this.wasAllowed = false, this.allowsWhenAsked = false});
+  FakeLocationAccess({
+    this.wasAllowed = false,
+    this.allowsWhenAsked = false,
+    this.isAlways = false,
+  });
 
   final bool wasAllowed;
   final bool allowsWhenAsked;
+
+  /// Becomes true when the person is asked for "all the time".
+  bool isAlways;
   bool wasAsked = false;
 
   @override
@@ -51,4 +58,10 @@ class FakeLocationAccess implements LocationAccess {
     wasAsked = true;
     return wasAllowed || allowsWhenAsked;
   }
+
+  @override
+  Future<bool> isAlwaysAllowed() async => isAlways;
+
+  @override
+  Future<bool> askAlways() async => isAlways = true;
 }

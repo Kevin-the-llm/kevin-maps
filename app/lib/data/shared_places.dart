@@ -11,24 +11,24 @@ const timeBetweenLooks = Duration(seconds: 20);
 
 const _shownStates = [AppLifecycleState.resumed, AppLifecycleState.inactive];
 
-/// The trips that others share with this person. Looks for new ones only while
+/// Where the others are who share it with this person. Looks again only while
 /// the app is on the screen, and tells its listeners after each look.
-class SharedTrips extends ChangeNotifier {
-  SharedTrips(this._api);
+class SharedPlaces extends ChangeNotifier {
+  SharedPlaces(this._api);
 
   final SharingApi _api;
   AppLifecycleListener? _appListener;
   Timer? _timer;
-  List<SharedTrip> _trips = const [];
+  List<SharedPlace> _places = const [];
   bool _isLooking = false;
   bool _isClosed = false;
 
-  List<SharedTrip> get trips => _trips;
+  List<SharedPlace> get places => _places;
 
-  /// Returns the trip of [person], or null when they don't share one any more.
-  SharedTrip? tripOf(Person person) {
-    for (final trip in _trips) {
-      if (trip.person.id == person.id) return trip;
+  /// Returns where [person] is, or null when they don't share it any more.
+  SharedPlace? placeOf(Person person) {
+    for (final place in _places) {
+      if (place.person.id == person.id) return place;
     }
     return null;
   }
@@ -63,7 +63,7 @@ class SharedTrips extends ChangeNotifier {
     if (_isLooking) return;
     _isLooking = true;
     try {
-      _trips = await _api.findSharedTrips();
+      _places = await _api.findSharedPlaces();
     } on NotHome {
       // The last positions stay, and their age tells how old they are.
     } on SignInAgain {

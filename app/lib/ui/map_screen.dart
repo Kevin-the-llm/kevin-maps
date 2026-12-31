@@ -11,11 +11,12 @@ import '../data/models.dart';
 import '../data/my_places.dart';
 import '../data/ongoing_trip.dart';
 import '../data/phone_alarm.dart';
+import '../data/place_sharing.dart';
 import '../data/places_api.dart';
 import '../data/routes_api.dart';
 import '../data/search_api.dart';
 import '../data/sentence_recorder.dart';
-import '../data/shared_trips.dart';
+import '../data/shared_places.dart';
 import '../data/sharing_api.dart';
 import '../data/trip_guide.dart';
 import '../data/trip_voice.dart';
@@ -26,6 +27,7 @@ import 'follow_screen.dart';
 import 'kevin_mark.dart';
 import 'map_view.dart';
 import 'my_places_screen.dart';
+import 'people_screen.dart';
 import 'place_card.dart';
 import 'save_place_dialog.dart';
 import 'search_screen.dart';
@@ -52,6 +54,7 @@ class MapScreen extends StatefulWidget {
     this.recorder,
     this.alarm,
     this.links,
+    this.placeSharing,
     this.buildMap = MapView.new,
     this.locationAccess = const DeviceLocationAccess(),
   });
@@ -79,6 +82,9 @@ class MapScreen extends StatefulWidget {
 
   /// Null where no other app can open this one.
   final AppLinks? links;
+
+  /// Null where the app can't share a place: on the website and in the demo.
+  final PlaceSharing? placeSharing;
   final BuildMap buildMap;
   final LocationAccess locationAccess;
 
@@ -101,7 +107,7 @@ class _MapScreenState extends State<MapScreen> {
   late final _myPlaces = MyPlaces(widget.placesApi);
   late final Future<void> _placesLoaded;
 
-  late final _sharedTrips = SharedTrips(widget.sharingApi);
+  late final _sharedPlaces = SharedPlaces(widget.sharingApi);
 
   /// The others on the map. The same list until the next look.
   List<PersonOnMap> _people = const [];
@@ -112,24 +118,24 @@ class _MapScreenState extends State<MapScreen> {
     _placesLoaded = _myPlaces.load();
     unawaited(_showMyLocationIfAllowed());
     widget.links?.listen(_openLink);
-    _sharedTrips.addListener(_sharedTripsChanged);
-    _sharedTrips.open();
+    _sharedPlaces.addListener(_sharedPlacesChanged);
+    _sharedPlaces.open();
   }
 
   @override
   void dispose() {
     widget.links?.stopListening();
     _myPlaces.dispose();
-    _sharedTrips.dispose();
+    _sharedPlaces.dispose();
     super.dispose();
   }
 
-  void _sharedTripsChanged() {
-    final trips = _sharedTrips.trips;
+  void _sharedPlacesChanged() {
+    final places = _sharedPlaces.places;
     setState(() {
-      if (trips.isEmpty && _people.isEmpty) return;
+      if (places.isEmpty && _people.isEmpty) return;
       _people = [
-        for (final trip in trips) PersonOnMap(name: trip.person.name, point: trip.report.position),
+        for (final place in places) PersonOnMap(name: place.person.name, point: place.position),
       ];
     });
   }
@@ -138,11 +144,26 @@ class _MapScreenState extends State<MapScreen> {
     Navigator.of(context).push<void>(
       MaterialPageRoute(
         builder: (_) => FollowScreen(
-          sharedTrips: _sharedTrips,
+          sharedPlaces: _sharedPlaces,
           person: person,
           serverAddress: widget.serverAddress,
           showsMyLocation: _showsMyLocation,
           buildMap: widget.buildMap,
+        ),
+      ),
+    );
+  }
+
+  void _openPeople() {
+    Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) => PeopleScreen(
+          sharedPlaces: _sharedPlaces,
+          placeSharing: widget.placeSharing,
+          sharingApi: widget.sharingApi,
+          locationAccess: widget.locationAccess,
+          myLocation: _myLocation,
+          onChosen: _follow,
         ),
       ),
     );
@@ -368,7 +389,8 @@ class _MapScreenState extends State<MapScreen> {
 
   Widget _buildScreen() {
     final place = _place;
-    final sharedTrips = _sharedTrips.trips;
+    final sharedPlaces = _sharedPlaces.places;
+    final isSomebodyComing = sharedPlaces.any((place) => place.trip != null);
     return Scaffold(
       body: Column(
         children: [
@@ -392,8 +414,8 @@ class _MapScreenState extends State<MapScreen> {
               onSave: () => _savePlace(place),
               onClose: () => setState(() => _place = null),
             )
-          else if (sharedTrips.isNotEmpty)
-            SharedTripCard(trips: sharedTrips, onChosen: _follow),
+          else if (isSomebodyComing)
+            SharedTripCard(places: sharedPlaces, onChosen: _follow),
         ],
       ),
     );
@@ -463,6 +485,7 @@ class _MapScreenState extends State<MapScreen> {
       tooltip: 'Menu',
       itemBuilder: (_) => [
         PopupMenuItem(onTap: _openMyPlaces, child: const Text('Your places')),
+        PopupMenuItem(onTap: _openPeople, child: const Text('People')),
         PopupMenuItem(onTap: () => widget.onSignOut(context), child: const Text('Sign out')),
       ],
     );

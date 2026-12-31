@@ -14,6 +14,7 @@ import '../data/location_access.dart';
 import '../data/maps_server.dart';
 import '../data/phone_alarm.dart';
 import '../data/phone_trip_guide.dart';
+import '../data/place_sharing.dart';
 import '../data/places_api.dart';
 import '../data/routes_api.dart';
 import '../data/search_api.dart';
@@ -25,11 +26,22 @@ import 'look.dart';
 import 'map_screen.dart';
 import 'map_view.dart';
 
+/// How long a sign-out waits for the server to hear that the sharing ended.
+const _longestGoodbye = Duration(seconds: 5);
+
 const appTitle = 'Kevin Maps';
 
 /// What the sign-in has to know about this app. Kevin's server lists the address
 /// of this app's own server under the name in serviceName.
-const signInSettings = SignInSettings(appName: appTitle, serviceName: 'maps');
+///
+/// Sharing ends with each sign-out. It also ends before a sign-in, because the
+/// next person has to choose for themselves.
+SignInSettings makeSignInSettings([PlaceSharing? placeSharing]) => SignInSettings(
+  appName: appTitle,
+  serviceName: 'maps',
+  prepareFor: (_) async => placeSharing?.forget(),
+  deleteKept: () async => placeSharing?.stop().timeout(_longestGoodbye, onTimeout: () => null),
+);
 
 /// What the car's screen can use, or null while nobody is signed in.
 CarServices? carServices(KevinSession? session) {
@@ -50,12 +62,16 @@ class KevinApp extends StatelessWidget {
     super.key,
     required this.signIn,
     required this.trips,
+    this.placeSharing,
     this.buildMap = MapView.new,
     this.locationAccess = const DeviceLocationAccess(),
   });
 
   final KevinSignIn signIn;
   final Trips trips;
+
+  /// Null on the website.
+  final PlaceSharing? placeSharing;
 
   /// Tests give their own map and permission.
   final BuildMap buildMap;
@@ -82,6 +98,7 @@ class KevinApp extends StatelessWidget {
             recorder: phoneSentenceRecorder(),
             alarm: phoneAlarm(),
             links: phoneLinks(),
+            placeSharing: placeSharing,
           );
         },
         buildDemo: (context) => _buildFirstScreen(
@@ -107,6 +124,7 @@ class KevinApp extends StatelessWidget {
     SentenceRecorder? recorder,
     PhoneAlarm? alarm,
     AppLinks? links,
+    PlaceSharing? placeSharing,
   }) {
     return MapScreen(
       api: api,
@@ -120,6 +138,7 @@ class KevinApp extends StatelessWidget {
       recorder: recorder,
       alarm: alarm,
       links: links,
+      placeSharing: placeSharing,
       buildMap: buildMap,
       locationAccess: locationAccess,
       onSignOut: (context) => askToSignOut(context, signIn),

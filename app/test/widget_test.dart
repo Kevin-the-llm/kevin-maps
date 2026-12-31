@@ -11,7 +11,7 @@ import 'ui/fake_guide.dart';
 
 void main() {
   testWidgets('the app opens on sign-in, and the demo on the map', (tester) async {
-    final signIn = KevinSignIn.inMemory(signInSettings);
+    final signIn = KevinSignIn.inMemory(makeSignInSettings());
     addTearDown(signIn.dispose);
     await tester.pumpWidget(
       KevinApp(
@@ -53,7 +53,7 @@ void main() {
   });
 
   testWidgets('a trip and its screen go away with the login', (tester) async {
-    final signIn = KevinSignIn.inMemory(signInSettings);
+    final signIn = KevinSignIn.inMemory(makeSignInSettings());
     addTearDown(signIn.dispose);
     final trips = Trips();
     await tester.pumpWidget(

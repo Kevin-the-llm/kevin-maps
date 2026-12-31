@@ -14,7 +14,7 @@ List<GeoPoint> routeAhead(List<GeoPoint> route, GeoPoint position, double meters
   // From the end back, because only the way that is left is known.
   for (var index = route.length - 1; index >= 0; index--) {
     final point = route[index];
-    if (pointsAhead.isNotEmpty) metersFromEnd += _metersBetween(point, pointsAhead.last);
+    if (pointsAhead.isNotEmpty) metersFromEnd += metersBetween(point, pointsAhead.last);
     if (metersFromEnd >= metersLeft) break;
     pointsAhead.add(point);
   }
@@ -28,7 +28,7 @@ List<GeoPoint> _thinnedOut(List<GeoPoint> points) {
 }
 
 /// The distance in a straight line, good enough between the points of a road.
-double _metersBetween(GeoPoint start, GeoPoint end) {
+double metersBetween(GeoPoint start, GeoPoint end) {
   final north = end.latitude - start.latitude;
   final east = (end.longitude - start.longitude) * cos(start.latitude * pi / 180);
   return sqrt(north * north + east * east) * _metersPerDegree;
@@ -72,7 +72,7 @@ List<RouteStretch> routeStretches(List<GeoPoint> route, double stretchMeters) {
 List<double> _metersFromEnd(List<GeoPoint> route) {
   final distances = List.filled(route.length, 0.0);
   for (var index = route.length - 2; index >= 0; index--) {
-    distances[index] = distances[index + 1] + _metersBetween(route[index], route[index + 1]);
+    distances[index] = distances[index + 1] + metersBetween(route[index], route[index + 1]);
   }
   return distances;
 }

@@ -51,6 +51,8 @@ dependencies {
     implementation("com.stadiamaps.ferrostar:car-app:0.61.0")
     // The map library, as maplibre_gl brings it. TripMap.kt saves the map with it.
     compileOnly("org.maplibre.gl:android-sdk-opengl:13.7.1")
+    // Reports where the person is while they share it: see PlaceWorker.kt.
+    implementation("androidx.work:work-runtime:2.12.0")
     // For the test of the car's screen, which scripts/qa-phone.sh runs.
     androidTestImplementation("androidx.car.app:app-testing:1.7.0") {
         // It is for tests without a phone. On one, it takes over the permission rule and breaks it.

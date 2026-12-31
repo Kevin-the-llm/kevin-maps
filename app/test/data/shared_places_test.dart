@@ -3,16 +3,17 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:kevin_sign_in/kevin_sign_in.dart';
 import 'package:kevinmaps/data/models.dart';
 import 'package:kevinmaps/data/routes_api.dart';
-import 'package:kevinmaps/data/shared_trips.dart';
+import 'package:kevinmaps/data/shared_places.dart';
 import 'package:kevinmaps/data/sharing_api.dart';
 
 import 'trip_sharing_test.dart' show FakeSharingApi, sam;
 
 /// The trip home of Sam, who was seen 20 seconds ago.
-SharedTrip samsTripHome({GeoPoint position = const GeoPoint(41.5, -93)}) {
-  return SharedTrip(
+SharedPlace samsTripHome({GeoPoint position = const GeoPoint(41.5, -93)}) {
+  return SharedPlace(
     person: sam,
-    report: TripReport(
+    position: position,
+    trip: TripReport(
       position: position,
       destination: const TripEnd(name: 'Home', point: GeoPoint(41, -93)),
       timeLeft: const Duration(minutes: 12),
@@ -31,9 +32,9 @@ class CountingSharingApi extends FakeSharingApi {
   int looks = 0;
 
   @override
-  Future<List<SharedTrip>> findSharedTrips() {
+  Future<List<SharedPlace>> findSharedPlaces() {
     looks++;
-    return super.findSharedTrips();
+    return super.findSharedPlaces();
   }
 }
 
@@ -42,7 +43,7 @@ void main() {
     // As when another Kevin app starts this one without a screen.
     expect(tester.binding.lifecycleState, isNull);
     final api = CountingSharingApi();
-    final shared = SharedTrips(api)..open();
+    final shared = SharedPlaces(api)..open();
     await tester.pump(timeBetweenLooks * 3);
     expect(api.looks, 0);
 
@@ -65,17 +66,17 @@ void main() {
 
   testWidgets('without a connection the last positions stay', (tester) async {
     showApp(tester, AppLifecycleState.resumed);
-    final api = FakeSharingApi()..sharedTrips = [samsTripHome()];
-    final shared = SharedTrips(api)..open();
+    final api = FakeSharingApi()..sharedPlaces = [samsTripHome()];
+    final shared = SharedPlaces(api)..open();
     await tester.pump();
     api.problem = const NotHome();
     await tester.pump(timeBetweenLooks);
-    expect(shared.tripOf(sam), isNotNull);
+    expect(shared.placeOf(sam), isNotNull);
 
     api.problem = null;
-    api.sharedTrips = const [];
+    api.sharedPlaces = const [];
     await tester.pump(timeBetweenLooks);
-    expect(shared.tripOf(sam), isNull);
+    expect(shared.placeOf(sam), isNull);
     shared.dispose();
   });
 }

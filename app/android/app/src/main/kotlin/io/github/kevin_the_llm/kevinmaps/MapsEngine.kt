@@ -12,6 +12,7 @@ class MapsEngine private constructor(context: Context) {
     private val messenger = KevinEngine.get(context).dartExecutor.binaryMessenger
     val tripGuide = TripGuide(context)
     val carLine = CarLine(messenger)
+    val placeChannel = PlaceChannel(context, messenger)
 
     private val openScreens = mutableSetOf<Any>()
 

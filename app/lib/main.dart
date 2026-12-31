@@ -5,6 +5,10 @@ import 'package:kevin_sign_in/kevin_sign_in.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'data/car_desk.dart';
+import 'data/maps_server.dart';
+import 'data/place_reporter.dart';
+import 'data/place_sharing.dart';
+import 'data/sharing_api.dart';
 import 'data/trips.dart';
 import 'ui/app.dart';
 import 'ui/map_view.dart';
@@ -14,10 +18,24 @@ import 'ui/map_view.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   useOwnMapLibrary();
-  final signIn = await KevinSignIn.start(signInSettings);
+  late final KevinSignIn signIn;
+  final placeSharing = _makePlaceSharing(() => signIn.session);
+  signIn = await KevinSignIn.start(makeSignInSettings(placeSharing));
   final trips = Trips();
   if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
     unawaited(CarDesk(trips, () => carServices(signIn.session)).open());
   }
-  runApp(KevinApp(signIn: signIn, trips: trips));
+  // After the sign-in: a report can wait that needs the login.
+  unawaited(placeSharing?.open());
+  runApp(KevinApp(signIn: signIn, trips: trips, placeSharing: placeSharing));
+}
+
+/// Returns null on the website, which can't report while it is closed.
+PlaceSharing? _makePlaceSharing(KevinSession? Function() findSession) {
+  final phone = phonePlaceReporter();
+  if (phone == null) return null;
+  return PlaceSharing(phone, () {
+    final session = findSession();
+    return session == null ? null : HttpSharingApi(MapsServer(session));
+  });
 }
