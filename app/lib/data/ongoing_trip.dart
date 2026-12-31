@@ -85,6 +85,13 @@ class OngoingTrip extends ChangeNotifier {
 
   bool get isMuted => _isMuted;
 
+  /// What is left, with the traffic of now, which the update leaves out.
+  Duration get timeLeft {
+    final update = _update;
+    if (update == null) return Duration.zero;
+    return update.timeLeft + news.timeAdded(update.metersLeft);
+  }
+
   /// Why there is no new route after the person left the old one.
   String? get noNewRoute => _noNewRoute;
 

@@ -5,11 +5,14 @@ import 'package:material_ui/material_ui.dart';
 import '../data/models.dart';
 import '../data/ongoing_trip.dart';
 import '../data/routes_api.dart';
+import '../data/sharing_api.dart';
 import '../data/trip_guide.dart';
+import '../data/trip_sharing.dart';
 import '../data/trip_voice.dart';
 import 'along_route_panel.dart';
 import 'map_view.dart';
 import 'road_event_sign.dart';
+import 'share_trip_panel.dart';
 import 'trip_bar.dart';
 import 'trip_voice_bar.dart';
 import 'turn_banner.dart';
@@ -30,6 +33,7 @@ class TripScreen extends StatefulWidget {
     required this.trip,
     required this.onEnd,
     required this.serverAddress,
+    required this.sharingApi,
     this.voice,
     required this.buildMap,
   });
@@ -39,6 +43,7 @@ class TripScreen extends StatefulWidget {
   /// Ends the trip, which closes this screen.
   final VoidCallback onEnd;
   final String? serverAddress;
+  final SharingApi sharingApi;
 
   /// Null when the driver can't speak to the app.
   final TripVoice? voice;
@@ -59,6 +64,10 @@ class _TripScreenState extends State<TripScreen> {
   bool _followsPerson = true;
   bool _isSearchOpen = false;
   bool _isVoiceOpen = false;
+  bool _isSharingOpen = false;
+
+  /// Ends with this screen, which stays open as long as the trip.
+  late final _sharing = TripSharing(_trip, widget.sharingApi);
 
   /// What the driver said to look for. Null when they opened the search by hand.
   String? _spokenSearch;
@@ -71,6 +80,7 @@ class _TripScreenState extends State<TripScreen> {
     super.initState();
     _trip.addListener(_tripChanged);
     _trip.onMessage = _tell;
+    _sharing.addListener(_sharingChanged);
     // The trip can be on its way for a while, when the car started it.
     _followAgain();
   }
@@ -79,8 +89,11 @@ class _TripScreenState extends State<TripScreen> {
   void dispose() {
     _trip.removeListener(_tripChanged);
     _trip.onMessage = null;
+    _sharing.dispose();
     super.dispose();
   }
+
+  void _sharingChanged() => setState(() {});
 
   void _tell(String message) {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
@@ -231,6 +244,13 @@ class _TripScreenState extends State<TripScreen> {
         onClose: _closeSearch,
       );
     }
+    if (_isSharingOpen && update.phase == TripPhase.going) {
+      return ShareTripPanel(
+        sharing: _sharing,
+        destination: _trip.destination.name,
+        onClose: () => setState(() => _isSharingOpen = false),
+      );
+    }
     final voice = widget.voice;
     if (_isVoiceOpen && voice != null && update.phase == TripPhase.going) {
       return TripVoiceBar(
@@ -242,8 +262,10 @@ class _TripScreenState extends State<TripScreen> {
     }
     return TripBar(
       update: update,
-      timeLeft: update.timeLeft + _trip.news.timeAdded(update.metersLeft),
+      timeLeft: _trip.timeLeft,
       destination: _trip.destination.name,
+      sharedWith: _sharing.people,
+      onShare: () => setState(() => _isSharingOpen = true),
       onEnd: widget.onEnd,
     );
   }
@@ -290,7 +312,7 @@ class _TripScreenState extends State<TripScreen> {
   }
 
   Widget _buildButtons() {
-    final isPanelOpen = _isSearchOpen || _isVoiceOpen;
+    final isPanelOpen = _isSearchOpen || _isVoiceOpen || _isSharingOpen;
     final canAsk = _trip.update?.phase == TripPhase.going && !isPanelOpen;
     return Column(
       spacing: 12,

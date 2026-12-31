@@ -15,17 +15,21 @@ import '../data/places_api.dart';
 import '../data/routes_api.dart';
 import '../data/search_api.dart';
 import '../data/sentence_recorder.dart';
+import '../data/shared_trips.dart';
+import '../data/sharing_api.dart';
 import '../data/trip_guide.dart';
 import '../data/trip_voice.dart';
 import '../data/trips.dart';
 import 'ask_kevin_screen.dart';
 import 'directions_screen.dart';
+import 'follow_screen.dart';
 import 'kevin_mark.dart';
 import 'map_view.dart';
 import 'my_places_screen.dart';
 import 'place_card.dart';
 import 'save_place_dialog.dart';
 import 'search_screen.dart';
+import 'shared_trip_card.dart';
 import 'trip_gate.dart';
 import 'trip_screen.dart';
 
@@ -40,6 +44,7 @@ class MapScreen extends StatefulWidget {
     required this.routesApi,
     required this.placesApi,
     required this.kevinApi,
+    required this.sharingApi,
     required this.serverAddress,
     required this.onSignOut,
     required this.trips,
@@ -55,6 +60,7 @@ class MapScreen extends StatefulWidget {
   final RoutesApi routesApi;
   final PlacesApi placesApi;
   final KevinApi kevinApi;
+  final SharingApi sharingApi;
 
   /// Where the map comes from. Null in the demo.
   final String? serverAddress;
@@ -95,19 +101,51 @@ class _MapScreenState extends State<MapScreen> {
   late final _myPlaces = MyPlaces(widget.placesApi);
   late final Future<void> _placesLoaded;
 
+  late final _sharedTrips = SharedTrips(widget.sharingApi);
+
+  /// The others on the map. The same list until the next look.
+  List<PersonOnMap> _people = const [];
+
   @override
   void initState() {
     super.initState();
     _placesLoaded = _myPlaces.load();
     unawaited(_showMyLocationIfAllowed());
     widget.links?.listen(_openLink);
+    _sharedTrips.addListener(_sharedTripsChanged);
+    _sharedTrips.open();
   }
 
   @override
   void dispose() {
     widget.links?.stopListening();
     _myPlaces.dispose();
+    _sharedTrips.dispose();
     super.dispose();
+  }
+
+  void _sharedTripsChanged() {
+    final trips = _sharedTrips.trips;
+    setState(() {
+      if (trips.isEmpty && _people.isEmpty) return;
+      _people = [
+        for (final trip in trips) PersonOnMap(name: trip.person.name, point: trip.report.position),
+      ];
+    });
+  }
+
+  void _follow(Person person) {
+    Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) => FollowScreen(
+          sharedTrips: _sharedTrips,
+          person: person,
+          serverAddress: widget.serverAddress,
+          showsMyLocation: _showsMyLocation,
+          buildMap: widget.buildMap,
+        ),
+      ),
+    );
   }
 
   Future<void> _showMyLocationIfAllowed() async {
@@ -304,6 +342,7 @@ class _MapScreenState extends State<MapScreen> {
     return TripScreen(
       trip: trip,
       serverAddress: widget.serverAddress,
+      sharingApi: widget.sharingApi,
       voice: _makeTripVoice(),
       buildMap: widget.buildMap,
       onEnd: widget.trips.end,
@@ -315,6 +354,7 @@ class _MapScreenState extends State<MapScreen> {
       serverAddress: widget.serverAddress,
       pin: _place?.point,
       move: _move,
+      people: _people,
       showsMyLocation: _showsMyLocation,
       onCenterChanged: (center) => _center = center,
       onMyLocation: _myLocationChanged,
@@ -328,6 +368,7 @@ class _MapScreenState extends State<MapScreen> {
 
   Widget _buildScreen() {
     final place = _place;
+    final sharedTrips = _sharedTrips.trips;
     return Scaffold(
       body: Column(
         children: [
@@ -350,7 +391,9 @@ class _MapScreenState extends State<MapScreen> {
               onDirections: () => _openDirections(place),
               onSave: () => _savePlace(place),
               onClose: () => setState(() => _place = null),
-            ),
+            )
+          else if (sharedTrips.isNotEmpty)
+            SharedTripCard(trips: sharedTrips, onChosen: _follow),
         ],
       ),
     );

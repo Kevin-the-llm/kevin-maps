@@ -7,7 +7,7 @@ import 'package:kevinmaps/data/ongoing_trip.dart';
 import 'package:kevinmaps/data/routes_api.dart';
 import 'package:kevinmaps/data/trips.dart';
 
-import '../ui/trip_screen_test.dart' show FakeTripGuide;
+import '../ui/fake_guide.dart';
 
 const _here = GeoPoint(41.59, -93.61);
 const _there = GeoPoint(42.03, -93.63);

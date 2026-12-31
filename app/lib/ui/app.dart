@@ -18,6 +18,7 @@ import '../data/places_api.dart';
 import '../data/routes_api.dart';
 import '../data/search_api.dart';
 import '../data/sentence_recorder.dart';
+import '../data/sharing_api.dart';
 import '../data/trip_guide.dart';
 import '../data/trips.dart';
 import 'look.dart';
@@ -75,6 +76,7 @@ class KevinApp extends StatelessWidget {
             HttpRoutesApi(server),
             HttpPlacesApi(server),
             HttpKevinApi(server),
+            HttpSharingApi(server),
             session.serviceAddress,
             tripGuide: phoneTripGuide(session.serviceAddress),
             recorder: phoneSentenceRecorder(),
@@ -87,6 +89,7 @@ class KevinApp extends StatelessWidget {
           const DemoRoutesApi(),
           DemoPlacesApi(),
           const DemoKevinApi(),
+          const DemoSharingApi(),
           null,
         ),
       ),
@@ -98,6 +101,7 @@ class KevinApp extends StatelessWidget {
     RoutesApi routesApi,
     PlacesApi placesApi,
     KevinApi kevinApi,
+    SharingApi sharingApi,
     String? serverAddress, {
     TripGuide? tripGuide,
     SentenceRecorder? recorder,
@@ -109,6 +113,7 @@ class KevinApp extends StatelessWidget {
       routesApi: routesApi,
       placesApi: placesApi,
       kevinApi: kevinApi,
+      sharingApi: sharingApi,
       serverAddress: serverAddress,
       trips: trips,
       tripGuide: tripGuide,

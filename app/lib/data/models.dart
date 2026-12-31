@@ -16,6 +16,10 @@ Map<String, double> positionJson(GeoPoint point) => {
   'longitude': point.longitude,
 };
 
+/// Reads a point as the server writes it.
+GeoPoint readPosition(Map<String, Object?> json) =>
+    GeoPoint((json['latitude'] as num).toDouble(), (json['longitude'] as num).toDouble());
+
 /// Where the map opens until the app knows where the person is.
 const downtownDesMoines = GeoPoint(41.5868, -93.625);
 
@@ -44,7 +48,7 @@ class FoundPlace {
       state = json['state'] as String,
       phone = json['phone'] as String,
       website = json['website'] as String,
-      point = GeoPoint((json['latitude'] as num).toDouble(), (json['longitude'] as num).toDouble()),
+      point = readPosition(json),
       // A saved place has none: it depends on where the person is.
       distanceKm = (json['distance_km'] as num? ?? 0).toDouble(),
       isAddress = json['kind'] == 'address',
