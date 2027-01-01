@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.36.0](https://github.com/Kevin-the-llm/kevin-maps/compare/v0.35.0...v0.36.0) (2027-01-01)
+
+
+### Features
+
+* show where you parked, and the way back to the car ([#89](https://github.com/Kevin-the-llm/kevin-maps/issues/89)) ([9dc6962](https://github.com/Kevin-the-llm/kevin-maps/commit/9dc6962ac34bc66ec02e10ff21308840b61b54b7))
+
 ## [0.35.0](https://github.com/Kevin-the-llm/kevin-maps/compare/v0.34.0...v0.35.0) (2027-01-01)
 
 
