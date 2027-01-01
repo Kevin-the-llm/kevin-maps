@@ -21,13 +21,23 @@ const _maxSearchLength = 200;
 /// the person's own places. Closes with the
 /// [FoundPlace] that the person chose.
 class SearchScreen extends StatefulWidget {
-  const SearchScreen({super.key, required this.api, required this.myPlaces, required this.center});
+  const SearchScreen({
+    super.key,
+    required this.api,
+    required this.myPlaces,
+    required this.center,
+    this.onShowAll,
+  });
 
   final SearchApi api;
   final MyPlaces myPlaces;
 
   /// The middle of the map, which the search looks around.
   final GeoPoint center;
+
+  /// Told the search and its results when the person wants them all on the map.
+  /// Null where only one place can be chosen.
+  final void Function(String text, List<FoundPlace> results)? onShowAll;
 
   @override
   State<SearchScreen> createState() => _SearchScreenState();
@@ -100,6 +110,11 @@ class _SearchScreenState extends State<SearchScreen> {
       _problem = problem;
       _isSearching = false;
     });
+  }
+
+  void _showAll(List<FoundPlace> results) {
+    Navigator.of(context).pop();
+    widget.onShowAll!(_wantedText, results);
   }
 
   void _choose(FoundPlace place) => Navigator.of(context).pop(place);
@@ -208,20 +223,36 @@ class _SearchScreenState extends State<SearchScreen> {
       padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
       itemCount: results.length + 1,
       separatorBuilder: (_, index) => index == 0 ? const SizedBox.shrink() : const Divider(),
-      itemBuilder: (_, index) => index == 0 ? _buildHeading() : _buildRow(results[index - 1]),
+      itemBuilder: (_, index) =>
+          index == 0 ? _buildHeading(results) : _buildRow(results[index - 1]),
     );
   }
 
   Widget _buildRow(FoundPlace place) => PlaceRow(place: place, onTap: () => _chooseResult(place));
 
-  Widget _buildHeading() {
-    return Text(
+  Widget _buildHeading(List<FoundPlace> results) {
+    final words = Text(
       'Near the middle of the map',
       style: TextStyle(
         fontSize: 16,
         fontWeight: FontWeight.w800,
         color: Theme.of(context).colorScheme.onSurfaceVariant,
       ),
+    );
+    // While somebody types, the results are still those of the text before.
+    final canShowAll = widget.onShowAll != null && results.length > 1 && !_isSearching;
+    return Wrap(
+      alignment: WrapAlignment.spaceBetween,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        words,
+        if (canShowAll)
+          TextButton.icon(
+            onPressed: () => _showAll(results),
+            icon: const Icon(Icons.map_outlined),
+            label: const Text('Show on the map'),
+          ),
+      ],
     );
   }
 }

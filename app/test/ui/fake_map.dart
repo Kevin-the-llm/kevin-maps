@@ -22,6 +22,7 @@ class FakeMap extends StatelessWidget {
     required this.onMyLocation,
     this.onLabelTapped,
     this.onSpotHeld,
+    this.onChoiceTapped,
   });
 
   final String? serverAddress;
@@ -38,6 +39,7 @@ class FakeMap extends StatelessWidget {
   final ValueChanged<GeoPoint> onMyLocation;
   final ValueChanged<MapLabel>? onLabelTapped;
   final ValueChanged<GeoPoint>? onSpotHeld;
+  final ValueChanged<int>? onChoiceTapped;
 
   @override
   Widget build(BuildContext context) => Text('Pin at ${pin?.latitude}');

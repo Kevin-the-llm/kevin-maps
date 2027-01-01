@@ -40,6 +40,9 @@ import 'trip_screen.dart';
 const _placeZoom = 16.0;
 const _myLocationZoom = 15.0;
 
+/// How much of the map's top the search box covers.
+const _coveredTop = 90.0;
+
 /// The first screen: the map, the search box over it, and the chosen place.
 class MapScreen extends StatefulWidget {
   const MapScreen({
@@ -97,6 +100,14 @@ class MapScreen extends StatefulWidget {
 class _MapScreenState extends State<MapScreen> {
   GeoPoint _center = downtownDesMoines;
   FoundPlace? _place;
+
+  /// What the search found, when the person wants it all on the map.
+  List<FoundPlace> _results = const [];
+  String _searchedText = '';
+
+  /// Where the results are. The same list until they change, because the map
+  /// draws a new list again.
+  List<GeoPoint> _resultPoints = const [];
   MapMove? _move;
   bool _showsMyLocation = false;
 
@@ -206,13 +217,48 @@ class _MapScreenState extends State<MapScreen> {
   Future<void> _openSearch() async {
     final place = await Navigator.of(context).push<FoundPlace>(
       MaterialPageRoute(
-        builder: (_) => SearchScreen(api: widget.api, myPlaces: _myPlaces, center: _center),
+        builder: (_) => SearchScreen(
+          api: widget.api,
+          myPlaces: _myPlaces,
+          center: _center,
+          onShowAll: _showResults,
+        ),
       ),
     );
     if (place != null && mounted) _showPlace(place);
   }
 
+  void _showResults(String text, List<FoundPlace> results) {
+    setState(() {
+      _place = null;
+      _searchedText = text;
+      _results = results;
+      _resultPoints = [for (final result in results) result.point];
+      _move = MoveToFit(_resultPoints, coveredTop: _coveredTop);
+      _waitsForMyLocation = false;
+    });
+  }
+
+  void _clearResults() {
+    setState(() {
+      _results = const [];
+      _resultPoints = const [];
+    });
+  }
+
+  /// Opens one of the results, which all stay on the map.
+  void _openResult(int index) {
+    final result = _results[index];
+    unawaited(_myPlaces.addRecent(result));
+    setState(() {
+      _place = result;
+      _move = MoveToPoint(result.point, null);
+      _waitsForMyLocation = false;
+    });
+  }
+
   void _showPlace(FoundPlace place) {
+    _clearResults();
     setState(() {
       _place = place;
       _move = MoveToPoint(place.point, _placeZoom);
@@ -406,12 +452,14 @@ class _MapScreenState extends State<MapScreen> {
       serverAddress: widget.serverAddress,
       pin: _place?.point,
       move: _move,
+      choices: _resultPoints,
       people: _people,
       showsMyLocation: _showsMyLocation,
       onCenterChanged: (center) => _center = center,
       onMyLocation: _myLocationChanged,
       onLabelTapped: (label) => _showSpot(label.point, label.name),
       onSpotHeld: (point) => _showSpot(point, ''),
+      onChoiceTapped: _openResult,
     );
   }
 
@@ -447,6 +495,8 @@ class _MapScreenState extends State<MapScreen> {
               onSave: () => _savePlace(place),
               onClose: () => setState(() => _place = null),
             )
+          else if (_results.isNotEmpty)
+            _ResultsBar(text: _searchedText, count: _results.length, onClose: _clearResults)
           else if (isSomebodyComing)
             SharedTripCard(places: sharedPlaces, onChosen: _follow),
         ],
@@ -521,6 +571,40 @@ class _MapScreenState extends State<MapScreen> {
         PopupMenuItem(onTap: _openPeople, child: const Text('People')),
         PopupMenuItem(onTap: () => widget.onSignOut(context), child: const Text('Sign out')),
       ],
+    );
+  }
+}
+
+/// Says what the numbers on the map are, and takes them away again.
+class _ResultsBar extends StatelessWidget {
+  const _ResultsBar({required this.text, required this.count, required this.onClose});
+
+  final String text;
+  final int count;
+  final VoidCallback onClose;
+
+  @override
+  Widget build(BuildContext context) {
+    return SafeArea(
+      top: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 8, 8, 8),
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(
+                '$count places for "$text". Tap a number to see it.',
+                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+              ),
+            ),
+            IconButton(
+              tooltip: 'Clear the results',
+              onPressed: onClose,
+              icon: const Icon(Icons.close),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
