@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.33.0](https://github.com/Kevin-the-llm/kevin-maps/compare/v0.32.0...v0.33.0) (2027-01-01)
+
+
+### Features
+
+* avoid tolls and highways ([#82](https://github.com/Kevin-the-llm/kevin-maps/issues/82)) ([1ff5dbf](https://github.com/Kevin-the-llm/kevin-maps/commit/1ff5dbfada3ab53c06da6d8fa66ce9b244cc780b))
+* show all results of a search on the map ([#80](https://github.com/Kevin-the-llm/kevin-maps/issues/80)) ([cf9c1ba](https://github.com/Kevin-the-llm/kevin-maps/commit/cf9c1ba7545d47aa5ab8df994f468462e50ef032))
+
+
+### Bug Fixes
+
+* keep a click on a button from also dropping a pin on the website ([#83](https://github.com/Kevin-the-llm/kevin-maps/issues/83)) ([a45c33c](https://github.com/Kevin-the-llm/kevin-maps/commit/a45c33c7bbcbd734eda2ae57997f6e36cbfea906))
+
 ## [0.32.0](https://github.com/Kevin-the-llm/kevin-maps/compare/v0.31.1...v0.32.0) (2027-01-01)
 
 
