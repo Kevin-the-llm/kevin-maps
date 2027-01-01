@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.32.0](https://github.com/Kevin-the-llm/kevin-maps/compare/v0.31.1...v0.32.0) (2027-01-01)
+
+
+### Features
+
+* tap a place on the map, or hold any spot for its address ([#79](https://github.com/Kevin-the-llm/kevin-maps/issues/79)) ([cfb431c](https://github.com/Kevin-the-llm/kevin-maps/commit/cfb431cc2ae90e18b581271b44bce5c3abad8bac))
+
 ## [0.31.1](https://github.com/Kevin-the-llm/kevin-maps/compare/v0.31.0...v0.31.1) (2026-12-31)
 
 
