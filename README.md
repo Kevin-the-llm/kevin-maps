@@ -8,7 +8,7 @@ server works out every search and every route, so no company learns where you go
 can search for places and addresses around the middle of the map, and see one of them on
 it, with buttons to call it, open its website or share it. A tap on a name on the map shows
 that place, and holding a finger on any spot shows its address. On the website, a click does
-both. Directions show up to three
+both. All results of a search can show on the map, with a number each. Directions show up to three
 ways to get there by car, on foot or by bike. Traffic jams show only on Iowa's freeways
 and a few other highways, where the state has sensors. In Iowa and Minnesota they go
 around closed roads. They also show crashes, roadwork, snow and ice on the way, as far as

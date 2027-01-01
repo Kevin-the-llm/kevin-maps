@@ -140,6 +140,7 @@ typedef BuildMap = Widget Function({
   required ValueChanged<GeoPoint> onMyLocation,
   ValueChanged<MapLabel>? onLabelTapped,
   ValueChanged<GeoPoint>? onSpotHeld,
+  ValueChanged<int>? onChoiceTapped,
 });
 
 /// The map itself, with a pin and the routes of a trip.
@@ -160,6 +161,7 @@ class MapView extends StatefulWidget {
     required this.onMyLocation,
     this.onLabelTapped,
     this.onSpotHeld,
+    this.onChoiceTapped,
   });
 
   /// Where the tiles come from. Null in the demo.
@@ -172,7 +174,7 @@ class MapView extends StatefulWidget {
   final List<TripRoute> routes;
   final int chosenRoute;
 
-  /// Places to choose from, marked 1, 2, 3.
+  /// Places to choose from, marked 1, 2, 3. The one at [pin] is darker.
   final List<GeoPoint> choices;
 
   /// Marked with the first letter of their name.
@@ -203,6 +205,9 @@ class MapView extends StatefulWidget {
   /// Told where a finger stays on the map. On the website, which knows no such
   /// gesture, a click beside the names does the same.
   final ValueChanged<GeoPoint>? onSpotHeld;
+
+  /// Told which of the [choices] the person taps.
+  final ValueChanged<int>? onChoiceTapped;
 
   @override
   State<MapView> createState() => _MapViewState();
@@ -264,6 +269,7 @@ class _MapViewState extends State<MapView> {
 
   void _mapCreated(MapLibreMapController controller) {
     _controller = controller;
+    controller.onFeatureTapped.add((_, _, _, _, annotation) => _annotationTapped(annotation));
     // The move can come before the map is there to make it.
     unawaited(_whileOpen(_followMove));
   }
@@ -390,7 +396,7 @@ class _MapViewState extends State<MapView> {
       for (final event in events)
         if (event.kind != RoadEventKind.winter) _eventCircle(event, colors),
       if (pin != null) _circle(pin, 10, colors),
-      for (final choice in choices) _circle(choice, 16, colors),
+      for (final choice in choices) _choiceCircle(choice, pin, colors),
       for (final person in people) _personCircle(person, colors),
     ]);
     await controller.addSymbols([
@@ -400,11 +406,16 @@ class _MapViewState extends State<MapView> {
     ]);
   }
 
-  CircleOptions _circle(GeoPoint point, double radius, ColorScheme colors) {
+  CircleOptions _choiceCircle(GeoPoint choice, GeoPoint? pin, ColorScheme colors) {
+    final isChosen = pin != null && choice.isSameAs(pin);
+    return _circle(choice, 16, colors, color: isChosen ? colors.onSurface : colors.primary);
+  }
+
+  CircleOptions _circle(GeoPoint point, double radius, ColorScheme colors, {Color? color}) {
     return CircleOptions(
       geometry: _latLng(point),
       circleRadius: radius,
-      circleColor: _hexColor(colors.primary),
+      circleColor: _hexColor(color ?? colors.primary),
       circleStrokeColor: _hexColor(colors.onPrimary),
       circleStrokeWidth: 3,
     );
@@ -464,6 +475,25 @@ class _MapViewState extends State<MapView> {
     }
   }
 
+  /// A choice is a circle with a number on it, and a finger can hit either.
+  void _annotationTapped(Annotation? annotation) {
+    final LatLng? position;
+    switch (annotation) {
+      case Circle():
+        position = annotation.options.geometry;
+      case Symbol():
+        position = annotation.options.geometry;
+      default:
+        return;
+    }
+    for (final (index, choice) in widget.choices.indexed) {
+      if (_latLng(choice) == position) {
+        widget.onChoiceTapped?.call(index);
+        return;
+      }
+    }
+  }
+
   void _held(LatLng position) =>
       widget.onSpotHeld?.call(GeoPoint(position.latitude, position.longitude));
 
@@ -513,7 +543,9 @@ class _MapViewState extends State<MapView> {
           ? const ManualLocationSource()
           : const PlatformLocationSource(),
       // The arrow, in place of a dot.
-      myLocationRenderMode: widget.isOnTrip ? MyLocationRenderMode.gps : MyLocationRenderMode.normal,
+      myLocationRenderMode: widget.isOnTrip
+          ? MyLocationRenderMode.gps
+          : MyLocationRenderMode.normal,
       myLocationStyle: MyLocationStyle(
         fillColor: colors.primary,
         accuracyColor: colors.primary,

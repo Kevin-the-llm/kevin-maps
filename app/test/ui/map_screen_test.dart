@@ -138,6 +138,36 @@ void main() {
     expect((_map(tester).move! as MoveToPoint).zoom, isNull);
   });
 
+  testWidgets('all results show on the map, and a tap on one opens it', (tester) async {
+    await _openMap(tester, FakeLocationAccess());
+    await _searchFor(tester, 'coffee');
+    await tester.tap(find.text('Show on the map'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('2 places for "coffee"'), findsOneWidget);
+    expect(_map(tester).choices, hasLength(2));
+    expect(_map(tester).move, isA<MoveToFit>());
+
+    _map(tester).onChoiceTapped!(1);
+    await tester.pumpAndSettle();
+    expect(find.text('Prairie Roasters'), findsOneWidget);
+    await tester.tap(find.byTooltip('Close'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Clear the results'));
+    await tester.pumpAndSettle();
+    expect(_map(tester).choices, isEmpty);
+  });
+
+  testWidgets('a single chosen place takes the other results off the map', (tester) async {
+    await _openMap(tester, FakeLocationAccess());
+    await _searchFor(tester, 'coffee');
+    await tester.tap(find.text('Show on the map'));
+    await tester.pumpAndSettle();
+    await _searchFor(tester, 'bakery');
+    await tester.tap(find.text('The Corner Bakery House'));
+    await tester.pumpAndSettle();
+    expect(_map(tester).choices, isEmpty);
+  });
+
   testWidgets('a held spot gets a pin at once, and then its address', (tester) async {
     final api = OneHouseSearchApi();
     await _openMap(tester, FakeLocationAccess(), api: api);
