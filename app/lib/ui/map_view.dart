@@ -474,14 +474,16 @@ class _MapViewState extends State<MapView> {
   /// Whether a button or a menu lies over [spot]. On the website, the map hears
   /// the clicks on those too, but Flutter knows that they were not for the map.
   bool _isCovered(Point<double> spot) {
-    final press = _lastPress;
     if (!kIsWeb) return false;
+    final press = _lastPress;
+    // A press is for one click. Kept, it would let a later click on a menu through.
+    _lastPress = null;
     return press == null || (press - Offset(spot.x, spot.y)).distance > _clickReach;
   }
 
   Future<void> _tapped(Point<double> spot, LatLng position) async {
     final onLabelTapped = widget.onLabelTapped;
-    if (onLabelTapped == null || !_isStyleReady || _isCovered(spot)) return;
+    if (_isCovered(spot) || onLabelTapped == null || !_isStyleReady) return;
     final label = await _labelNear(spot);
     if (!mounted) return;
     if (label != null) {
