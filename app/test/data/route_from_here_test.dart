@@ -25,6 +25,7 @@ void main() {
     expect(rest.stops.single.isSameAs(route.stops.single), isTrue);
     expect(rest.distanceKm, closeTo(0.057, 0.002));
     expect(rest.duration, lessThan(const Duration(seconds: 20)));
+    expect(rest.speedLimitAt(50), 25);
   });
 
   test('a person at the start gets the whole route', () {

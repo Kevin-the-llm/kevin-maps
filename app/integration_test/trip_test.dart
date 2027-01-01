@@ -65,6 +65,7 @@ void main() {
     expect(update.position!.longitude, closeTo(startLongitude, 0.001));
     expect(update.metersLeft, closeTo(route.distanceKm * 1000, 50));
     expect(update.turn, isNotNull);
+    expect(route.speedLimitAt(update.metersLeft), 25);
     // No map is open here, so only the saving asks for tiles.
     await detailedTile.future.timeout(_timeout);
     await _waitUntil(_hasSavedTiles);

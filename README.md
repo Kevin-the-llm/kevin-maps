@@ -18,7 +18,8 @@ and a few other highways, where the state has sensors. In Iowa and Minnesota the
 around closed roads. They also show crashes, roadwork, snow and ice on the way, as far as
 the states tell. During a trip, the app looks again every five minutes. On Android, a trip
 from where you are can guide you: it shows and says each turn, and finds a new route when
-you leave the old one. Without a connection it follows the route on your phone. It finds
+you leave the old one. In a car it also shows your speed, and the speed limit where
+the map knows it. Without a connection it follows the route on your phone. It finds
 no new one, but goes on with another way from the directions when you turn onto it. The
 map along these ways is on your phone too, until the trip ends, and so are the gas
 stations, restaurants and restrooms near the first one. On the way you can search for gas,

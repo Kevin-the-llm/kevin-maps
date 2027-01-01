@@ -46,7 +46,8 @@ class ValhallaRoutesTest(unittest.TestCase):
             self.question = json.loads(valhalla.request.data)
 
     def test_asks_for_other_ways_and_spoken_words(self):
-        self.assertEqual(self.find('{"routes": [{"distance": 5}]}'), [{"distance": 5}])
+        routes = self.find('{"routes": [{"distance": 5}]}')
+        self.assertEqual(routes, [{"distance": 5, "speed_limits": []}])
         self.assertEqual(self.url, VALHALLA_URL + "/route")
         self.assertEqual(self.question["locations"][0], {"lat": 41.59, "lon": -93.61})
         self.assertEqual(self.question["costing"], "auto")
@@ -63,6 +64,23 @@ class ValhallaRoutesTest(unittest.TestCase):
         question = route_question((HOME, AMES), "drive", unwanted_roads=["tolls", "highways"])
         self.assertEqual(question["costing_options"], {"auto": {"use_tolls": 0, "use_highways": 0}})
         self.assertNotIn("costing_options", route_question((HOME, AMES), "drive"))
+
+    def test_says_where_the_speed_limit_changes(self):
+        in_town = {"maxspeed": [{"speed": 40, "unit": "km/h"}, {"speed": 40, "unit": "km/h"}, {"unknown": True}],
+                   "distance": [100.4, 50, 30]}
+        on_the_freeway = {"maxspeed": [{"unknown": True}, {"speed": 113, "unit": "km/h"}], "distance": [20, 900]}
+        legs = [{"distance": 180, "annotation": in_town}, {"distance": 920, "annotation": on_the_freeway}]
+        [route] = self.find(json.dumps({"routes": [{"legs": legs}]}))
+        self.assertEqual(route["speed_limits"], [
+            {"meters_from_end": 1100, "mph": 25}, {"meters_from_end": 950, "mph": None},
+            {"meters_from_end": 900, "mph": 70}])
+        # The phone would only carry them around.
+        self.assertEqual(route["legs"], [{"distance": 180}, {"distance": 920}])
+        self.assertIn("filters", self.question)
+
+    def test_a_walk_has_no_speed_limit(self):
+        self.assertEqual(self.find('{"routes": [{"legs": []}]}', mode="walk"), [{"legs": []}])
+        self.assertNotIn("filters", self.question)
 
     def test_no_road_is_not_trouble(self):
         with self.assertRaises(NoRoute):

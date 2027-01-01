@@ -30,12 +30,13 @@ TripRoute? routeFromHere(TripRoute route, GeoPoint position, double? heading) {
     }
   }
   if (nearestStep == null) return null;
-  return _routeOf(steps.sublist(nearestStep), legs.single as Map<String, Object?>);
+  final leg = legs.single as Map<String, Object?>;
+  return _routeOf(steps.sublist(nearestStep), leg, route.json['speed_limits']);
 }
 
 /// Makes a route of the last [steps] of [leg]. The road news say how far from
 /// the start they are, so they stay behind.
-TripRoute _routeOf(List<Map<String, Object?>> steps, Map<String, Object?> leg) {
+TripRoute _routeOf(List<Map<String, Object?>> steps, Map<String, Object?> leg, Object? limits) {
   final points = <GeoPoint>[];
   num duration = 0;
   num distance = 0;
@@ -48,6 +49,8 @@ TripRoute _routeOf(List<Map<String, Object?>> steps, Map<String, Object?> leg) {
     'duration': duration,
     'distance': distance,
     'geometry': encodePolyline(points),
+    // They say how far from the end they are, so they still fit.
+    'speed_limits': limits,
     'legs': [
       {...leg, 'duration': duration, 'distance': distance, 'steps': steps},
     ],

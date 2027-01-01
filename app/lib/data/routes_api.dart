@@ -93,6 +93,18 @@ class TripRoute {
     ];
   }
 
+  /// The speed limit this far before the end, in miles per hour. Null where
+  /// nobody knows it, and in a route for a walk.
+  int? speedLimitAt(double metersFromEnd) {
+    final changes = (json['speed_limits'] as List<Object?>? ?? const []);
+    int? limit;
+    for (final change in changes.cast<Map<String, Object?>>()) {
+      if ((change['meters_from_end'] as num) < metersFromEnd) break;
+      limit = change['mph'] as int?;
+    }
+    return limit;
+  }
+
   /// Says how far before the end each of the [stops] on this route comes. They
   /// have to be in the order of the trip.
   List<AddedStop> placeStops(List<AddedStop> stops) {
