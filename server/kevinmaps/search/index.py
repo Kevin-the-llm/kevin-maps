@@ -207,8 +207,10 @@ def add_towns(connection, towns):
 
 
 def finish_search_file(connection):
-    """Adds the spelling list and makes the file compact."""
+    """Adds the spelling list and the index of spots, and makes the file compact."""
     connection.executescript(SPELLING)
+    # With the longitude in it, a strip around the region is read from the index alone.
+    connection.execute("CREATE INDEX addresses_by_place ON addresses (latitude, longitude)")
     connection.execute("INSERT INTO place_words (place_words) VALUES ('optimize')")
     connection.execute("INSERT INTO address_words (address_words) VALUES ('optimize')")
     connection.execute("INSERT INTO town_words (town_words) VALUES ('optimize')")

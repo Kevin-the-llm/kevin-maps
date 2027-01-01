@@ -16,6 +16,10 @@ class HttpSearchApi implements SearchApi {
   }
 
   @override
+  Future<FoundPlace?> placeAt(GeoPoint point, String name) =>
+      server.ask('/v1/places/at', {'name': name, ...positionJson(point)}, _readPlace);
+
+  @override
   Future<List<PlaceAhead>> searchAlong(String text, List<GeoPoint> route, TravelMode mode) {
     final body = {
       'text': text,
@@ -23,6 +27,11 @@ class HttpSearchApi implements SearchApi {
       'route': [for (final point in route) positionJson(point)],
     };
     return server.ask('/v1/search/along', body, _readPlacesAhead);
+  }
+
+  FoundPlace? _readPlace(Map<String, Object?> answer) {
+    final place = answer['place'] as Map<String, Object?>?;
+    return place == null ? null : FoundPlace.fromJson(place);
   }
 
   List<PlaceAhead> _readPlacesAhead(Map<String, Object?> answer) {

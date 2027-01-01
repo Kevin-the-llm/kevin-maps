@@ -223,6 +223,16 @@ class ApiTest(unittest.TestCase):
         status, body = self.ask("POST", "/v1/search", pasted)
         self.assertEqual((status, [found["name"] for found in body["results"]]), (200, ["Secret Bakery"]))
 
+    def test_tells_what_is_at_a_spot(self):
+        self.build_search()
+        spot = {"name": "Secret Bakery", "latitude": 42.0301, "longitude": -93.63}
+        status, body = self.ask("POST", "/v1/places/at", spot)
+        self.assertEqual((status, body["place"]["address"]), (200, "1 Main St"))
+        self.assertNotIn("42.03", self.wait_for_log("/v1/places/at"))
+        self.assertEqual(self.ask("POST", "/v1/places/at", {**spot, "name": ""}), (200, {"place": None}))
+        self.assertEqual(self.ask("POST", "/v1/places/at", {**spot, "name": None})[0], 400)
+        self.assertEqual(self.ask("POST", "/v1/places/at", spot, token=None)[0], 401)
+
     def test_search_needs_a_known_login(self):
         self.build_search()
         self.assertEqual(self.ask("POST", "/v1/search", SEARCH, token=None)[0], 401)

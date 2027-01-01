@@ -60,6 +60,14 @@ class DemoSearchApi implements SearchApi {
   }
 
   @override
+  Future<FoundPlace?> placeAt(GeoPoint point, String name) async {
+    for (final place in _places) {
+      if (place.name == name) return place;
+    }
+    return null;
+  }
+
+  @override
   Future<List<PlaceAhead>> searchAlong(String text, List<GeoPoint> route, TravelMode mode) async {
     final places = await search(text, route.first);
     return [

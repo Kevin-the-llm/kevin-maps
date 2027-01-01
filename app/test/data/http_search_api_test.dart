@@ -49,6 +49,14 @@ void main() {
     expect(places.single.addedTime, const Duration(seconds: 90));
   });
 
+  test('asks what is at a spot, and can hear that nothing is', () async {
+    final http = FakeHttp(200, '{"place": null}');
+    final place = await _apiWith(http).placeAt(downtownDesMoines, 'Library');
+    expect(http.url.path, '/v1/places/at');
+    expect(jsonDecode(http.body), {'name': 'Library', 'latitude': 41.5868, 'longitude': -93.625});
+    expect(place, isNull);
+  });
+
   test("a refusal has the server's words", () async {
     final http = FakeHttp(503, '{"error": "The map isn\'t ready yet."}');
     final refusal = isA<ServerRefused>().having(

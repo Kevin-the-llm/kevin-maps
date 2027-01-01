@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:kevin_sign_in/kevin_sign_in.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../data/app_links.dart';
@@ -7,6 +8,7 @@ import '../data/ask_kevin.dart';
 import '../data/kevin_api.dart';
 import '../data/location_access.dart';
 import '../data/map_link.dart';
+import '../data/maps_server.dart';
 import '../data/models.dart';
 import '../data/my_places.dart';
 import '../data/ongoing_trip.dart';
@@ -219,6 +221,35 @@ class _MapScreenState extends State<MapScreen> {
     });
   }
 
+  /// Shows a spot that the person touched, and then what the server knows of it.
+  /// The [name] is what the map has written there, or empty.
+  Future<void> _showSpot(GeoPoint point, String name) async {
+    final spot = _placeAt(point, name.isEmpty ? 'Dropped pin' : name);
+    setState(() {
+      _place = spot;
+      _move = MoveToPoint(point, null);
+      _waitsForMyLocation = false;
+    });
+    final found = await _askWhatIsAt(point, name);
+    // The person can have chosen another place in the meantime.
+    if (found == null || !mounted || _place != spot) return;
+    setState(() => _place = found.isAddress ? found.seenAt(point, name) : found);
+  }
+
+  /// Returns null when the server knows nothing there, or can't be asked. The
+  /// pin is of use without an answer too.
+  Future<FoundPlace?> _askWhatIsAt(GeoPoint point, String name) async {
+    try {
+      return await widget.api.placeAt(point, name);
+    } on SignInAgain {
+      return null;
+    } on ServerRefused {
+      return null;
+    } on NotHome {
+      return null;
+    }
+  }
+
   /// Shows what another app wants to go to. The person still has to tap it.
   Future<void> _openLink(String text) async {
     // A link can say "home", and it can be what started the app.
@@ -233,7 +264,7 @@ class _MapScreenState extends State<MapScreen> {
     if (point == null) {
       await _askKevin(link: link);
     } else {
-      _showPlace(_placeAt(point, link.words));
+      _showPlace(_placeAt(point, link.words.isEmpty ? 'The place from the link' : link.words));
     }
   }
 
@@ -253,7 +284,7 @@ class _MapScreenState extends State<MapScreen> {
 
   FoundPlace _placeAt(GeoPoint point, String name) {
     return FoundPlace(
-      name: name.isEmpty ? 'The place from the link' : name,
+      name: name,
       categoryName: '',
       address: '',
       city: '',
@@ -379,6 +410,8 @@ class _MapScreenState extends State<MapScreen> {
       showsMyLocation: _showsMyLocation,
       onCenterChanged: (center) => _center = center,
       onMyLocation: _myLocationChanged,
+      onLabelTapped: (label) => _showSpot(label.point, label.name),
+      onSpotHeld: (point) => _showSpot(point, ''),
     );
   }
 
