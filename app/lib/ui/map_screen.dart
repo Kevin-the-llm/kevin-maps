@@ -416,6 +416,7 @@ class _MapScreenState extends State<MapScreen> {
           showsMyLocation: _showsMyLocation,
           startTrip: widget.tripGuide == null ? null : _startTrip,
           unwantedRoads: widget.unwantedRoads,
+          alarm: widget.alarm,
           buildMap: widget.buildMap,
         ),
       ),

@@ -10,7 +10,9 @@ it, with buttons to call it, open its website or share it. A tap on a name on th
 that place, and holding a finger on any spot shows its address. On the website, a click does
 both. All results of a search can show on the map, with a number each. Directions show up to three
 ways to get there by car, on foot or by bike. You can add up to eight stops in any
-order, avoid tolls and highways, and see a list of all turns, also during a trip. Traffic jams show only on Iowa's freeways
+order, avoid tolls and highways, and see a list of all turns, also during a trip. For a time to
+leave or to arrive, the app says when to go, and can set an alarm for it. It counts no
+traffic for later. Traffic jams show only on Iowa's freeways
 and a few other highways, where the state has sensors. In Iowa and Minnesota they go
 around closed roads. They also show crashes, roadwork, snow and ice on the way, as far as
 the states tell. During a trip, the app looks again every five minutes. On Android, a trip
