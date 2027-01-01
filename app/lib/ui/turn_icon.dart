@@ -17,6 +17,11 @@ IconData turnIcon(Turn turn) {
     case 'MERGE':
       return Icons.merge;
   }
+  return directionIcon(direction);
+}
+
+/// The arrow for one of Ferrostar's directions.
+IconData directionIcon(String direction) {
   return switch (direction) {
     'LEFT' => Icons.turn_left,
     'RIGHT' => Icons.turn_right,
@@ -24,7 +29,7 @@ IconData turnIcon(Turn turn) {
     'SLIGHT_RIGHT' => Icons.turn_slight_right,
     'SHARP_LEFT' => Icons.turn_sharp_left,
     'SHARP_RIGHT' => Icons.turn_sharp_right,
-    'U_TURN' => Icons.u_turn_left,
+    'U_TURN' || 'UTURN' => Icons.u_turn_left,
     _ => Icons.straight,
   };
 }

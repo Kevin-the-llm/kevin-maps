@@ -40,6 +40,7 @@ class TurnBanner extends StatelessWidget {
                     const Text('Starting the trip', style: TextStyle(fontSize: 24))
                   else
                     _buildTurn(turn),
+                  if (update.lanes.isNotEmpty) _buildLanes(update.lanes, colors.onPrimary),
                   if (turnAfter != null) _buildTurnAfter(turnAfter),
                 ],
               ),
@@ -69,6 +70,22 @@ class TurnBanner extends StatelessWidget {
             ],
           ),
         ),
+      ],
+    );
+  }
+
+  /// The lanes to take are bright, and the others pale.
+  Widget _buildLanes(List<Lane> lanes, Color color) {
+    return Wrap(
+      spacing: 10,
+      children: [
+        for (final lane in lanes)
+          Icon(
+            directionIcon(lane.direction ?? ''),
+            size: 32,
+            color: lane.leadsToTurn ? color : color.withValues(alpha: 0.35),
+            semanticLabel: lane.leadsToTurn ? 'Lane to take' : 'Other lane',
+          ),
       ],
     );
   }

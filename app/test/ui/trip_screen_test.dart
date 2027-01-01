@@ -118,6 +118,7 @@ TripUpdate _going({
   GeoPoint position = _here,
   double? heading = 90,
   double? metersPerSecond,
+  List<Lane> lanes = const [],
 }) {
   return TripUpdate(
     phase: TripPhase.going,
@@ -128,6 +129,7 @@ TripUpdate _going({
     stopsLeft: stopsLeft,
     metersToTurn: 80,
     metersLeft: metersLeft,
+    lanes: lanes,
     timeLeft: const Duration(minutes: 17),
     turn: const Turn(text: 'East 6th Street', type: 'TURN', direction: 'LEFT'),
     turnAfter: const Turn(text: 'Grand Avenue', type: 'TURN', direction: 'RIGHT'),
@@ -257,6 +259,21 @@ void main() {
     expect(find.text('55'), findsNothing);
   });
 
+  testWidgets('shows which lanes to take', (tester) async {
+    final guide = FakeTripGuide();
+    await _openTrip(tester, guide);
+    await _send(tester, guide, _going());
+    expect(find.bySemanticsLabel('Lane to take'), findsNothing);
+    const lanes = [
+      Lane(leadsToTurn: false, direction: 'STRAIGHT'),
+      Lane(leadsToTurn: true, direction: 'SLIGHT_RIGHT'),
+      Lane(leadsToTurn: true, direction: 'SLIGHT_RIGHT'),
+    ];
+    await _send(tester, guide, _going(lanes: lanes));
+    expect(find.byIcon(Icons.turn_slight_right), findsNWidgets(2));
+    expect(find.byIcon(Icons.straight), findsOneWidget);
+  });
+
   testWidgets('warns only when they go clearly too fast', (tester) async {
     Future<Color?> showSpeed(double metersPerSecond) async {
       await tester.pumpWidget(
@@ -286,11 +303,17 @@ void main() {
       'secondsLeft': 1020.4,
       'stopsLeft': 1,
       'turn': {'text': 'East 6th Street', 'type': 'TURN', 'direction': 'LEFT'},
+      'lanes': [
+        {'leadsToTurn': false, 'direction': 'straight'},
+        {'leadsToTurn': true, 'direction': 'slight right'},
+      ],
       'turnAfter': null,
     });
     expect(update.timeLeft, const Duration(minutes: 17));
     expect(update.heading, isNull);
     expect(update.metersPerSecond, 15.5);
+    expect([for (final lane in update.lanes) lane.leadsToTurn], [false, true]);
+    expect(update.lanes.last.direction, 'SLIGHT_RIGHT');
     expect(update.turn?.direction, 'LEFT');
     expect(update.turnAfter, isNull);
     expect(TripUpdate.fromMap({'phase': 'stopped'}).position, isNull);

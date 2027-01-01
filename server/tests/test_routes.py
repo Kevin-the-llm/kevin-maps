@@ -78,6 +78,17 @@ class ValhallaRoutesTest(unittest.TestCase):
         self.assertEqual(route["legs"], [{"distance": 180}, {"distance": 920}])
         self.assertIn("filters", self.question)
 
+    def test_shows_the_lanes_half_a_mile_ahead(self):
+        plain_sign = {"distanceAlongGeometry": 5000}
+        sign = {"distanceAlongGeometry": 400, "sub": {"components": []}}
+        steps = [{"distance": 5000, "bannerInstructions": [plain_sign, sign]},
+                 {"distance": 300, "bannerInstructions": [sign]}]
+        [route] = self.find(json.dumps({"routes": [{"legs": [{"steps": steps}]}]}))
+        shown = []
+        for step in route["legs"][0]["steps"]:
+            shown.append([sign["distanceAlongGeometry"] for sign in step["bannerInstructions"]])
+        self.assertEqual(shown, [[5000, 800], [300]])
+
     def test_a_walk_has_no_speed_limit(self):
         self.assertEqual(self.find('{"routes": [{"legs": []}]}', mode="walk"), [{"legs": []}])
         self.assertNotIn("filters", self.question)
