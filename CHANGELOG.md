@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.34.0](https://github.com/Kevin-the-llm/kevin-maps/compare/v0.33.0...v0.34.0) (2027-01-01)
+
+
+### Features
+
+* list all turns of a route, before and during a trip ([#84](https://github.com/Kevin-the-llm/kevin-maps/issues/84)) ([969a999](https://github.com/Kevin-the-llm/kevin-maps/commit/969a999d195bfe45a0fa0dd1f39c63a9643d6553))
+* plan several stops before a trip ([#86](https://github.com/Kevin-the-llm/kevin-maps/issues/86)) ([9e051a8](https://github.com/Kevin-the-llm/kevin-maps/commit/9e051a8fc8b1d877a4bde39e4f8c89b127958039))
+
 ## [0.33.0](https://github.com/Kevin-the-llm/kevin-maps/compare/v0.32.0...v0.33.0) (2027-01-01)
 
 
