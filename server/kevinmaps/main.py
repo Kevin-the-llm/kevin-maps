@@ -5,7 +5,12 @@ import signal
 import threading
 
 from kevinmaps.appointments import HomeCalendar
-from kevinmaps.api.auth import LibreChatAuth, open_without_redirects, parse_owners
+from kevinmaps.api.auth import (
+    LibreChatAuth,
+    open_without_redirects,
+    parse_every_login,
+    parse_owners,
+)
 from kevinmaps.api.server import Services, make_api_server
 from kevinmaps.kevin.client import LibreChatKevin
 from kevinmaps.kevin.ears import HomeEars
@@ -29,7 +34,9 @@ def make_auth(environment):
         raise SystemExit("KEVINMAPS_CHAT_URL is required.")
     owners = parse_owners(environment.get("KEVINMAPS_OWNERS", ""))
     ca_file = environment.get("KEVINMAPS_CA_FILE") or None
-    return LibreChatAuth(chat_url, owners, open_without_redirects(ca_file))
+    every_login = parse_every_login(environment.get("KEVINMAPS_EVERY_LOGIN", ""))
+    return LibreChatAuth(
+        chat_url, owners, open_without_redirects(ca_file), every_login=every_login)
 
 
 def make_routes(environment):
