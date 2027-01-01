@@ -111,6 +111,21 @@ class FoundPlace {
     );
   }
 
+  /// This address for a spot near it. The spot keeps its own [spotName], if it
+  /// has one.
+  FoundPlace seenAt(GeoPoint spot, String spotName) {
+    return FoundPlace(
+      name: spotName.isEmpty ? name : spotName,
+      categoryName: categoryName,
+      address: address,
+      city: city,
+      state: state,
+      point: spot,
+      distanceKm: distanceKm,
+      isAddress: spotName.isEmpty,
+    );
+  }
+
   /// Writes the place as the server keeps it.
   Map<String, Object?> toJson() => {
     'kind': isAddress ? 'address' : 'place',

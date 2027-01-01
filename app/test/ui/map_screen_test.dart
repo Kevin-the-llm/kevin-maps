@@ -43,6 +43,28 @@ Future<void> _startToSpeak(WidgetTester tester) async {
   await tester.pump();
 }
 
+/// Knows one house at every spot, and says so only when the test lets it.
+class OneHouseSearchApi extends DemoSearchApi {
+  final _mayAnswer = Completer<void>();
+
+  void answer() => _mayAnswer.complete();
+
+  @override
+  Future<FoundPlace?> placeAt(GeoPoint point, String name) async {
+    await _mayAnswer.future;
+    return const FoundPlace(
+      name: '12 Oak Street',
+      categoryName: '',
+      address: '12 Oak Street',
+      city: 'Ames',
+      state: 'IA',
+      point: GeoPoint(42.0301, -93.63),
+      distanceKm: 0.01,
+      isAddress: true,
+    );
+  }
+}
+
 /// Another app, which opens one link.
 class FakeAppLinks implements AppLinks {
   late void Function(String link) open;
@@ -108,6 +130,38 @@ Future<void> _askKevin(WidgetTester tester, String sentence) async {
 }
 
 void main() {
+  testWidgets('a tap on a name on the map shows that place', (tester) async {
+    await _openMap(tester, FakeLocationAccess());
+    _map(tester).onLabelTapped!(const MapLabel(name: 'Cedar Creek Coffee', point: _home));
+    await tester.pumpAndSettle();
+    expect(find.text('512 Elm Street, Des Moines, IA'), findsOneWidget);
+    expect((_map(tester).move! as MoveToPoint).zoom, isNull);
+  });
+
+  testWidgets('a held spot gets a pin at once, and then its address', (tester) async {
+    final api = OneHouseSearchApi();
+    await _openMap(tester, FakeLocationAccess(), api: api);
+    _map(tester).onSpotHeld!(_home);
+    await tester.pump();
+    expect(find.text('Dropped pin'), findsOneWidget);
+    api.answer();
+    await tester.pumpAndSettle();
+    expect(find.text('12 Oak Street'), findsOneWidget);
+    expect(_map(tester).pin!.isSameAs(_home), isTrue);
+  });
+
+  testWidgets('a late answer about a spot does not replace another place', (tester) async {
+    final api = OneHouseSearchApi();
+    await _openMap(tester, FakeLocationAccess(), api: api);
+    _map(tester).onSpotHeld!(_home);
+    await tester.pump();
+    await tester.tap(find.byTooltip('Close'));
+    await tester.pump();
+    api.answer();
+    await tester.pumpAndSettle();
+    expect(find.text('12 Oak Street'), findsNothing);
+  });
+
   testWidgets('a place that Kevin found shows on the map', (tester) async {
     await _openMap(tester, FakeLocationAccess());
     await _askKevin(tester, 'coffee');

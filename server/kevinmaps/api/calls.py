@@ -21,6 +21,7 @@ from kevinmaps.mapfile import open_map_file, read_tile
 from kevinmaps.polyline import decode_polyline
 from kevinmaps.routes import COSTINGS, NoRoute, RoutesDown
 from kevinmaps.search.along import distances_ahead, find_along_route
+from kevinmaps.search.at_point import find_at_point
 from kevinmaps.search.find import open_search_file, search
 from kevinmaps.search.written import find_written_place, list_spellings
 from kevinmaps.traffic.open_routes import check_route, find_open_routes
@@ -80,6 +81,23 @@ def post_search(request):
             written_place = find_written_place(connection, text, latitude, longitude)
             results = [written_place] if written_place else []
     return 200, {"results": [result.as_json() for result in results]}
+
+
+def post_place_at(request):
+    """POST /v1/places/at
+
+    Tells what is at a spot of the map. The name is what the map has written
+    there, and empty for a spot without a label."""
+    body = request.read_json()
+    name = read_text(body, "name", MAX_SEARCH_LENGTH)
+    latitude = read_degrees(body, "latitude", 90)
+    longitude = read_degrees(body, "longitude", 180)
+    search_file = request.server.services.search_file
+    if not os.path.exists(search_file):
+        raise no_map_yet()
+    with contextlib.closing(open_search_file(search_file)) as connection:
+        found = find_at_point(connection, name, latitude, longitude)
+    return 200, {"place": found.as_json() if found else None}
 
 
 def read_positions(body, name, most):
@@ -315,6 +333,7 @@ ROUTES = compile_routes([
     ("POST", "/v1/routes", post_routes, True),
     ("POST", "/v1/routes/events", post_route_events, True),
     ("GET", "/v1/places", get_places, True),
+    ("POST", "/v1/places/at", post_place_at, True),
     ("POST", "/v1/places/saved", post_saved, True),
     ("POST", "/v1/places/saved/remove", post_remove_saved, True),
     ("POST", "/v1/places/recent", post_recent, True),

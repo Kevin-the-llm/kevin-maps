@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/services.dart';
 import 'package:maplibre_gl/maplibre_gl.dart';
 import 'package:material_ui/material_ui.dart';
@@ -25,6 +26,12 @@ const _tripTilt = 45.0;
 
 /// The time between two positions, so that the map glides from one to the next.
 const _tripMoveTime = Duration(seconds: 1);
+
+/// The layer of the map's style with the names of places.
+const _placesLayer = 'pois';
+
+/// How far beside a name a finger may land, in logical pixels.
+const _tapReach = 16.0;
 
 /// What the map library answers when the map is closing or starts again.
 const _mapNotReady = 'MAP_NOT_READY';
@@ -52,7 +59,9 @@ class MoveToPoint extends MapMove {
   MoveToPoint(this.point, this.zoom);
 
   final GeoPoint point;
-  final double zoom;
+
+  /// Null keeps the map as close as it is.
+  final double? zoom;
 }
 
 /// Fits all of these points on the map, below what covers its top.
@@ -71,6 +80,29 @@ class MoveWithPerson extends MapMove {
 
   /// In degrees from north, or null when they stand still.
   final double? heading;
+}
+
+/// The name of a place, as the map has it written.
+class MapLabel {
+  const MapLabel({required this.name, required this.point});
+
+  final String name;
+  final GeoPoint point;
+}
+
+/// Reads what the map library found under a finger. Returns null for a drawing
+/// without a name, like a bench.
+MapLabel? readMapLabel(Object? feature) {
+  if (feature is! Map) return null;
+  final properties = feature['properties'];
+  final geometry = feature['geometry'];
+  if (properties is! Map || geometry is! Map || geometry['type'] != 'Point') return null;
+  final name = properties['name:en'] ?? properties['name'];
+  final position = geometry['coordinates'];
+  if (name is! String || position is! List || position.length < 2) return null;
+  final longitude = (position[0] as num).toDouble();
+  final latitude = (position[1] as num).toDouble();
+  return MapLabel(name: name, point: GeoPoint(latitude, longitude));
 }
 
 /// Somebody who shows this person where they are.
@@ -106,6 +138,8 @@ typedef BuildMap = Widget Function({
   TripPlace? tripPlace,
   required ValueChanged<GeoPoint> onCenterChanged,
   required ValueChanged<GeoPoint> onMyLocation,
+  ValueChanged<MapLabel>? onLabelTapped,
+  ValueChanged<GeoPoint>? onSpotHeld,
 });
 
 /// The map itself, with a pin and the routes of a trip.
@@ -124,6 +158,8 @@ class MapView extends StatefulWidget {
     this.tripPlace,
     required this.onCenterChanged,
     required this.onMyLocation,
+    this.onLabelTapped,
+    this.onSpotHeld,
   });
 
   /// Where the tiles come from. Null in the demo.
@@ -160,6 +196,13 @@ class MapView extends StatefulWidget {
 
   /// Told where the person is, each time that changes.
   final ValueChanged<GeoPoint> onMyLocation;
+
+  /// Told the name of a place that the person taps. Null when taps do nothing.
+  final ValueChanged<MapLabel>? onLabelTapped;
+
+  /// Told where a finger stays on the map. On the website, which knows no such
+  /// gesture, a click beside the names does the same.
+  final ValueChanged<GeoPoint>? onSpotHeld;
 
   @override
   State<MapView> createState() => _MapViewState();
@@ -260,7 +303,9 @@ class _MapViewState extends State<MapView> {
   CameraUpdate _cameraFor(MapMove move) {
     switch (move) {
       case MoveToPoint():
-        return CameraUpdate.newLatLngZoom(_latLng(move.point), move.zoom);
+        final zoom = move.zoom;
+        if (zoom == null) return CameraUpdate.newLatLng(_latLng(move.point));
+        return CameraUpdate.newLatLngZoom(_latLng(move.point), zoom);
       case MoveToFit():
         return CameraUpdate.newLatLngBounds(
           _boundsOf(move.points),
@@ -407,6 +452,32 @@ class _MapViewState extends State<MapView> {
     if (center != null) widget.onCenterChanged(GeoPoint(center.latitude, center.longitude));
   }
 
+  Future<void> _tapped(Point<double> spot, LatLng position) async {
+    final onLabelTapped = widget.onLabelTapped;
+    if (onLabelTapped == null || !_isStyleReady) return;
+    final label = await _labelNear(spot);
+    if (!mounted) return;
+    if (label != null) {
+      onLabelTapped(label);
+    } else if (kIsWeb) {
+      _held(position);
+    }
+  }
+
+  void _held(LatLng position) =>
+      widget.onSpotHeld?.call(GeoPoint(position.latitude, position.longitude));
+
+  /// Returns the name that the map has written at [spot], or null.
+  Future<MapLabel?> _labelNear(Point<double> spot) async {
+    final reach = Rect.fromCircle(center: Offset(spot.x, spot.y), radius: _tapReach);
+    final features = await _controller?.queryRenderedFeaturesInRect(reach, [_placesLayer], null);
+    for (final feature in features ?? const []) {
+      final label = readMapLabel(feature);
+      if (label != null) return label;
+    }
+    return null;
+  }
+
   void _myLocationChanged(UserLocation location) {
     final position = location.position;
     widget.onMyLocation(GeoPoint(position.latitude, position.longitude));
@@ -452,6 +523,9 @@ class _MapViewState extends State<MapView> {
       onMapCreated: _mapCreated,
       onStyleLoadedCallback: _styleLoaded,
       onCameraIdle: _cameraIdle,
+      onMapClick: (spot, position) => unawaited(_whileOpen(() => _tapped(spot, position))),
+      // On the website this is a double click, which also zooms.
+      onMapLongClick: kIsWeb ? null : (_, position) => _held(position),
     );
   }
 }

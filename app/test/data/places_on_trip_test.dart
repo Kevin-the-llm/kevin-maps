@@ -21,6 +21,9 @@ class GasEveryTenKm implements SearchApi {
   Future<List<FoundPlace>> search(String text, GeoPoint center) async => const [];
 
   @override
+  Future<FoundPlace?> placeAt(GeoPoint point, String name) async => null;
+
+  @override
   Future<List<PlaceAhead>> searchAlong(String text, List<GeoPoint> route, TravelMode mode) async {
     questions++;
     if (answersLeft == 0) throw const NotHome();
