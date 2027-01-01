@@ -33,6 +33,7 @@ class TripUpdate {
     required this.phase,
     this.position,
     this.heading,
+    this.metersPerSecond,
     this.isOffRoute = false,
     this.metersToTurn = 0,
     this.metersLeft = 0,
@@ -50,6 +51,7 @@ class TripUpdate {
       phase: phase,
       position: GeoPoint(map['latitude'] as double, map['longitude'] as double),
       heading: (map['heading'] as int?)?.toDouble(),
+      metersPerSecond: map['metersPerSecond'] as double?,
       isOffRoute: map['isOffRoute'] as bool,
       metersToTurn: map['metersToTurn'] as double,
       metersLeft: map['metersLeft'] as double,
@@ -67,6 +69,9 @@ class TripUpdate {
 
   /// In degrees from north, or null when they stand still.
   final double? heading;
+
+  /// How fast they go. Null when the phone can't tell.
+  final double? metersPerSecond;
   final bool isOffRoute;
   final double metersToTurn;
   final double metersLeft;

@@ -22,6 +22,7 @@ private fun describeNavigation(trip: TripState.Navigating): Map<String, Any?> {
         "latitude" to location.coordinates.lat,
         "longitude" to location.coordinates.lng,
         "heading" to location.courseOverGround?.degrees?.toInt(),
+        "metersPerSecond" to trip.userLocation.speed?.value,
         "isOffRoute" to isOffRoute,
         "metersToTurn" to trip.progress.distanceToNextManeuver,
         "metersLeft" to trip.progress.distanceRemaining,

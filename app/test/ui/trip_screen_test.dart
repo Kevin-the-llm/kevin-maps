@@ -18,6 +18,7 @@ import 'package:kevinmaps/data/trip_voice.dart';
 import 'package:kevinmaps/data/trips.dart';
 import 'package:kevinmaps/ui/map_view.dart';
 import 'package:kevinmaps/ui/road_event_sign.dart';
+import 'package:kevinmaps/ui/speed_sign.dart';
 import 'package:kevinmaps/ui/trip_gate.dart';
 import 'package:kevinmaps/ui/trip_screen.dart';
 import 'package:kevinmaps/ui/turn_banner.dart';
@@ -116,11 +117,13 @@ TripUpdate _going({
   double metersLeft = 13200,
   GeoPoint position = _here,
   double? heading = 90,
+  double? metersPerSecond,
 }) {
   return TripUpdate(
     phase: TripPhase.going,
     position: position,
     heading: heading,
+    metersPerSecond: metersPerSecond,
     isOffRoute: isOffRoute,
     stopsLeft: stopsLeft,
     metersToTurn: 80,
@@ -224,12 +227,59 @@ void main() {
     expect(find.text('End'), findsOneWidget);
   });
 
+  testWidgets('shows the speed limit of this part of the road', (tester) async {
+    final guide = FakeTripGuide();
+    const route = TripRoute(
+      duration: Duration(minutes: 17),
+      distanceKm: 13.2,
+      roads: '',
+      points: [_here, _here],
+      json: {
+        'speed_limits': [
+          {'meters_from_end': 13200, 'mph': 35},
+          {'meters_from_end': 12200, 'mph': null},
+          {'meters_from_end': 11200, 'mph': 55},
+        ],
+      },
+    );
+    await _openTrip(tester, guide, route: route);
+    await _send(tester, guide, _going(metersPerSecond: 15.5));
+    expect(find.bySemanticsLabel('Speed limit 35'), findsOneWidget);
+    expect(find.text('35'), findsNWidgets(2));
+
+    await _send(tester, guide, _going(metersLeft: 12000, metersPerSecond: 15.5));
+    expect(find.textContaining('LIMIT'), findsNothing);
+    expect(find.text('35'), findsOneWidget);
+    await _send(tester, guide, _going(metersLeft: 11000));
+    expect(find.text('55'), findsOneWidget);
+    expect(find.text('mph'), findsNothing);
+    await _send(tester, guide, _going(metersLeft: 11000, isOffRoute: true));
+    expect(find.text('55'), findsNothing);
+  });
+
+  testWidgets('warns only when they go clearly too fast', (tester) async {
+    Future<Color?> showSpeed(double metersPerSecond) async {
+      await tester.pumpWidget(
+        MaterialApp(home: SpeedSign(limit: 55, metersPerSecond: metersPerSecond)),
+      );
+      return tester.widget<Material>(find.byType(Material).last).color;
+    }
+
+    // 59 and 63 miles per hour.
+    final usualColor = await showSpeed(26.4);
+    final warningColor = await showSpeed(28.2);
+    final colors = Theme.of(tester.element(find.byType(SpeedSign))).colorScheme;
+    expect(usualColor, isNot(colors.error));
+    expect(warningColor, colors.error);
+  });
+
   test('reads an update as the phone writes it', () {
     final update = TripUpdate.fromMap({
       'phase': 'going',
       'latitude': 41.59,
       'longitude': -93.61,
       'heading': null,
+      'metersPerSecond': 15.5,
       'isOffRoute': false,
       'metersToTurn': 80.0,
       'metersLeft': 13200.0,
@@ -240,6 +290,7 @@ void main() {
     });
     expect(update.timeLeft, const Duration(minutes: 17));
     expect(update.heading, isNull);
+    expect(update.metersPerSecond, 15.5);
     expect(update.turn?.direction, 'LEFT');
     expect(update.turnAfter, isNull);
     expect(TripUpdate.fromMap({'phase': 'stopped'}).position, isNull);

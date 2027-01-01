@@ -28,6 +28,10 @@ COSTINGS = {"drive": "auto", "walk": "pedestrian", "cycle": "bicycle"}
 UNWANTED_ROADS = {"tolls": "use_tolls", "highways": "use_highways"}
 
 
+# For the speed limits. Without a filter Valhalla sends none.
+LIMIT_ATTRIBUTES = ["shape_attributes.speed_limit", "shape_attributes.length"]
+KM_PER_MILE = 1.609344
+
 # How far before and after a place the trip may leave its route, in kilometers.
 DETOUR_KM = {"drive": 5, "walk": 1, "cycle": 2}
 # A point on a divided highway belongs to the side that goes the trip's way.
@@ -57,6 +61,8 @@ def route_question(stops, mode, avoid=(), unwanted_roads=()):
         "banner_instructions": True,
         "voice_instructions": True,
     }
+    if mode == "drive":
+        question["filters"] = {"attributes": LIMIT_ATTRIBUTES, "action": "include"}
     if unwanted_roads:
         uses = {UNWANTED_ROADS[name]: 0 for name in unwanted_roads}
         question["costing_options"] = {COSTINGS[mode]: uses}
@@ -69,6 +75,32 @@ def route_question(stops, mode, avoid=(), unwanted_roads=()):
         question["exclude_locations"] = [
             {"lat": latitude, "lon": longitude} for latitude, longitude in closed_points]
     return question
+
+
+def limit_in_mph(limit):
+    """Reads one of Valhalla's speed limits. Returns None when nobody knows it."""
+    if "speed" not in limit:
+        return None
+    # Valhalla rounds to whole km/h, and American signs all end in 0 or 5.
+    return round(limit["speed"] / KM_PER_MILE / 5) * 5
+
+
+def take_speed_limits(route):
+    """Takes the limits that Valhalla wrote for each little piece of the route out of
+    it. Returns only where the limit changes, in meters before the end."""
+    limits = []
+    meters_left = 0
+    for leg in reversed(route.get("legs", [])):
+        pieces = leg.pop("annotation", {})
+        lengths = pieces.get("distance", [])
+        for limit, length in zip(reversed(pieces.get("maxspeed", [])), reversed(lengths)):
+            mph = limit_in_mph(limit)
+            if limits and limits[-1]["mph"] == mph:
+                limits.pop()
+            meters_left += length
+            limits.append({"meters_from_end": round(meters_left), "mph": mph})
+    limits.reverse()
+    return limits
 
 
 def heading_between(start, end):
@@ -142,6 +174,9 @@ class ValhallaRoutes:
         if not isinstance(routes, list) or not routes:
             log("routes_failed", error="no routes in the answer")
             raise RoutesDown()
+        if mode == "drive":
+            for route in routes:
+                route["speed_limits"] = take_speed_limits(route)
         return routes
 
     def added_seconds(self, route, distances, place, km_ahead, mode):

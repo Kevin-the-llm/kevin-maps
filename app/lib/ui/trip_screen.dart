@@ -15,6 +15,7 @@ import 'along_route_panel.dart';
 import 'map_view.dart';
 import 'road_event_sign.dart';
 import 'share_trip_panel.dart';
+import 'speed_sign.dart';
 import 'trip_bar.dart';
 import 'trip_voice_bar.dart';
 import 'turn_banner.dart';
@@ -258,6 +259,8 @@ class _TripScreenState extends State<TripScreen> {
                 children: [
                   Positioned.fill(child: _buildMap()),
                   if (update.phase == TripPhase.going) _buildSigns(update),
+                  if (_trip.mode == TravelMode.drive && update.phase == TripPhase.going)
+                    Positioned(left: 16, bottom: 48, child: _buildSpeed(update)),
                   Positioned(right: 16, bottom: 48, child: _buildButtons()),
                 ],
               ),
@@ -360,6 +363,12 @@ class _TripScreenState extends State<TripScreen> {
         if (next != null) RoadEventSign(event: next.$1, metersAhead: next.$2),
       ],
     );
+  }
+
+  Widget _buildSpeed(TripUpdate update) {
+    // Off the route, nobody knows which road this is.
+    final limit = update.isOffRoute ? null : _trip.routes.single.speedLimitAt(update.metersLeft);
+    return SpeedSign(limit: limit, metersPerSecond: update.metersPerSecond);
   }
 
   Widget _buildButtons() {

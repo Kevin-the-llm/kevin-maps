@@ -1,4 +1,5 @@
-// A short drive in Des Moines, as Valhalla 3.9.3 wrote it for server/kevinmaps/routes.py.
+// A short drive in Des Moines, as server/kevinmaps/routes.py reads it from
+// Valhalla 3.9.3.
 
 /// Where the drive starts.
 const startLatitude = 41.589454;
@@ -6,7 +7,7 @@ const startLongitude = -93.606301;
 
 /// The one route of Valhalla's answer.
 const shortRouteJson = r'''
-{"voiceLocale": "en-US", "weight_name": "auto", "weight": 166.262, "duration": 63.26, "distance": 567.894, "legs": [{"via_waypoints": [], "admins": [{}], "weight": 166.262, "duration": 63.26, "steps": [{"bannerInstructions": [{"primary": {"type": "turn", "modifier": "left", "text": "East 4th Street", "components": [{"text": "East 4th Street", "type": "text"}]}, "distanceAlongGeometry": 511.122}], "voiceInstructions": [{"ssmlAnnouncement": "<speak>Drive west on East Walnut Street.</speak>", "announcement": "Drive west on East Walnut Street.", "distanceAlongGeometry": 511.1},
+{"voiceLocale": "en-US", "weight_name": "auto", "weight": 166.262, "duration": 63.26, "distance": 567.894, "speed_limits": [{"meters_from_end": 568, "mph": 25}], "legs": [{"via_waypoints": [], "admins": [{}], "weight": 166.262, "duration": 63.26, "steps": [{"bannerInstructions": [{"primary": {"type": "turn", "modifier": "left", "text": "East 4th Street", "components": [{"text": "East 4th Street", "type": "text"}]}, "distanceAlongGeometry": 511.122}], "voiceInstructions": [{"ssmlAnnouncement": "<speak>Drive west on East Walnut Street.</speak>", "announcement": "Drive west on East Walnut Street.", "distanceAlongGeometry": 511.1},
 {"ssmlAnnouncement": "<speak>In a quarter mile, Turn left onto East 4th Street.</speak>", "announcement": "In a quarter mile, Turn left onto East 4th Street.", "distanceAlongGeometry": 364.6},
 {"ssmlAnnouncement": "<speak>Turn left onto East 4th Street. Then, in 200 feet, You will arrive at your destination.</speak>", "announcement": "Turn left onto East 4th Street. Then, in 200 feet, You will arrive at your destination.", "distanceAlongGeometry": 110.8}], "intersections": [{"entry": [true], "bearings": [255], "duration": 7.121, "admin_index": 0, "out": 0, "weight": 8.189, "geometry_index": 0, "location": [-93.606301, 41.589454]},
 {"entry": [false, false, true], "in": 0, "bearings": [75, 142, 256], "duration": 0.727, "turn_weight": 2.5, "turn_duration": 0.007, "admin_index": 0, "out": 2, "weight": 3.328, "geometry_index": 1, "location": [-93.607219, 41.589269]},
