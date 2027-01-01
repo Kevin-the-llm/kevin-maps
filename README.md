@@ -193,10 +193,15 @@ A road that snow and ice make impassable counts as closed in every state of the 
 1. It downloads the newest public data: the map from Protomaps, places and addresses from
    Overture, and roads, restrooms and charging stations from
    [Geofabrik](https://download.geofabrik.de).
-2. It builds the map file, the search file and Valhalla's road data in a new folder,
+2. It adds speed limits to Iowa's roads. OpenStreetMap has them for about one mile in
+   eight. The [Iowa DOT](https://gis.iowadot.gov/agshost/rest/services/RAMS/Road_Network/FeatureServer/0)
+   has nearly all of them, under CC BY 4.0. Each road without one gets the limit of the
+   state's line that runs along it. The state also knows which roads are gravel, and trips
+   count 40 mph there, even where 55 is allowed. The other states have only OpenStreetMap's.
+3. It builds the map file, the search file and Valhalla's road data in a new folder,
    `/data/maps/<date>/`.
-3. It tries 55 real searches and 5 real trips.
-4. Only then `/data/current` points to the new folder. When any step fails, the old map
+4. It tries 55 real searches and 5 real trips.
+5. Only then `/data/current` points to the new folder. When any step fails, the old map
    stays in use. The map before the new one stays too.
 
 `python -m mapbuild.serve_routes` runs Valhalla with the map in use, and ends when that

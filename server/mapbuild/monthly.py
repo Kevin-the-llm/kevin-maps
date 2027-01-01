@@ -11,7 +11,7 @@ import os
 import shutil
 import subprocess
 
-from mapbuild import build_map, build_search, check_searches, download, folders, roads
+from mapbuild import build_map, build_search, check_searches, download, folders, roads, speed_limits
 from mapbuild.osm_hours import read_osm_hours
 from mapbuild.osm_places import read_osm_places
 
@@ -43,8 +43,17 @@ def download_states(work_folder):
     return road_files
 
 
+def add_state_limits(road_files, work_folder):
+    """Returns the road files, with Iowa's own speed limits in Iowa's file."""
+    print("Adding the speed limits of the Iowa DOT", flush=True)
+    new_file = os.path.join(work_folder, "iowa-with-limits.osm.pbf")
+    speed_limits.add_limits(road_files["IA"], new_file, speed_limits.download_state_roads())
+    return road_files | {"IA": new_file}
+
+
 def make_roads(road_files, work_folder, map_folder, threads):
     """Builds and tries the road data."""
+    road_files = add_state_limits(road_files, work_folder)
     roads.build_roads(list(road_files.values()), work_folder, map_folder, threads)
     roads.check_roads(map_folder)
 
