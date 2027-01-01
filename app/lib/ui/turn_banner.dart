@@ -6,9 +6,12 @@ import 'turn_icon.dart';
 
 /// The big sign at the top of a trip: how far, which way and onto what.
 class TurnBanner extends StatelessWidget {
-  const TurnBanner({super.key, required this.update});
+  const TurnBanner({super.key, required this.update, required this.onTap});
 
   final TripUpdate update;
+
+  /// Shows all turns. Null while something else is open.
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -19,23 +22,27 @@ class TurnBanner extends StatelessWidget {
       color: colors.primary,
       elevation: 3,
       borderRadius: BorderRadius.circular(24),
-      child: Padding(
-        padding: const EdgeInsets.all(18),
-        child: IconTheme(
-          data: IconThemeData(color: colors.onPrimary),
-          child: DefaultTextStyle.merge(
-            style: TextStyle(color: colors.onPrimary, fontWeight: FontWeight.w800),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              spacing: 8,
-              children: [
-                if (turn == null)
-                  const Text('Starting the trip', style: TextStyle(fontSize: 24))
-                else
-                  _buildTurn(turn),
-                if (turnAfter != null) _buildTurnAfter(turnAfter),
-              ],
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(18),
+          child: IconTheme(
+            data: IconThemeData(color: colors.onPrimary),
+            child: DefaultTextStyle.merge(
+              style: TextStyle(color: colors.onPrimary, fontWeight: FontWeight.w800),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                spacing: 8,
+                children: [
+                  if (turn == null)
+                    const Text('Starting the trip', style: TextStyle(fontSize: 24))
+                  else
+                    _buildTurn(turn),
+                  if (turnAfter != null) _buildTurnAfter(turnAfter),
+                ],
+              ),
             ),
           ),
         ),

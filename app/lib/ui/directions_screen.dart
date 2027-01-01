@@ -8,6 +8,7 @@ import '../data/models.dart';
 import '../data/my_places.dart';
 import '../data/routes_api.dart';
 import '../data/search_api.dart';
+import '../data/turn_list.dart';
 import '../data/unwanted_roads.dart';
 import 'close_for_sign_in.dart';
 import 'map_view.dart';
@@ -16,6 +17,7 @@ import 'route_choice.dart';
 import 'search_screen.dart';
 import 'travel_mode_picker.dart';
 import 'trip_ends_card.dart';
+import 'turn_list.dart';
 
 /// How much of the map's top the card with the two ends covers.
 const _coveredTop = 130.0;
@@ -214,6 +216,17 @@ class _DirectionsScreenState extends State<DirectionsScreen> {
     });
   }
 
+  void _showTurns(List<RouteTurn> turns) {
+    unawaited(
+      showModalBottomSheet<void>(
+        context: context,
+        isScrollControlled: true,
+        useSafeArea: true,
+        builder: (context) => TurnList(turns: turns, onClose: () => Navigator.of(context).pop()),
+      ),
+    );
+  }
+
   /// A trip can only begin where the person is.
   bool get _canStart {
     final isHere = _start?.isMyLocation ?? false;
@@ -312,6 +325,7 @@ class _DirectionsScreenState extends State<DirectionsScreen> {
             onTap: () => setState(() => _chosenRoute = index),
           ),
         if (_routes.isNotEmpty) Text(routesNoteText(_routes[_chosenRoute].news)),
+        ?_buildTurnsButton(),
         if (_canStart)
           FilledButton.icon(
             onPressed: _startTrip,
@@ -320,6 +334,18 @@ class _DirectionsScreenState extends State<DirectionsScreen> {
             label: const Text('Start', style: TextStyle(fontSize: 18)),
           ),
       ],
+    );
+  }
+
+  /// Returns null for a route without turns, as in the demo.
+  Widget? _buildTurnsButton() {
+    if (_routes.isEmpty) return null;
+    final turns = turnsOf(_routes[_chosenRoute]);
+    if (turns.isEmpty) return null;
+    return TextButton.icon(
+      onPressed: () => _showTurns(turns),
+      icon: const Icon(Icons.format_list_bulleted),
+      label: const Text('See all turns'),
     );
   }
 
