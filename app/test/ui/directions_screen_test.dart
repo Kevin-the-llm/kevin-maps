@@ -100,6 +100,16 @@ class SlowRoutesApi implements RoutesApi {
   }
 }
 
+Future<void> _addStop(WidgetTester tester, String search, String name) async {
+  await tester.tap(find.text('Add a stop'));
+  await tester.pumpAndSettle();
+  await tester.enterText(find.byType(TextField), search);
+  await tester.pump(searchDelay);
+  await tester.pumpAndSettle();
+  await tester.tap(find.text(name));
+  await tester.pumpAndSettle();
+}
+
 /// Opens the directions on top of another screen, as in the app.
 Future<void> _openDirections(
   WidgetTester tester, {
@@ -219,6 +229,34 @@ void main() {
     await tester.tap(find.byIcon(Icons.directions_walk));
     await tester.pump();
     expect(find.text('Avoid highways'), findsNothing);
+  });
+
+  testWidgets('the trip goes by the stops in the order that the person wants', (tester) async {
+    final here = TripEnd(name: _home.name, point: _home.point, isMyLocation: true);
+    late List<AddedStop> started;
+    Future<String?> startTrip(_, _, _, _, List<AddedStop> stops) async {
+      started = stops;
+      return null;
+    }
+
+    await _openDirections(tester, start: here, startTrip: startTrip);
+    await _addStop(tester, 'bakery', 'The Corner Bakery House');
+    await _addStop(tester, 'gas', 'Riverside Gas');
+    await _addStop(tester, 'cedar', 'Cedar Creek Coffee');
+    expect(_map(tester).choices, hasLength(3));
+
+    await tester.tap(find.byTooltip('Remove the stop').last);
+    await tester.pumpAndSettle();
+    final drag = find.byIcon(Icons.drag_handle);
+    await tester.timedDrag(drag.last, const Offset(0, -60), const Duration(seconds: 1));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Start'));
+    await tester.pumpAndSettle();
+    expect([for (final stop in started) stop.name], ['Riverside Gas', 'The Corner Bakery House']);
+
+    await tester.tap(find.byTooltip('Swap start and destination'));
+    await tester.pumpAndSettle();
+    expect(_map(tester).choices.first.latitude, 41.5772);
   });
 
   testWidgets('a trip can start only where the person is', (tester) async {

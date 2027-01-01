@@ -36,9 +36,9 @@ class OngoingTrip extends ChangeNotifier {
     required this.destination,
     required this.mode,
     this._otherRoutes = const [],
-    AddedStop? stop,
+    List<AddedStop> stops = const [],
   }) : _routes = [route],
-       _stops = [?stop];
+       _stops = route.placeStops(stops);
 
   final TripGuide _guide;
   final SearchApi _searchApi;

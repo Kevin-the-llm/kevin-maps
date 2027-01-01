@@ -114,6 +114,25 @@ void main() {
     expect(routes.single.durationNow, const Duration(seconds: 2414));
   });
 
+  test('knows how far before the end each stop comes', () {
+    const route = TripRoute(
+      duration: Duration.zero,
+      distanceKm: 6,
+      roads: '',
+      points: [],
+      json: {
+        'legs': [
+          {'distance': 1000},
+          {'distance': 2000},
+          {'distance': 3000},
+        ],
+      },
+    );
+    const stop = AddedStop(name: 'Gas', point: _ankeny, metersFromEnd: 0);
+    final placed = route.placeStops([stop, stop]);
+    expect([for (final stop in placed) stop.metersFromEnd], [5000, 3000]);
+  });
+
   test('avoids roads only by car, and after a restart too', () async {
     final kept = MemoryKeptValues();
     await UnwantedRoads(kept).setAvoided(RoadKind.highways, isAvoided: true);
