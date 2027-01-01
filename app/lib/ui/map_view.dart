@@ -33,6 +33,9 @@ const _placesLayer = 'pois';
 /// How far beside a name a finger may land, in logical pixels.
 const _tapReach = 16.0;
 
+/// How far a mouse may move between its press and the end of a click.
+const _clickReach = 8.0;
+
 /// What the map library answers when the map is closing or starts again.
 const _mapNotReady = 'MAP_NOT_READY';
 
@@ -221,6 +224,9 @@ class _MapViewState extends State<MapView> {
   String? _style;
   Brightness? _brightness;
 
+  /// Where the last press landed on the map itself.
+  Offset? _lastPress;
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -269,7 +275,9 @@ class _MapViewState extends State<MapView> {
 
   void _mapCreated(MapLibreMapController controller) {
     _controller = controller;
-    controller.onFeatureTapped.add((_, _, _, _, annotation) => _annotationTapped(annotation));
+    controller.onFeatureTapped.add((spot, _, _, _, annotation) {
+      if (!_isCovered(spot)) _annotationTapped(annotation);
+    });
     // The move can come before the map is there to make it.
     unawaited(_whileOpen(_followMove));
   }
@@ -463,9 +471,19 @@ class _MapViewState extends State<MapView> {
     if (center != null) widget.onCenterChanged(GeoPoint(center.latitude, center.longitude));
   }
 
+  /// Whether a button or a menu lies over [spot]. On the website, the map hears
+  /// the clicks on those too, but Flutter knows that they were not for the map.
+  bool _isCovered(Point<double> spot) {
+    if (!kIsWeb) return false;
+    final press = _lastPress;
+    // A press is for one click. Kept, it would let a later click on a menu through.
+    _lastPress = null;
+    return press == null || (press - Offset(spot.x, spot.y)).distance > _clickReach;
+  }
+
   Future<void> _tapped(Point<double> spot, LatLng position) async {
     final onLabelTapped = widget.onLabelTapped;
-    if (onLabelTapped == null || !_isStyleReady) return;
+    if (_isCovered(spot) || onLabelTapped == null || !_isStyleReady) return;
     final label = await _labelNear(spot);
     if (!mounted) return;
     if (label != null) {
@@ -525,6 +543,13 @@ class _MapViewState extends State<MapView> {
   Widget build(BuildContext context) {
     final style = _style;
     if (style == null) return const SizedBox.expand();
+    return Listener(
+      onPointerDown: (event) => _lastPress = event.localPosition,
+      child: _buildMap(style),
+    );
+  }
+
+  Widget _buildMap(String style) {
     final colors = Theme.of(context).colorScheme;
     return MapLibreMap(
       styleString: style,
