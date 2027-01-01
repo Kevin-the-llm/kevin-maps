@@ -21,6 +21,10 @@ const timeBetweenNewRoutes = Duration(seconds: 10);
 /// How often the app looks for new closures and crashes on the way.
 const timeBetweenRoadNews = Duration(minutes: 5);
 
+/// So near the destination, a trip that somebody ends counts as done. Many end
+/// it while they look for a place to park.
+const _nearDestinationMeters = 300;
+
 /// Makes the stops of a new route from the ones still to come.
 typedef _ChangeStops = List<AddedStop> Function(List<AddedStop> stops);
 
@@ -53,6 +57,9 @@ class OngoingTrip extends ChangeNotifier {
   /// or in the car.
   VoidCallback? onEndedOutside;
 
+  /// Told when the trip reaches its destination.
+  VoidCallback? onArrived;
+
   StreamSubscription<TripUpdate>? _subscription;
   Timer? _newsTimer;
 
@@ -72,6 +79,9 @@ class OngoingTrip extends ChangeNotifier {
   /// Other ways to the destination, for when there is no connection.
   List<TripRoute> _otherRoutes;
   TripUpdate? _update;
+
+  /// The last update of a trip that arrived has none.
+  GeoPoint? _lastPosition;
   bool _isMuted = false;
   bool _isClosed = false;
   String? _noNewRoute;
@@ -90,6 +100,14 @@ class OngoingTrip extends ChangeNotifier {
     final update = _update;
     if (update == null) return Duration.zero;
     return update.timeLeft + news.timeAdded(update.metersLeft);
+  }
+
+  /// Where the person is when they are at the destination, or nearly. Else null.
+  GeoPoint? get placeAtDestination {
+    final position = _lastPosition;
+    if (position == null) return null;
+    final isNear = metersBetween(position, destination.point) < _nearDestinationMeters;
+    return isNear || _update?.phase == TripPhase.arrived ? position : null;
   }
 
   /// Why there is no new route after the person left the old one.
@@ -158,10 +176,14 @@ class OngoingTrip extends ChangeNotifier {
       return;
     }
     _update = update;
+    _lastPosition = update.position ?? _lastPosition;
     if (!update.isOffRoute) _noNewRoute = null;
     _dropPassedStops(update);
     notifyListeners();
-    if (update.phase == TripPhase.arrived) unawaited(_guide.stop());
+    if (update.phase == TripPhase.arrived) {
+      unawaited(_guide.stop());
+      onArrived?.call();
+    }
     if (update.isOffRoute) unawaited(_findNewRoute());
   }
 

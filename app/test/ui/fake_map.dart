@@ -15,6 +15,7 @@ class FakeMap extends StatelessWidget {
     this.chosenRoute = 0,
     this.choices = const [],
     this.people = const [],
+    this.parkedCar,
     required this.showsMyLocation,
     this.isOnTrip = false,
     this.tripPlace,
@@ -32,6 +33,7 @@ class FakeMap extends StatelessWidget {
   final int chosenRoute;
   final List<GeoPoint> choices;
   final List<PersonOnMap> people;
+  final GeoPoint? parkedCar;
   final bool showsMyLocation;
   final bool isOnTrip;
   final TripPlace? tripPlace;

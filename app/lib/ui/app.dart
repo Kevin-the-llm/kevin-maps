@@ -12,6 +12,7 @@ import '../data/http_search_api.dart';
 import '../data/kevin_api.dart';
 import '../data/location_access.dart';
 import '../data/maps_server.dart';
+import '../data/parked_car.dart';
 import '../data/phone_alarm.dart';
 import '../data/phone_trip_guide.dart';
 import '../data/place_sharing.dart';
@@ -37,12 +38,21 @@ const appTitle = 'Kevin Maps';
 ///
 /// Sharing ends with each sign-out. It also ends before a sign-in, because the
 /// next person has to choose for themselves.
-SignInSettings makeSignInSettings([PlaceSharing? placeSharing]) => SignInSettings(
-  appName: appTitle,
-  serviceName: 'maps',
-  prepareFor: (_) async => placeSharing?.forget(),
-  deleteKept: () async => placeSharing?.stop().timeout(_longestGoodbye, onTimeout: () => null),
-);
+///
+/// Where the car is parked goes away at the same times.
+SignInSettings makeSignInSettings({PlaceSharing? placeSharing, ParkedCar? parkedCar}) =>
+    SignInSettings(
+      appName: appTitle,
+      serviceName: 'maps',
+      prepareFor: (_) async {
+        await parkedCar?.forget();
+        await placeSharing?.forget();
+      },
+      deleteKept: () async {
+        await parkedCar?.forget();
+        await placeSharing?.stop().timeout(_longestGoodbye, onTimeout: () => null);
+      },
+    );
 
 /// What the car's screen can use, or null while nobody is signed in.
 CarServices? carServices(KevinSession? session, UnwantedRoads unwantedRoads) {
@@ -102,6 +112,7 @@ class KevinApp extends StatelessWidget {
             alarm: phoneAlarm(),
             links: phoneLinks(),
             placeSharing: placeSharing,
+            parkedCar: trips.parkedCar,
             unwantedRoads: unwantedRoads,
           );
         },
@@ -129,6 +140,7 @@ class KevinApp extends StatelessWidget {
     PhoneAlarm? alarm,
     AppLinks? links,
     PlaceSharing? placeSharing,
+    ParkedCar? parkedCar,
     UnwantedRoads? unwantedRoads,
   }) {
     return MapScreen(
@@ -144,6 +156,7 @@ class KevinApp extends StatelessWidget {
       alarm: alarm,
       links: links,
       placeSharing: placeSharing,
+      parkedCar: parkedCar,
       unwantedRoads: unwantedRoads,
       buildMap: buildMap,
       locationAccess: locationAccess,

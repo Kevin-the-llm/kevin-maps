@@ -9,6 +9,7 @@ import 'package:kevinmaps/data/demo_routes_api.dart';
 import 'package:kevinmaps/data/demo_search_api.dart';
 import 'package:kevinmaps/data/kevin_api.dart';
 import 'package:kevinmaps/data/models.dart';
+import 'package:kevinmaps/data/parked_car.dart';
 import 'package:kevinmaps/data/search_api.dart';
 import 'package:kevinmaps/data/sentence_recorder.dart';
 import 'package:kevinmaps/data/sharing_api.dart';
@@ -22,6 +23,7 @@ import 'package:kevinmaps/ui/trip_screen.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../data/ask_kevin_test.dart' show FixedKevinApi;
+import '../data/memory_kept_values.dart';
 import 'fake_map.dart';
 import 'fake_recorder.dart';
 
@@ -84,6 +86,7 @@ Future<void> _openMap(
   SentenceRecorder? recorder,
   AppLinks? links,
   SharingApi sharingApi = const DemoSharingApi(),
+  ParkedCar? parkedCar,
 }) async {
   await tester.pumpWidget(
     MaterialApp(
@@ -96,6 +99,7 @@ Future<void> _openMap(
         serverAddress: null,
         recorder: recorder,
         links: links,
+        parkedCar: parkedCar,
         onSignOut: (_) {},
         trips: Trips(),
         buildMap: FakeMap.new,
@@ -166,6 +170,36 @@ void main() {
     await tester.tap(find.text('The Corner Bakery House'));
     await tester.pumpAndSettle();
     expect(_map(tester).choices, isEmpty);
+  });
+
+  testWidgets('remembers the car, and finds the way back to it', (tester) async {
+    final parkedCar = ParkedCar(MemoryKeptValues());
+    await _openMap(tester, FakeLocationAccess(wasAllowed: true), parkedCar: parkedCar);
+    Future<void> parkHere() async {
+      await tester.tap(find.byTooltip('Menu'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('I parked here'));
+      await tester.pumpAndSettle();
+    }
+
+    await parkHere();
+    expect(find.textContaining("I don't know where you are yet"), findsOneWidget);
+    _map(tester).onMyLocation(_home);
+    await parkHere();
+    expect(_map(tester).parkedCar, _home);
+    // The message covers the card for a moment.
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Walk there'));
+    await tester.pumpAndSettle();
+    expect(find.text('Your car'), findsOneWidget);
+    expect(find.byType(DirectionsScreen), findsOneWidget);
+    await tester.tap(find.byTooltip('Back'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Forget where the car is'));
+    await tester.pumpAndSettle();
+    expect(_map(tester).parkedCar, isNull);
   });
 
   testWidgets('a held spot gets a pin at once, and then its address', (tester) async {

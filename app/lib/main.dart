@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'data/car_desk.dart';
 import 'data/kept_values.dart';
 import 'data/maps_server.dart';
+import 'data/parked_car.dart';
 import 'data/place_reporter.dart';
 import 'data/place_sharing.dart';
 import 'data/sharing_api.dart';
@@ -22,8 +23,13 @@ Future<void> main() async {
   useOwnMapLibrary();
   late final KevinSignIn signIn;
   final placeSharing = _makePlaceSharing(() => signIn.session);
-  signIn = await KevinSignIn.start(makeSignInSettings(placeSharing));
-  final trips = Trips();
+  // The website can't guide a drive, so it knows no end of one.
+  final parkedCar = kIsWeb ? null : ParkedCar(DeviceKeptValues());
+  signIn = await KevinSignIn.start(
+    makeSignInSettings(placeSharing: placeSharing, parkedCar: parkedCar),
+  );
+  final trips = Trips(parkedCar: parkedCar);
+  unawaited(parkedCar?.load());
   final unwantedRoads = UnwantedRoads(DeviceKeptValues());
   unawaited(unwantedRoads.load());
   if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {

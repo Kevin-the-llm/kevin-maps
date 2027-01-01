@@ -12,6 +12,7 @@ import '../data/maps_server.dart';
 import '../data/models.dart';
 import '../data/my_places.dart';
 import '../data/ongoing_trip.dart';
+import '../data/parked_car.dart';
 import '../data/phone_alarm.dart';
 import '../data/place_sharing.dart';
 import '../data/places_api.dart';
@@ -30,6 +31,7 @@ import 'follow_screen.dart';
 import 'kevin_mark.dart';
 import 'map_view.dart';
 import 'my_places_screen.dart';
+import 'parked_car_card.dart';
 import 'people_screen.dart';
 import 'place_card.dart';
 import 'save_place_dialog.dart';
@@ -62,6 +64,7 @@ class MapScreen extends StatefulWidget {
     this.links,
     this.placeSharing,
     this.unwantedRoads,
+    this.parkedCar,
     this.buildMap = MapView.new,
     this.locationAccess = const DeviceLocationAccess(),
   });
@@ -95,6 +98,9 @@ class MapScreen extends StatefulWidget {
 
   /// Null in the demo, whose routes never change.
   final UnwantedRoads? unwantedRoads;
+
+  /// Null where the app can't guide a drive: on the website and in the demo.
+  final ParkedCar? parkedCar;
   final BuildMap buildMap;
   final LocationAccess locationAccess;
 
@@ -136,6 +142,7 @@ class _MapScreenState extends State<MapScreen> {
     _placesLoaded = _myPlaces.load();
     unawaited(_showMyLocationIfAllowed());
     widget.links?.listen(_openLink);
+    widget.parkedCar?.addListener(_parkedCarChanged);
     _sharedPlaces.addListener(_sharedPlacesChanged);
     _sharedPlaces.open();
   }
@@ -143,10 +150,28 @@ class _MapScreenState extends State<MapScreen> {
   @override
   void dispose() {
     widget.links?.stopListening();
+    widget.parkedCar?.removeListener(_parkedCarChanged);
     _myPlaces.dispose();
     _sharedPlaces.dispose();
     super.dispose();
   }
+
+  void _parkedCarChanged() => setState(() {});
+
+  /// Remembers this place as the one of the car.
+  void _parkHere() {
+    final myLocation = _myLocation;
+    if (myLocation == null) {
+      // The next tap knows it, if they allow the location.
+      unawaited(_askForMyLocation());
+      _tell("I don't know where you are yet. Try again in a moment.");
+      return;
+    }
+    unawaited(widget.parkedCar!.park(myLocation));
+  }
+
+  void _walkToCar(ParkingSpot spot) =>
+      _openDirections(_placeAt(spot.point, 'Your car'), mode: TravelMode.walk);
 
   void _sharedPlacesChanged() {
     final places = _sharedPlaces.places;
@@ -461,6 +486,7 @@ class _MapScreenState extends State<MapScreen> {
       move: _move,
       choices: _resultPoints,
       people: _people,
+      parkedCar: widget.parkedCar?.spot?.point,
       showsMyLocation: _showsMyLocation,
       onCenterChanged: (center) => _center = center,
       onMyLocation: _myLocationChanged,
@@ -478,6 +504,7 @@ class _MapScreenState extends State<MapScreen> {
   Widget _buildScreen() {
     final place = _place;
     final sharedPlaces = _sharedPlaces.places;
+    final parkingSpot = widget.parkedCar?.spot;
     final isSomebodyComing = sharedPlaces.any((place) => place.trip != null);
     return Scaffold(
       body: Column(
@@ -504,8 +531,15 @@ class _MapScreenState extends State<MapScreen> {
             )
           else if (_results.isNotEmpty)
             _ResultsBar(text: _searchedText, count: _results.length, onClose: _clearResults)
-          else if (isSomebodyComing)
-            SharedTripCard(places: sharedPlaces, onChosen: _follow),
+          else ...[
+            if (isSomebodyComing) SharedTripCard(places: sharedPlaces, onChosen: _follow),
+            if (parkingSpot != null)
+              ParkedCarCard(
+                spot: parkingSpot,
+                onWalkThere: () => _walkToCar(parkingSpot),
+                onForget: () => unawaited(widget.parkedCar!.forget()),
+              ),
+          ],
         ],
       ),
     );
@@ -576,6 +610,8 @@ class _MapScreenState extends State<MapScreen> {
       itemBuilder: (_) => [
         PopupMenuItem(onTap: _openMyPlaces, child: const Text('Your places')),
         PopupMenuItem(onTap: _openPeople, child: const Text('People')),
+        if (widget.parkedCar != null)
+          PopupMenuItem(onTap: _parkHere, child: const Text('I parked here')),
         PopupMenuItem(onTap: () => widget.onSignOut(context), child: const Text('Sign out')),
       ],
     );
