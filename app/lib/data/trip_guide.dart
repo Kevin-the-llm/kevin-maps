@@ -27,6 +27,24 @@ class Turn {
   final String? direction;
 }
 
+/// One lane of the road before a turn.
+class Lane {
+  const Lane({required this.leadsToTurn, this.direction});
+
+  /// Reads a lane as TripWords.kt writes it.
+  factory Lane.fromMap(Map<Object?, Object?> map) {
+    // Valhalla writes "slight left" here, and Ferrostar's turns say "SLIGHT_LEFT".
+    final direction = (map['direction'] as String?)?.toUpperCase().replaceAll(' ', '_');
+    return Lane(leadsToTurn: map['leadsToTurn'] as bool, direction: direction);
+  }
+
+  /// Whether somebody in this lane can go the way of the trip.
+  final bool leadsToTurn;
+
+  /// The way it goes, like "SLIGHT_LEFT".
+  final String? direction;
+}
+
 /// Where the person is on their trip, about once a second.
 class TripUpdate {
   const TripUpdate({
@@ -40,6 +58,7 @@ class TripUpdate {
     this.timeLeft = Duration.zero,
     this.stopsLeft = 1,
     this.turn,
+    this.lanes = const [],
     this.turnAfter,
   });
 
@@ -58,6 +77,10 @@ class TripUpdate {
       timeLeft: Duration(seconds: (map['secondsLeft'] as double).round()),
       stopsLeft: map['stopsLeft'] as int,
       turn: Turn.fromMap(map['turn'] as Map<Object?, Object?>?),
+      lanes: [
+        for (final lane in map['lanes'] as List<Object?>)
+          Lane.fromMap(lane as Map<Object?, Object?>),
+      ],
       turnAfter: Turn.fromMap(map['turnAfter'] as Map<Object?, Object?>?),
     );
   }
@@ -80,6 +103,10 @@ class TripUpdate {
   /// The stops still to come, with the destination.
   final int stopsLeft;
   final Turn? turn;
+
+  /// The lanes before [turn], from left to right. Empty until it is near, and
+  /// where the map doesn't know them.
+  final List<Lane> lanes;
 
   /// Only when it follows soon after [turn].
   final Turn? turnAfter;

@@ -31,6 +31,8 @@ UNWANTED_ROADS = {"tolls": "use_tolls", "highways": "use_highways"}
 # For the speed limits. Without a filter Valhalla sends none.
 LIMIT_ATTRIBUTES = ["shape_attributes.speed_limit", "shape_attributes.length"]
 KM_PER_MILE = 1.609344
+# Valhalla shows the lanes 400 meters before a turn. On a freeway that is 13 seconds.
+LANES_SHOWN_METERS = 800
 
 # How far before and after a place the trip may leave its route, in kilometers.
 DETOUR_KM = {"drive": 5, "walk": 1, "cycle": 2}
@@ -101,6 +103,15 @@ def take_speed_limits(route):
             limits.append({"meters_from_end": round(meters_left), "mph": mph})
     limits.reverse()
     return limits
+
+
+def show_lanes_sooner(route):
+    """Moves the signs with the lanes further ahead of their turn."""
+    for leg in route.get("legs", []):
+        for step in leg.get("steps", []):
+            for sign in step.get("bannerInstructions", []):
+                if sign.get("sub"):
+                    sign["distanceAlongGeometry"] = min(step["distance"], LANES_SHOWN_METERS)
 
 
 def heading_between(start, end):
@@ -177,6 +188,7 @@ class ValhallaRoutes:
         if mode == "drive":
             for route in routes:
                 route["speed_limits"] = take_speed_limits(route)
+                show_lanes_sooner(route)
         return routes
 
     def added_seconds(self, route, distances, place, km_ahead, mode):

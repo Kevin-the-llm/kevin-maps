@@ -1,5 +1,6 @@
 package io.github.kevin_the_llm.kevinmaps
 
+import uniffi.ferrostar.LaneInfo
 import uniffi.ferrostar.RouteDeviation
 import uniffi.ferrostar.TripState
 import uniffi.ferrostar.VisualInstructionContent
@@ -29,6 +30,7 @@ private fun describeNavigation(trip: TripState.Navigating): Map<String, Any?> {
         "secondsLeft" to trip.progress.durationRemaining,
         "stopsLeft" to trip.remainingWaypoints.size,
         "turn" to trip.visualInstruction?.primaryContent?.let(::describeTurn),
+        "lanes" to trip.visualInstruction?.subContent?.laneInfo.orEmpty().map(::describeLane),
         "turnAfter" to turnAfter(trip)?.let(::describeTurn),
     )
 }
@@ -44,4 +46,10 @@ private fun describeTurn(turn: VisualInstructionContent): Map<String, Any?> = ma
     "text" to turn.text,
     "type" to turn.maneuverType?.name,
     "direction" to turn.maneuverModifier?.name,
+)
+
+/** The direction to take from this lane, or else the first one that it allows. */
+private fun describeLane(lane: LaneInfo): Map<String, Any?> = mapOf(
+    "leadsToTurn" to lane.active,
+    "direction" to (lane.activeDirection ?: lane.directions.firstOrNull()),
 )
