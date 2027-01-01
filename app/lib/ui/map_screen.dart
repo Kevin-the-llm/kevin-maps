@@ -427,7 +427,7 @@ class _MapScreenState extends State<MapScreen> {
     List<TripRoute> otherRoutes,
     TripEnd destination,
     TravelMode mode,
-    AddedStop? stop,
+    List<AddedStop> stops,
   ) {
     final trip = OngoingTrip(
       guide: widget.tripGuide!,
@@ -437,7 +437,7 @@ class _MapScreenState extends State<MapScreen> {
       otherRoutes: otherRoutes,
       destination: destination,
       mode: mode,
-      stop: stop,
+      stops: stops,
     );
     return widget.trips.start(trip);
   }

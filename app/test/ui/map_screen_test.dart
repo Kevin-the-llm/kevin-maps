@@ -260,12 +260,12 @@ void main() {
     expect(find.text('+2 min'), findsOneWidget);
     await tester.tap(find.text('Riverside Gas'));
     await tester.pumpAndSettle();
-    expect(find.text('With a stop at Riverside Gas'), findsOneWidget);
+    expect(find.text('Riverside Gas'), findsOneWidget);
     expect(_map(tester).choices, hasLength(1));
 
     await tester.tap(find.byTooltip('Remove the stop'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('With a stop'), findsNothing);
+    expect(find.text('Riverside Gas'), findsNothing);
     expect(_map(tester).choices, isEmpty);
     expect(find.text('Elm Street'), findsOneWidget);
   });

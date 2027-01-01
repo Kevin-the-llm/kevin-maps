@@ -93,6 +93,22 @@ class TripRoute {
     ];
   }
 
+  /// Says how far before the end each of the [stops] on this route comes. They
+  /// have to be in the order of the trip.
+  List<AddedStop> placeStops(List<AddedStop> stops) {
+    final legs = (json['legs'] as List<Object?>? ?? const []).cast<Map<String, Object?>>();
+    // The demo's route has no legs.
+    if (legs.length != stops.length + 1) return stops;
+    final placedStops = <AddedStop>[];
+    var metersFromEnd = 0.0;
+    for (var index = stops.length - 1; index >= 0; index--) {
+      metersFromEnd += (legs[index + 1]['distance'] as num).toDouble();
+      final stop = stops[index];
+      placedStops.add(AddedStop(name: stop.name, point: stop.point, metersFromEnd: metersFromEnd));
+    }
+    return placedStops.reversed.toList();
+  }
+
   /// The same route with newer [news] about it.
   TripRoute withNews(RoadNews news) {
     return TripRoute(

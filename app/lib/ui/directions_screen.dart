@@ -22,13 +22,16 @@ import 'turn_list.dart';
 /// How much of the map's top the card with the two ends covers.
 const _coveredTop = 130.0;
 
+/// The server takes ten points, with the start and the destination.
+const _mostStops = 8;
+
 /// Starts a trip on [route] from where the person is. Returns why it can't, or null.
 typedef StartTrip = Future<String?> Function(
   TripRoute route,
   List<TripRoute> otherRoutes,
   TripEnd destination,
   TravelMode mode,
-  AddedStop? stop,
+  List<AddedStop> stops,
 );
 
 /// The ways from one place to another, on the map and in a list.
@@ -81,12 +84,12 @@ class _DirectionsScreenState extends State<DirectionsScreen> {
   late TripEnd? _destination = widget.destination;
   late TravelMode _mode = widget.mode;
 
-  /// Goes away with a change of an end, because it was on the old way.
-  late AddedStop? _stop = widget.stop;
+  /// In the order of the trip.
+  late List<AddedStop> _stops = [?widget.stop];
 
-  /// Always the same list until the stop changes, because the map draws a new
+  /// Always the same list until the stops change, because the map draws a new
   /// list again.
-  late List<GeoPoint> _stopPoints = [?_stop?.point];
+  late List<GeoPoint> _stopPoints = _pointsOf(_stops);
   int _chosenRoute = 0;
 
   /// What the server answered so far. A mode without an entry is still asked.
@@ -142,7 +145,8 @@ class _DirectionsScreenState extends State<DirectionsScreen> {
 
   void _fitRoutes() {
     final points = [for (final route in _routes) ...route.points];
-    if (points.isNotEmpty) _move = MoveToFit(points, coveredTop: _coveredTop);
+    final coveredTop = _coveredTop + stopsHeight(_stops.length);
+    if (points.isNotEmpty) _move = MoveToFit(points, coveredTop: coveredTop);
   }
 
   List<TripRoute> get _routes => _answers[_mode]?.routes ?? const [];
@@ -162,26 +166,38 @@ class _DirectionsScreenState extends State<DirectionsScreen> {
     });
   }
 
-  void _dropStop() {
-    _stop = null;
-    _stopPoints = const [];
-  }
+  List<GeoPoint> _pointsOf(List<AddedStop> stops) => [for (final stop in stops) stop.point];
 
-  void _removeStop() {
+  void _changeStops(List<AddedStop> stops) {
     setState(() {
-      _dropStop();
+      _stops = stops;
+      _stopPoints = _pointsOf(stops);
       _findRoutes();
     });
+  }
+
+  Future<void> _addStop() async {
+    final place = await _searchEnd();
+    if (place == null || !mounted) return;
+    // The trip finds out where it comes when it has a route.
+    final stop = AddedStop(name: place.name, point: place.point, metersFromEnd: 0);
+    _changeStops([..._stops, stop]);
+  }
+
+  void _removeStop(int index) => _changeStops([..._stops]..removeAt(index));
+
+  void _moveStop(int from, int to) {
+    final stops = [..._stops];
+    final stop = stops.removeAt(from);
+    stops.insert(to, stop);
+    _changeStops(stops);
   }
 
   void _swapEnds() {
-    setState(() {
-      _dropStop();
-      final oldStart = _start;
-      _start = _destination;
-      _destination = oldStart;
-      _findRoutes();
-    });
+    final oldStart = _start;
+    _start = _destination;
+    _destination = oldStart;
+    _changeStops(_stops.reversed.toList());
   }
 
   Future<TripEnd?> _searchEnd() async {
@@ -200,7 +216,6 @@ class _DirectionsScreenState extends State<DirectionsScreen> {
     final start = await _searchEnd();
     if (start == null || !mounted) return;
     setState(() {
-      _dropStop();
       _start = start;
       _findRoutes();
     });
@@ -210,7 +225,6 @@ class _DirectionsScreenState extends State<DirectionsScreen> {
     final destination = await _searchEnd();
     if (destination == null || !mounted) return;
     setState(() {
-      _dropStop();
       _destination = destination;
       _findRoutes();
     });
@@ -237,7 +251,7 @@ class _DirectionsScreenState extends State<DirectionsScreen> {
   Future<void> _startTrip() async {
     final route = _routes[_chosenRoute];
     final otherRoutes = [..._routes]..remove(route);
-    final problem = await widget.startTrip!(route, otherRoutes, _destination!, _mode, _stop);
+    final problem = await widget.startTrip!(route, otherRoutes, _destination!, _mode, _stops);
     if (problem == null || !mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(problem)));
   }
@@ -260,6 +274,9 @@ class _DirectionsScreenState extends State<DirectionsScreen> {
                       onChangeStart: _changeStart,
                       onChangeDestination: _changeDestination,
                       onSwap: _swapEnds,
+                      stops: _stops,
+                      onRemoveStop: _removeStop,
+                      onMoveStop: _moveStop,
                     ),
                   ),
                 ),
@@ -271,9 +288,18 @@ class _DirectionsScreenState extends State<DirectionsScreen> {
             child: ConstrainedBox(
               // On a small or sideways phone the list scrolls, and the map stays.
               constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height / 2),
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.all(16),
-                child: _buildChoices(),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Flexible(
+                    child: SingleChildScrollView(
+                      padding: const EdgeInsets.all(16),
+                      child: _buildChoices(),
+                    ),
+                  ),
+                  // Below the list, so that nobody has to scroll to start.
+                  if (_canStart) _buildStartButton(),
+                ],
               ),
             ),
           ),
@@ -302,20 +328,13 @@ class _DirectionsScreenState extends State<DirectionsScreen> {
     }
     final answer = _answers[_mode];
     final problem = answer?.problem;
-    final stop = _stop;
     return Column(
       mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
       spacing: 8,
       children: [
         TravelModePicker(answers: _answers, chosen: _mode, onChoose: _chooseMode),
-        if (stop != null)
-          InputChip(
-            avatar: const Icon(Icons.add_location_alt_outlined),
-            label: Text('With a stop at ${stop.name}'),
-            deleteButtonTooltipMessage: 'Remove the stop',
-            onDeleted: _removeStop,
-          ),
-        if (_mode == TravelMode.drive) ?_buildRoadChoice(),
+        _buildWishes(),
         if (answer == null) const LinearProgressIndicator(),
         if (problem != null) Text(problem),
         for (final (index, route) in _routes.indexed)
@@ -326,13 +345,6 @@ class _DirectionsScreenState extends State<DirectionsScreen> {
           ),
         if (_routes.isNotEmpty) Text(routesNoteText(_routes[_chosenRoute].news)),
         ?_buildTurnsButton(),
-        if (_canStart)
-          FilledButton.icon(
-            onPressed: _startTrip,
-            style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(56)),
-            icon: const Icon(Icons.navigation),
-            label: const Text('Start', style: TextStyle(fontSize: 18)),
-          ),
       ],
     );
   }
@@ -349,22 +361,41 @@ class _DirectionsScreenState extends State<DirectionsScreen> {
     );
   }
 
-  /// Returns null where the person can't choose the roads.
-  Widget? _buildRoadChoice() {
+  Widget _buildStartButton() {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+      child: FilledButton.icon(
+        onPressed: _startTrip,
+        style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(56)),
+        icon: const Icon(Icons.navigation),
+        label: const Text('Start', style: TextStyle(fontSize: 18)),
+      ),
+    );
+  }
+
+  /// What the person can change about the way.
+  Widget _buildWishes() {
     final unwantedRoads = widget.unwantedRoads;
-    if (unwantedRoads == null) return null;
+    final canChooseRoads = unwantedRoads != null && _mode == TravelMode.drive;
     return Wrap(
       spacing: 8,
       children: [
-        for (final kind in RoadKind.values)
-          FilterChip(
-            label: Text(switch (kind) {
-              RoadKind.tolls => 'Avoid tolls',
-              RoadKind.highways => 'Avoid highways',
-            }),
-            selected: unwantedRoads.kinds.contains(kind),
-            onSelected: (isAvoided) => _setAvoided(kind, isAvoided),
+        if (_stops.length < _mostStops)
+          ActionChip(
+            avatar: const Icon(Icons.add_location_alt_outlined),
+            label: const Text('Add a stop'),
+            onPressed: _addStop,
           ),
+        if (canChooseRoads)
+          for (final kind in RoadKind.values)
+            FilterChip(
+              label: Text(switch (kind) {
+                RoadKind.tolls => 'Avoid tolls',
+                RoadKind.highways => 'Avoid highways',
+              }),
+              selected: unwantedRoads.kinds.contains(kind),
+              onSelected: (isAvoided) => _setAvoided(kind, isAvoided),
+            ),
       ],
     );
   }
