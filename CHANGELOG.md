@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.38.0](https://github.com/Kevin-the-llm/kevin-maps/compare/v0.37.0...v0.38.0) (2027-01-01)
+
+
+### Features
+
+* show the speed limit on nearly every road in Iowa ([#96](https://github.com/Kevin-the-llm/kevin-maps/issues/96)) ([926a7c9](https://github.com/Kevin-the-llm/kevin-maps/commit/926a7c9c59aef8a9fb49ffcd476e2a053a178b9b))
+* show which lanes to take before a turn ([#94](https://github.com/Kevin-the-llm/kevin-maps/issues/94)) ([ec9be76](https://github.com/Kevin-the-llm/kevin-maps/commit/ec9be765116a466350b0a416efa0afd85a4a78ff))
+
 ## [0.37.0](https://github.com/Kevin-the-llm/kevin-maps/compare/v0.36.0...v0.37.0) (2027-01-01)
 
 
