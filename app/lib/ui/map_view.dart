@@ -136,6 +136,7 @@ typedef BuildMap = Widget Function({
   int chosenRoute,
   List<GeoPoint> choices,
   List<PersonOnMap> people,
+  GeoPoint? parkedCar,
   required bool showsMyLocation,
   bool isOnTrip,
   TripPlace? tripPlace,
@@ -157,6 +158,7 @@ class MapView extends StatefulWidget {
     this.chosenRoute = 0,
     this.choices = const [],
     this.people = const [],
+    this.parkedCar,
     required this.showsMyLocation,
     this.isOnTrip = false,
     this.tripPlace,
@@ -182,6 +184,9 @@ class MapView extends StatefulWidget {
 
   /// Marked with the first letter of their name.
   final List<PersonOnMap> people;
+
+  /// Marked with a P. Null when nobody knows where it is.
+  final GeoPoint? parkedCar;
 
   /// Where the map has to go. Null until something moves it.
   final MapMove? move;
@@ -244,6 +249,7 @@ class _MapViewState extends State<MapView> {
     final hasNewPins =
         widget.pin != oldWidget.pin ||
         widget.choices != oldWidget.choices ||
+        widget.parkedCar != oldWidget.parkedCar ||
         widget.people != oldWidget.people;
     // The events on the route are drawn with the pins.
     if (hasNewPins || hasNewRoute) unawaited(_whileOpen(_drawPins));
@@ -394,20 +400,24 @@ class _MapViewState extends State<MapView> {
     final pin = widget.pin;
     final choices = widget.choices;
     final people = widget.people;
+    final parkedCar = widget.parkedCar;
     final events = _eventsOnRoute;
     await controller.clearCircles();
     await controller.clearSymbols();
     // They changed in the meantime, and draw themselves.
-    final areSamePlaces = pin == widget.pin && choices == widget.choices;
+    final areSamePlaces =
+        pin == widget.pin && choices == widget.choices && parkedCar == widget.parkedCar;
     if (!areSamePlaces || people != widget.people || events != _eventsOnRoute) return;
     await controller.addCircles([
       for (final event in events)
         if (event.kind != RoadEventKind.winter) _eventCircle(event, colors),
+      if (parkedCar != null) _circle(parkedCar, 14, colors),
       if (pin != null) _circle(pin, 10, colors),
       for (final choice in choices) _choiceCircle(choice, pin, colors),
       for (final person in people) _personCircle(person, colors),
     ]);
     await controller.addSymbols([
+      if (parkedCar != null) _text('P', parkedCar, colors.onPrimary),
       for (final (index, choice) in choices.indexed)
         _text('${index + 1}', choice, colors.onPrimary),
       for (final person in people) _text(firstLetter(person.name), person.point, colors.surface),

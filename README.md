@@ -12,7 +12,8 @@ both. All results of a search can show on the map, with a number each. Direction
 ways to get there by car, on foot or by bike. You can add up to eight stops in any
 order, avoid tolls and highways, and see a list of all turns, also during a trip. For a time to
 leave or to arrive, the app says when to go, and can set an alarm for it. It counts no
-traffic for later. Traffic jams show only on Iowa's freeways
+traffic for later. On Android, the app remembers where a drive ended, for two days and
+only on the phone, and shows the way back to the car. Traffic jams show only on Iowa's freeways
 and a few other highways, where the state has sensors. In Iowa and Minnesota they go
 around closed roads. They also show crashes, roadwork, snow and ice on the way, as far as
 the states tell. During a trip, the app looks again every five minutes. On Android, a trip
