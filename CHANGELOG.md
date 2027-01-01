@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.37.0](https://github.com/Kevin-the-llm/kevin-maps/compare/v0.36.0...v0.37.0) (2027-01-01)
+
+
+### Features
+
+* show the speed limit and your speed on a drive ([#92](https://github.com/Kevin-the-llm/kevin-maps/issues/92)) ([b2d4634](https://github.com/Kevin-the-llm/kevin-maps/commit/b2d4634f9f537a64b83a40a66fcdb9cf4906fef6))
+
 ## [0.36.0](https://github.com/Kevin-the-llm/kevin-maps/compare/v0.35.0...v0.36.0) (2027-01-01)
 
 
