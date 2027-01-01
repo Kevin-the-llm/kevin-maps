@@ -65,6 +65,7 @@ class MapScreen extends StatefulWidget {
     this.placeSharing,
     this.unwantedRoads,
     this.parkedCar,
+    this.findSatelliteYear,
     this.buildMap = MapView.new,
     this.locationAccess = const DeviceLocationAccess(),
   });
@@ -101,6 +102,10 @@ class MapScreen extends StatefulWidget {
 
   /// Null where the app can't guide a drive: on the website and in the demo.
   final ParkedCar? parkedCar;
+
+  /// Asks which year the home's photos from above are from. It answers null when
+  /// it has none. Null in the demo.
+  final Future<int?> Function()? findSatelliteYear;
   final BuildMap buildMap;
   final LocationAccess locationAccess;
 
@@ -122,6 +127,10 @@ class _MapScreenState extends State<MapScreen> {
   MapMove? _move;
   bool _showsMyLocation = false;
 
+  /// Null until the home said that it has photos from above.
+  int? _satelliteYear;
+  bool _showsSatellite = false;
+
   /// Null until the phone or the browser knows it.
   GeoPoint? _myLocation;
 
@@ -141,6 +150,7 @@ class _MapScreenState extends State<MapScreen> {
     super.initState();
     _placesLoaded = _myPlaces.load();
     unawaited(_showMyLocationIfAllowed());
+    unawaited(_findSatellite());
     widget.links?.listen(_openLink);
     widget.parkedCar?.addListener(_parkedCarChanged);
     _sharedPlaces.addListener(_sharedPlacesChanged);
@@ -154,6 +164,17 @@ class _MapScreenState extends State<MapScreen> {
     _myPlaces.dispose();
     _sharedPlaces.dispose();
     super.dispose();
+  }
+
+  Future<void> _findSatellite() async {
+    try {
+      final year = await widget.findSatelliteYear?.call();
+      if (mounted) setState(() => _satelliteYear = year);
+    } on ServerRefused {
+      // A server from before the photos.
+    } on NotHome {
+      // Without a connection there is no satellite view either.
+    }
   }
 
   void _parkedCarChanged() => setState(() {});
@@ -487,6 +508,7 @@ class _MapScreenState extends State<MapScreen> {
       choices: _resultPoints,
       people: _people,
       parkedCar: widget.parkedCar?.spot?.point,
+      satelliteYear: _showsSatellite ? _satelliteYear : null,
       showsMyLocation: _showsMyLocation,
       onCenterChanged: (center) => _center = center,
       onMyLocation: _myLocationChanged,
@@ -514,7 +536,7 @@ class _MapScreenState extends State<MapScreen> {
               children: [
                 Positioned.fill(child: _buildMap()),
                 if (widget.serverAddress == null) const _DemoNote(),
-                Positioned(right: 16, bottom: 48, child: _buildLocateButton()),
+                Positioned(right: 16, bottom: 48, child: _buildMapButtons()),
                 SafeArea(
                   child: Padding(padding: const EdgeInsets.all(16), child: _buildSearchBar()),
                 ),
@@ -590,6 +612,25 @@ class _MapScreenState extends State<MapScreen> {
           ],
         ),
       ),
+    );
+  }
+
+  Widget _buildMapButtons() {
+    return Column(
+      spacing: 12,
+      children: [if (_satelliteYear != null) _buildSatelliteButton(), _buildLocateButton()],
+    );
+  }
+
+  Widget _buildSatelliteButton() {
+    final colors = Theme.of(context).colorScheme;
+    return FloatingActionButton(
+      heroTag: 'satellite',
+      tooltip: _showsSatellite ? 'Show the map' : 'Show it from above',
+      onPressed: () => setState(() => _showsSatellite = !_showsSatellite),
+      backgroundColor: colors.surfaceContainerLowest,
+      foregroundColor: colors.onSurface,
+      child: Icon(_showsSatellite ? Icons.map_outlined : Icons.satellite_alt),
     );
   }
 

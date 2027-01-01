@@ -9,6 +9,7 @@ import 'package:kevinmaps/data/demo_routes_api.dart';
 import 'package:kevinmaps/data/demo_search_api.dart';
 import 'package:kevinmaps/data/kevin_api.dart';
 import 'package:kevinmaps/data/models.dart';
+import 'package:kevinmaps/data/maps_server.dart';
 import 'package:kevinmaps/data/parked_car.dart';
 import 'package:kevinmaps/data/search_api.dart';
 import 'package:kevinmaps/data/sentence_recorder.dart';
@@ -87,6 +88,7 @@ Future<void> _openMap(
   AppLinks? links,
   SharingApi sharingApi = const DemoSharingApi(),
   ParkedCar? parkedCar,
+  Future<int?> Function()? findSatelliteYear,
 }) async {
   await tester.pumpWidget(
     MaterialApp(
@@ -100,6 +102,7 @@ Future<void> _openMap(
         recorder: recorder,
         links: links,
         parkedCar: parkedCar,
+        findSatelliteYear: findSatelliteYear,
         onSignOut: (_) {},
         trips: Trips(),
         buildMap: FakeMap.new,
@@ -200,6 +203,30 @@ void main() {
     await tester.tap(find.byTooltip('Forget where the car is'));
     await tester.pumpAndSettle();
     expect(_map(tester).parkedCar, isNull);
+  });
+
+  testWidgets('shows the photos from above, where the home has them', (tester) async {
+    final access = FakeLocationAccess();
+    await _openMap(tester, access, findSatelliteYear: () async => 2023);
+    await tester.pumpAndSettle();
+    expect(_map(tester).satelliteYear, isNull);
+    await tester.tap(find.byTooltip('Show it from above'));
+    await tester.pump();
+    expect(_map(tester).satelliteYear, 2023);
+    await tester.tap(find.byTooltip('Show the map'));
+    await tester.pump();
+    expect(_map(tester).satelliteYear, isNull);
+  });
+
+  testWidgets('a home without photos has no button for them', (tester) async {
+    final access = FakeLocationAccess();
+    await _openMap(
+      tester,
+      access,
+      findSatelliteYear: () async => throw const ServerRefused('There is nothing here.'),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Show it from above'), findsNothing);
   });
 
   testWidgets('a held spot gets a pin at once, and then its address', (tester) async {

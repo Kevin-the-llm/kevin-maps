@@ -1,9 +1,12 @@
 """The map file: every tile of the map, in one SQLite file.
 
 A tile is a square of the map at one zoom. Its content is a gzipped vector tile,
-the way the phone and the browser read it.
+the way the phone and the browser read it. The photos from above are in a second
+file of the same form, as WebP pictures.
 """
 
+import contextlib
+import os
 import sqlite3
 
 SCHEMA = """
@@ -48,3 +51,16 @@ def read_tile(connection, zoom, x, y):
         "SELECT content FROM tiles WHERE zoom = ? AND x = ? AND y = ?", (zoom, x, y)
     ).fetchone()
     return row[0] if row else None
+
+
+def write_photo_year(connection, year):
+    """Notes in a file of photos which year they are from."""
+    connection.execute(f"PRAGMA user_version = {int(year)}")
+
+
+def read_photo_year(path):
+    """Returns the year of the photos in a file, or None when there is no file."""
+    if not os.path.exists(path):
+        return None
+    with contextlib.closing(open_map_file(path)) as connection:
+        return connection.execute("PRAGMA user_version").fetchone()[0]

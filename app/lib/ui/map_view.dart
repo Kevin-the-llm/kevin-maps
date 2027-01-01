@@ -137,6 +137,7 @@ typedef BuildMap = Widget Function({
   List<GeoPoint> choices,
   List<PersonOnMap> people,
   GeoPoint? parkedCar,
+  int? satelliteYear,
   required bool showsMyLocation,
   bool isOnTrip,
   TripPlace? tripPlace,
@@ -159,6 +160,7 @@ class MapView extends StatefulWidget {
     this.choices = const [],
     this.people = const [],
     this.parkedCar,
+    this.satelliteYear,
     required this.showsMyLocation,
     this.isOnTrip = false,
     this.tripPlace,
@@ -187,6 +189,9 @@ class MapView extends StatefulWidget {
 
   /// Marked with a P. Null when nobody knows where it is.
   final GeoPoint? parkedCar;
+
+  /// Shows the photos from above of this year. Null for the usual map.
+  final int? satelliteYear;
 
   /// Where the map has to go. Null until something moves it.
   final MapMove? move;
@@ -238,12 +243,13 @@ class _MapViewState extends State<MapView> {
     final brightness = Theme.of(context).brightness;
     if (brightness == _brightness) return;
     _brightness = brightness;
-    unawaited(_loadStyle(brightness));
+    unawaited(_loadStyle());
   }
 
   @override
   void didUpdateWidget(MapView oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (widget.satelliteYear != oldWidget.satelliteYear) unawaited(_loadStyle());
     final hasNewRoute =
         widget.routes != oldWidget.routes || widget.chosenRoute != oldWidget.chosenRoute;
     final hasNewPins =
@@ -258,12 +264,16 @@ class _MapViewState extends State<MapView> {
     if (widget.move != oldWidget.move) unawaited(_whileOpen(_followMove));
   }
 
-  Future<void> _loadStyle(Brightness brightness) async {
+  Future<void> _loadStyle() async {
+    final brightness = _brightness;
+    final satelliteYear = widget.satelliteYear;
     final style = await loadMapStyle(
       isDark: brightness == Brightness.dark,
       serverAddress: widget.serverAddress,
+      satelliteYear: satelliteYear,
     );
-    if (!mounted || brightness != _brightness) return;
+    // Another one was chosen in the meantime, which loads itself.
+    if (!mounted || brightness != _brightness || satelliteYear != widget.satelliteYear) return;
     setState(() {
       _style = style;
       _isStyleReady = false;

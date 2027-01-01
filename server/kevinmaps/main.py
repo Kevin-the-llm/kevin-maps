@@ -24,6 +24,7 @@ from kevinmaps.web import HomeWeb
 
 DEFAULT_SEARCH_FILE = "/data/search.sqlite"
 DEFAULT_MAP_FILE = "/data/map.sqlite"
+DEFAULT_SATELLITE_FILE = "/data/satellite/satellite.sqlite"
 DEFAULT_STORE_FILE = "/store/places.sqlite"
 
 
@@ -111,6 +112,7 @@ def make_services(environment):
         ears=make_ears(environment),
         calendar=make_calendar(environment),
         web=make_web(environment),
+        satellite_file=environment.get("KEVINMAPS_SATELLITE_FILE") or DEFAULT_SATELLITE_FILE,
         service_secret=environment.get("KEVINMAPS_SERVICE_SECRET", ""))
 
 

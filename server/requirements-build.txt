@@ -7,3 +7,5 @@ pyvalhalla==3.9.3
 osmium==4.4.0
 # Reads the map file that Protomaps publishes.
 pmtiles==3.8.2
+# Cuts the photos from above into tiles.
+pillow==13.0.0
