@@ -74,6 +74,24 @@ class SatelliteTest(unittest.TestCase):
         self.assertEqual(counts, {zoom: 1 for zoom in range(5, 15)} | {15: 4, 16: 16})
         self.assertEqual(Image.open(io.BytesIO(best_tile)).size, (512, 512))
 
+    def test_the_edge_of_iowa_is_clear_from_far_away(self):
+        self.make([(3932, 6100)])
+        with contextlib.closing(open_map_file(self.file)) as connection:
+            content = read_tile(connection, 13, 3932 // 2, 6100 // 2)
+        tile = Image.open(io.BytesIO(content)).convert("RGBA")
+        # The only photo is the top left quarter of this tile.
+        self.assertEqual(tile.getpixel((100, 100))[3], 255)
+        self.assertEqual(tile.getpixel((400, 400))[3], 0)
+
+    def test_a_new_year_removes_what_was_unfinished(self):
+        photos = [(3932, 6100), (3933, 6100)]
+        with self.assertRaises(OSError):
+            self.make(photos, trouble=1)
+        folder = os.path.dirname(self.file)
+        self.assertIn("2023.unfinished", os.listdir(folder))
+        self.assertEqual(len(self.make(photos, year=2025)), 2)
+        self.assertEqual(os.listdir(folder), ["satellite.sqlite"])
+
     def test_the_next_run_goes_on_where_the_last_one_stopped(self):
         photos = [(3932, 6100), (3933, 6100), (3934, 6100)]
         with self.assertRaises(OSError):

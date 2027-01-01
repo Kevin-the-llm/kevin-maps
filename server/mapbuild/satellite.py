@@ -190,8 +190,9 @@ def add_photos(connection):
 
 
 def join_tiles(connection, zoom, x, y):
-    """Makes one tile from the four below it. Iowa's edge can lack some of them."""
-    joined = Image.new("RGB", (2 * TILE_PIXELS, 2 * TILE_PIXELS), "white")
+    """Makes one tile from the four below it. Iowa's edge can lack some of them, and
+    stays clear there, so that the map's own ground shows."""
+    joined = Image.new("RGBA", (2 * TILE_PIXELS, 2 * TILE_PIXELS))
     for column in range(2):
         for row in range(2):
             content = read_tile(connection, zoom + 1, 2 * x + column, 2 * y + row)
@@ -211,6 +212,14 @@ def add_overview(connection):
     connection.commit()
 
 
+def remove_other_unfinished(folder, year):
+    """Deletes what a run began for another year. It can be 14 GB, and nothing would
+    finish it."""
+    for name in os.listdir(folder):
+        if ".unfinished" in name and not name.startswith(f"{year}."):
+            os.remove(os.path.join(folder, name))
+
+
 def make_satellite(data_folder):
     """Makes the file of the newest photos, and puts it in use only at the end."""
     folder = os.path.join(data_folder, FOLDER)
@@ -220,6 +229,7 @@ def make_satellite(data_folder):
         print(f"The photos of {year} are in use already", flush=True)
         return
     os.makedirs(folder, exist_ok=True)
+    remove_other_unfinished(folder, year)
     unfinished_path = os.path.join(folder, f"{year}.unfinished")
     with contextlib.closing(open_unfinished(unfinished_path)) as connection:
         add_photos(connection)
