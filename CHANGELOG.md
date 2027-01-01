@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.35.0](https://github.com/Kevin-the-llm/kevin-maps/compare/v0.34.0...v0.35.0) (2027-01-01)
+
+
+### Features
+
+* choose when to leave or when to arrive ([#87](https://github.com/Kevin-the-llm/kevin-maps/issues/87)) ([3ee07e7](https://github.com/Kevin-the-llm/kevin-maps/commit/3ee07e76f58d001aed5b777da0fcecccee91188a))
+
 ## [0.34.0](https://github.com/Kevin-the-llm/kevin-maps/compare/v0.33.0...v0.34.0) (2027-01-01)
 
 
