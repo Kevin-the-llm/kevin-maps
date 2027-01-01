@@ -6,7 +6,13 @@ import json
 import unittest
 import urllib.error
 
-from kevinmaps.api.auth import LibreChatAuth, LoginCheckDown, check_chat_url, parse_owners
+from kevinmaps.api.auth import (
+    LibreChatAuth,
+    LoginCheckDown,
+    check_chat_url,
+    parse_every_login,
+    parse_owners,
+)
 from kevinmaps.models import Person
 
 
@@ -51,6 +57,27 @@ class AuthTest(unittest.TestCase):
     def test_a_login_that_is_not_listed_gets_nothing(self):
         librechat = FakeLibreChat({"email": "alex@elsewhere.example", "name": "Alex"})
         self.assertIsNone(self.make_auth(librechat).person_for("token"))
+
+    def test_every_login_gets_in_when_the_household_wants_that(self):
+        librechat = FakeLibreChat({"email": "Sam@Example.com", "name": "Sam"})
+        auth = LibreChatAuth(
+            "https://chat.example.com/", frozenset(), librechat, every_login=True)
+        self.assertEqual(auth.person_for("token"), Person("u_sam@example.com", "Sam"))
+        self.assertTrue(auth.is_owner("u_sam@example.com"))
+
+    def test_an_answer_without_an_address_never_gets_in(self):
+        auth = LibreChatAuth(
+            "https://chat.example.com/", frozenset(), FakeLibreChat({"name": "Sam"}),
+            every_login=True)
+        self.assertIsNone(auth.person_for("token"))
+        self.assertFalse(auth.is_owner("u_"))
+
+    def test_only_true_opens_it_to_every_login(self):
+        self.assertTrue(parse_every_login(" True "))
+        self.assertFalse(parse_every_login(""))
+        self.assertFalse(parse_every_login("false"))
+        with self.assertRaises(ValueError):
+            parse_every_login("yes please")
 
     def test_a_refused_login_is_nobody(self):
         self.assertIsNone(self.make_auth(FakeLibreChat(http_error(401))).person_for("token"))

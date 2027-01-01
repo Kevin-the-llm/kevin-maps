@@ -5,6 +5,7 @@ read from the file.
 """
 
 import contextlib
+import datetime
 import json
 import os
 import secrets
@@ -20,8 +21,12 @@ MOST_RECENT = 20
 # There is only one of each, so a new one replaces the old one.
 ONLY_LABELS = ("home", "work")
 
+# Someone whose login is gone must not stay on the others' lists forever.
+DAYS_TO_KEEP_A_NAME = 30
+
 KEY_CHECK = "meta:key_check"
 NAMES = "meta:names"
+LAST_DAYS = "meta:last_days"
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS people (person TEXT PRIMARY KEY, sealed BLOB NOT NULL);
 """
@@ -34,8 +39,9 @@ class TooManyPlaces(Exception):
 class PlaceStore:
     """One connection behind a lock, shared by every request's thread."""
 
-    def __init__(self, path, keyring):
+    def __init__(self, path, keyring, find_today=datetime.date.today):
         self._keyring = keyring
+        self._find_today = find_today
         self._lock = threading.Lock()
         create_private_file(path)
         self._connection = sqlite3.connect(path, check_same_thread=False, isolation_level=None)
@@ -86,7 +92,7 @@ class PlaceStore:
             return lists
 
     def names(self):
-        """Returns the names of the people who opened the app, by person id."""
+        """Returns the names of the people who used the app lately, by person id."""
         with self._lock:
             return self._load_names()
 
@@ -94,16 +100,36 @@ class PlaceStore:
         """Keeps a person's name, so that others can share a trip with them."""
         with self._lock:
             names = self._load_names()
-            if names.get(person_id) != name:
-                self._write(NAMES, json.dumps({**names, person_id: name}).encode())
+            last_days = self._load_last_days()
+            today = self._find_today().isoformat()
+            if names.get(person_id) == name and last_days.get(person_id) == today:
+                return
+            names[person_id] = name
+            last_days[person_id] = today
+            kept_days = {kept_id: last_days[kept_id] for kept_id in names}
+            self._write(NAMES, json.dumps(names).encode())
+            self._write(LAST_DAYS, json.dumps(kept_days).encode())
 
     def stand_in_id(self, person_id):
         """Returns an id for the app, which doesn't hold the email address."""
         return self._keyring.blind("stand-in", person_id)
 
     def _load_names(self):
-        """Reads and decrypts the names."""
+        """Reads and decrypts the names, without those of people who stayed away."""
         content = self._read(NAMES)
+        names = {} if content is None else json.loads(content)
+        last_days = self._load_last_days()
+        oldest_day = self._find_today() - datetime.timedelta(days=DAYS_TO_KEEP_A_NAME)
+        recent_names = {}
+        for person_id, name in names.items():
+            last_day = last_days.get(person_id)
+            if last_day is not None and last_day >= oldest_day.isoformat():
+                recent_names[person_id] = name
+        return recent_names
+
+    def _load_last_days(self):
+        """Reads on which day each person last used the app, by person id."""
+        content = self._read(LAST_DAYS)
         return {} if content is None else json.loads(content)
 
     @contextlib.contextmanager

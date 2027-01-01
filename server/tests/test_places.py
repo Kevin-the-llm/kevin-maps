@@ -1,5 +1,6 @@
 """Saved places and recent searches: whose they are, and that the file hides them."""
 
+import datetime
 import os
 import tempfile
 import unittest
@@ -21,11 +22,12 @@ class PlaceStoreTest(unittest.TestCase):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
         self.path = os.path.join(folder.name, "places.sqlite")
+        self.today = datetime.date(2027, 1, 1)
         self.store = self.open(b"k" * 32)
 
     def open(self, key):
         """Opens the store with a key."""
-        store = PlaceStore(self.path, Keyring(key))
+        store = PlaceStore(self.path, Keyring(key), find_today=lambda: self.today)
         self.addCleanup(store.close)
         return store
 
@@ -45,6 +47,18 @@ class PlaceStoreTest(unittest.TestCase):
             content = file.read()
         self.assertNotIn(b"Alex", content)
         self.assertNotIn(b"example.com", content)
+
+    def test_a_name_goes_when_the_person_stays_away(self):
+        self.store.remember_name(ALEX, "Alex")
+        self.store.remember_name(SAM, "Sam")
+        self.today = datetime.date(2027, 1, 20)
+        self.store.remember_name(ALEX, "Alex")
+        self.today = datetime.date(2027, 1, 31)
+        self.assertEqual(self.store.names(), {ALEX: "Alex", SAM: "Sam"})
+        self.today = datetime.date(2027, 2, 1)
+        self.assertEqual(self.store.names(), {ALEX: "Alex"})
+        self.store.remember_name(SAM, "Sam")
+        self.assertEqual(self.store.names(), {ALEX: "Alex", SAM: "Sam"})
 
     def test_there_is_one_home(self):
         self.store.save(ALEX, make_place("Old house", "home"))

@@ -69,6 +69,7 @@ Every setting is an environment variable.
 | --- | --- |
 | `KEVINMAPS_CHAT_URL` | LibreChat, to check logins. `https://`, or `http://` to a Service inside the cluster |
 | `KEVINMAPS_OWNERS` | Whole email addresses allowed to use the app, comma-separated. Empty lets nobody in |
+| `KEVINMAPS_EVERY_LOGIN` | Optional: `true` lets in everyone with a login at LibreChat, and ignores the list. Only for a LibreChat without sign-up, where you make each login yourself |
 | `KEVINMAPS_CA_FILE` | Optional: a CA file for LibreChat, if its certificate is not public |
 | `KEVINMAPS_SEARCH_FILE` | The search file, default `/data/search.sqlite`. A new one is used at the next search |
 | `KEVINMAPS_MAP_FILE` | The map file, default `/data/map.sqlite`. A new one is used at the next request |

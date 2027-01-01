@@ -5,7 +5,7 @@ GET /api/user whose login it is. The token is never stored or logged: the
 cache is keyed by its SHA-256.
 
 Only the whole addresses in KEVINMAPS_OWNERS get in. An empty list lets nobody
-in.
+in. With KEVINMAPS_EVERY_LOGIN, everyone with a login at LibreChat gets in.
 """
 
 import hashlib
@@ -56,6 +56,16 @@ def parse_owners(text):
     return frozenset(owners)
 
 
+def parse_every_login(text):
+    """Reads KEVINMAPS_EVERY_LOGIN. A typing error must not open the door."""
+    setting = text.strip().lower()
+    if setting in ("", "false"):
+        return False
+    if setting == "true":
+        return True
+    raise ValueError("KEVINMAPS_EVERY_LOGIN is true or false")
+
+
 def user_id_for(address):
     """Returns a person's id. The other Kevin apps use the same one."""
     return "u_" + address.strip().lower()
@@ -90,10 +100,11 @@ def open_without_redirects(ca_file=None):
 class LibreChatAuth:
     """Turns a chat token into a Person."""
 
-    def __init__(self, chat_url, owners, open_url, clock=time.monotonic):
+    def __init__(self, chat_url, owners, open_url, clock=time.monotonic, every_login=False):
         check_chat_url(chat_url)
         self.user_url = chat_url.rstrip("/") + "/api/user"
         self.owners = owners
+        self.every_login = every_login
         self._open_url = open_url
         self._clock = clock
         self._lock = threading.Lock()
@@ -101,8 +112,14 @@ class LibreChatAuth:
         self._checked_logins = {}
 
     def is_owner(self, user_id):
-        """True while this person is still listed in KEVINMAPS_OWNERS."""
-        return user_id.removeprefix("u_") in self.owners
+        """True while this person may use Kevin Maps."""
+        return self._may_enter(user_id.removeprefix("u_"))
+
+    def _may_enter(self, address):
+        """Says whether the owner of this LibreChat address gets in."""
+        if self.every_login:
+            return address != ""
+        return address in self.owners
 
     def person_for(self, token):
         """Returns whose login this is, or None. Raises LoginCheckDown."""
@@ -160,7 +177,7 @@ class LibreChatAuth:
     def _listed_person(self, user):
         """Returns the Person for LibreChat's answer if they are an owner."""
         address = str(user.get("email") or "").strip().lower()
-        if address not in self.owners:
+        if not self._may_enter(address):
             log("login_not_listed")
             return None
         name = str(user.get("name") or user.get("username") or address)

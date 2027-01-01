@@ -18,7 +18,7 @@ MAX_TRIP_KM = 10_000
 def list_people(request):
     """Returns the names of the others in the household, by person id.
 
-    They are the people who opened Kevin Maps, and may still use it."""
+    They are the people who used Kevin Maps lately, and may still use it."""
     services = request.server.services
     people = {}
     for person_id, name in store_of(request).names().items():
@@ -105,6 +105,8 @@ def post_shared_place(request):
     report = PlaceReport(
         latitude=read_degrees(body, "latitude", 90), longitude=read_degrees(body, "longitude", 180))
     most_seconds = read_place_seconds(body)
+    # The phone reports for weeks while nobody opens the app.
+    store_of(request).remember_name(request.person.id, request.person.name)
     viewer_ids = read_viewers(request, body)
     request.server.services.shared_places.share(request.person.id, viewer_ids, report, most_seconds)
     return 200, {"shared_with": len(viewer_ids)}
@@ -148,7 +150,7 @@ def list_shared(request, shared_reports, names, report_json):
 def get_shared(request):
     """GET /v1/shared
 
-    Every open app asks this, so it is also where the household's names come from."""
+    Every open app asks this, so most of the household's names come from here."""
     services = request.server.services
     store_of(request).remember_name(request.person.id, request.person.name)
     names = list_people(request)
