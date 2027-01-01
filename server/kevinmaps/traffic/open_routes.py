@@ -55,21 +55,22 @@ def without_closures(checked):
     return [route for route in checked if not route.closures()]
 
 
-def ask_around(routes, stops, mode, avoid):
+def ask_around(routes, stops, mode, avoid, unwanted_roads):
     """Asks for routes around closed roads. Returns None when there are none."""
     try:
-        return routes.find(stops, mode, avoid)
+        return routes.find(stops, mode, avoid, unwanted_roads)
     except (NoRoute, RoutesDown):
         # The way through the closure is better than no way. It says so.
         return None
 
 
-def find_open_routes(routes, stops, mode, events, speeds):
+def find_open_routes(routes, stops, mode, events, speeds, unwanted_roads=()):
     """Returns the best routes that no closure is known on.
 
     Only a road that a route really uses is avoided, and the new route is checked
     again. When every way is closed, the routes come with their closures."""
-    checked = [check_route(route, events, speeds) for route in routes.find(stops, mode)]
+    found = routes.find(stops, mode, unwanted_roads=unwanted_roads)
+    checked = [check_route(route, events, speeds) for route in found]
     open_routes = without_closures(checked)
     avoid = []
     met_closures = {}
@@ -80,7 +81,7 @@ def find_open_routes(routes, stops, mode, events, speeds):
         for closure in best.closures():
             met_closures[closure.event.id] = closure
             avoid.extend(points_to_avoid(closure, best.spots))
-        found = ask_around(routes, stops, mode, avoid)
+        found = ask_around(routes, stops, mode, avoid, unwanted_roads)
         if found is None:
             break
         checked = [check_route(route, events, speeds) for route in found]

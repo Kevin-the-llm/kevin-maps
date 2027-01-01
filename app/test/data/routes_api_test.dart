@@ -7,8 +7,10 @@ import 'package:kevinmaps/data/models.dart';
 import 'package:kevinmaps/data/polyline.dart';
 import 'package:kevinmaps/data/road_news.dart';
 import 'package:kevinmaps/data/routes_api.dart';
+import 'package:kevinmaps/data/unwanted_roads.dart';
 
 import 'fake_server.dart';
+import 'memory_kept_values.dart';
 
 const _start = GeoPoint(41.59, -93.61);
 const _destination = GeoPoint(42.03, -93.63);
@@ -87,7 +89,7 @@ void main() {
         ],
       }),
     );
-    final api = HttpRoutesApi(serverWith(http));
+    final api = HttpRoutesApi(serverWith(http), UnwantedRoads(MemoryKeptValues()));
     final routes = await api.findRoutes(_start, _destination, TravelMode.cycle, via: [_ankeny]);
     expect(http.url.toString(), 'https://maps.example/v1/routes');
     expect(jsonDecode(http.body), {
@@ -110,6 +112,23 @@ void main() {
     expect(routes.single.news.events.first.kmAhead, 20.5);
     expect(routes.single.news.events.last.kind, RoadEventKind.slow);
     expect(routes.single.durationNow, const Duration(seconds: 2414));
+  });
+
+  test('avoids roads only by car, and after a restart too', () async {
+    final kept = MemoryKeptValues();
+    await UnwantedRoads(kept).setAvoided(RoadKind.highways, isAvoided: true);
+    final unwantedRoads = UnwantedRoads(kept);
+    await unwantedRoads.load();
+    final http = FakeHttp(200, '{"routes": []}');
+    final api = HttpRoutesApi(serverWith(http), unwantedRoads);
+    await api.findRoutes(_start, _destination, TravelMode.drive);
+    expect((jsonDecode(http.body) as Map)['avoid'], ['highways']);
+    await api.findRoutes(_start, _destination, TravelMode.walk);
+    expect(jsonDecode(http.body), isNot(contains('avoid')));
+
+    await unwantedRoads.setAvoided(RoadKind.highways, isAvoided: false);
+    await api.findRoutes(_start, _destination, TravelMode.drive);
+    expect(jsonDecode(http.body), isNot(contains('avoid')));
   });
 
   test('sends the roads of the driven route, and reads what happens on them', () async {
@@ -146,7 +165,10 @@ void main() {
         'events': [event],
       }),
     );
-    final news = await HttpRoutesApi(serverWith(http)).findNews(route, TravelMode.drive);
+    final news = await HttpRoutesApi(
+      serverWith(http),
+      UnwantedRoads(MemoryKeptValues()),
+    ).findNews(route, TravelMode.drive);
     expect(http.url.toString(), 'https://maps.example/v1/routes/events');
     final sent = {'name': 'Union Rd', 'ref': '', 'geometry': 'abc', 'distance': 900, 'duration': 0};
     expect(jsonDecode(http.body), {
@@ -158,7 +180,10 @@ void main() {
   });
 
   test("no way there has the server's words", () async {
-    final api = HttpRoutesApi(serverWith(FakeHttp(404, '{"error": "No way there on this map."}')));
+    final api = HttpRoutesApi(
+      serverWith(FakeHttp(404, '{"error": "No way there on this map."}')),
+      UnwantedRoads(MemoryKeptValues()),
+    );
     await expectLater(
       api.findRoutes(_start, _destination, TravelMode.drive),
       throwsA(isA<ServerRefused>()),

@@ -8,6 +8,7 @@ import '../data/models.dart';
 import '../data/my_places.dart';
 import '../data/routes_api.dart';
 import '../data/search_api.dart';
+import '../data/unwanted_roads.dart';
 import 'close_for_sign_in.dart';
 import 'map_view.dart';
 import 'road_news_words.dart';
@@ -42,6 +43,7 @@ class DirectionsScreen extends StatefulWidget {
     this.stop,
     required this.showsMyLocation,
     this.startTrip,
+    this.unwantedRoads,
     required this.buildMap,
   });
 
@@ -63,6 +65,9 @@ class DirectionsScreen extends StatefulWidget {
 
   /// Null where the app can't guide a trip.
   final StartTrip? startTrip;
+
+  /// Null where the person can't choose the roads: in the demo.
+  final UnwantedRoads? unwantedRoads;
   final BuildMap buildMap;
 
   @override
@@ -106,14 +111,15 @@ class _DirectionsScreenState extends State<DirectionsScreen> {
   }
 
   Future<void> _findRoutesFor(TravelMode mode, TripEnd start, TripEnd destination) async {
-    final stopPoints = _stopPoints;
+    // A change of the trip starts a new map of answers.
+    final answers = _answers;
     ModeRoutes answer;
     try {
       final routes = await widget.routesApi.findRoutes(
         start.point,
         destination.point,
         mode,
-        via: stopPoints,
+        via: _stopPoints,
       );
       answer = ModeRoutes(routes: routes);
     } on SignInAgain {
@@ -125,8 +131,7 @@ class _DirectionsScreenState extends State<DirectionsScreen> {
       answer = const ModeRoutes(problem: "Can't reach home right now.");
     }
     // The person can have changed the trip in the meantime.
-    if (!mounted || start != _start || destination != _destination) return;
-    if (stopPoints != _stopPoints) return;
+    if (!mounted || answers != _answers) return;
     setState(() {
       _answers[mode] = answer;
       if (mode == _mode) _fitRoutes();
@@ -145,6 +150,13 @@ class _DirectionsScreenState extends State<DirectionsScreen> {
       _mode = mode;
       _chosenRoute = 0;
       _fitRoutes();
+    });
+  }
+
+  void _setAvoided(RoadKind kind, bool isAvoided) {
+    setState(() {
+      unawaited(widget.unwantedRoads!.setAvoided(kind, isAvoided: isAvoided));
+      _findRoutes();
     });
   }
 
@@ -290,6 +302,7 @@ class _DirectionsScreenState extends State<DirectionsScreen> {
             deleteButtonTooltipMessage: 'Remove the stop',
             onDeleted: _removeStop,
           ),
+        if (_mode == TravelMode.drive) ?_buildRoadChoice(),
         if (answer == null) const LinearProgressIndicator(),
         if (problem != null) Text(problem),
         for (final (index, route) in _routes.indexed)
@@ -305,6 +318,26 @@ class _DirectionsScreenState extends State<DirectionsScreen> {
             style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(56)),
             icon: const Icon(Icons.navigation),
             label: const Text('Start', style: TextStyle(fontSize: 18)),
+          ),
+      ],
+    );
+  }
+
+  /// Returns null where the person can't choose the roads.
+  Widget? _buildRoadChoice() {
+    final unwantedRoads = widget.unwantedRoads;
+    if (unwantedRoads == null) return null;
+    return Wrap(
+      spacing: 8,
+      children: [
+        for (final kind in RoadKind.values)
+          FilterChip(
+            label: Text(switch (kind) {
+              RoadKind.tolls => 'Avoid tolls',
+              RoadKind.highways => 'Avoid highways',
+            }),
+            selected: unwantedRoads.kinds.contains(kind),
+            onSelected: (isAvoided) => _setAvoided(kind, isAvoided),
           ),
       ],
     );

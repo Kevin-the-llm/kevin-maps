@@ -2,12 +2,16 @@ import 'maps_server.dart';
 import 'models.dart';
 import 'road_news.dart';
 import 'routes_api.dart';
+import 'unwanted_roads.dart';
 
 /// The real directions, on the maps server.
 class HttpRoutesApi implements RoutesApi {
-  const HttpRoutesApi(this.server);
+  const HttpRoutesApi(this.server, this.unwantedRoads);
 
   final MapsServer server;
+
+  /// Asked for each route, so that a new one during a trip avoids them too.
+  final UnwantedRoads unwantedRoads;
 
   @override
   Future<List<TripRoute>> findRoutes(
@@ -16,8 +20,10 @@ class HttpRoutesApi implements RoutesApi {
     TravelMode mode, {
     List<GeoPoint> via = const [],
   }) {
+    final avoided = mode == TravelMode.drive ? unwantedRoads.kinds : const <RoadKind>{};
     final body = {
       'mode': mode.name,
+      if (avoided.isNotEmpty) 'avoid': [for (final kind in avoided) kind.name],
       'stops': [
         for (final stop in [start, ...via, destination]) positionJson(stop),
       ],

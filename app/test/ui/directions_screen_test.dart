@@ -10,11 +10,13 @@ import 'package:kevinmaps/data/models.dart';
 import 'package:kevinmaps/data/my_places.dart';
 import 'package:kevinmaps/data/road_news.dart';
 import 'package:kevinmaps/data/routes_api.dart';
+import 'package:kevinmaps/data/unwanted_roads.dart';
 import 'package:kevinmaps/ui/directions_screen.dart';
 import 'package:kevinmaps/ui/map_view.dart';
 import 'package:kevinmaps/ui/search_screen.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../data/memory_kept_values.dart';
 import 'fake_map.dart';
 
 const _home = TripEnd(name: 'Where you are', point: GeoPoint(41.59, -93.61));
@@ -104,6 +106,7 @@ Future<void> _openDirections(
   RoutesApi routesApi = const DemoRoutesApi(),
   TripEnd? start = _home,
   StartTrip? startTrip,
+  UnwantedRoads? unwantedRoads,
 }) async {
   await tester.pumpWidget(const MaterialApp(home: Text('The map')));
   final navigator = tester.state<NavigatorState>(find.byType(Navigator));
@@ -119,6 +122,7 @@ Future<void> _openDirections(
           destination: _dentist,
           showsMyLocation: false,
           startTrip: startTrip,
+          unwantedRoads: unwantedRoads,
           buildMap: FakeMap.new,
         ),
       ),
@@ -200,6 +204,21 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('The map'), findsOneWidget);
     expect(find.byType(DirectionsScreen), findsNothing);
+  });
+
+  testWidgets('avoiding highways asks for new routes, by car only', (tester) async {
+    final api = SlowRoutesApi();
+    final unwantedRoads = UnwantedRoads(MemoryKeptValues());
+    await _openDirections(tester, routesApi: api, unwantedRoads: unwantedRoads);
+    final firstQuestion = api.answers[(_home.point, TravelMode.drive)];
+    await tester.tap(find.text('Avoid highways'));
+    await tester.pump();
+    expect(unwantedRoads.kinds, {RoadKind.highways});
+    expect(api.answers[(_home.point, TravelMode.drive)], isNot(same(firstQuestion)));
+
+    await tester.tap(find.byIcon(Icons.directions_walk));
+    await tester.pump();
+    expect(find.text('Avoid highways'), findsNothing);
   });
 
   testWidgets('a trip can start only where the person is', (tester) async {

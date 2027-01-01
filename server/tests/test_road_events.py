@@ -204,7 +204,7 @@ class FakeRoutes:
         self.answers = list(answers)
         self.avoided = []
 
-    def find(self, _stops, _mode, avoid=()):
+    def find(self, _stops, _mode, avoid=(), unwanted_roads=()):
         self.avoided.append(list(avoid))
         answer = self.answers.pop(0)
         if isinstance(answer, Exception):

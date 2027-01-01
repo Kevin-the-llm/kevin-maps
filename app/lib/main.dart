@@ -5,11 +5,13 @@ import 'package:kevin_sign_in/kevin_sign_in.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'data/car_desk.dart';
+import 'data/kept_values.dart';
 import 'data/maps_server.dart';
 import 'data/place_reporter.dart';
 import 'data/place_sharing.dart';
 import 'data/sharing_api.dart';
 import 'data/trips.dart';
+import 'data/unwanted_roads.dart';
 import 'ui/app.dart';
 import 'ui/map_view.dart';
 
@@ -22,12 +24,21 @@ Future<void> main() async {
   final placeSharing = _makePlaceSharing(() => signIn.session);
   signIn = await KevinSignIn.start(makeSignInSettings(placeSharing));
   final trips = Trips();
+  final unwantedRoads = UnwantedRoads(DeviceKeptValues());
+  unawaited(unwantedRoads.load());
   if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
-    unawaited(CarDesk(trips, () => carServices(signIn.session)).open());
+    unawaited(CarDesk(trips, () => carServices(signIn.session, unwantedRoads)).open());
   }
   // After the sign-in: a report can wait that needs the login.
   unawaited(placeSharing?.open());
-  runApp(KevinApp(signIn: signIn, trips: trips, placeSharing: placeSharing));
+  runApp(
+    KevinApp(
+      signIn: signIn,
+      trips: trips,
+      unwantedRoads: unwantedRoads,
+      placeSharing: placeSharing,
+    ),
+  );
 }
 
 /// Returns null on the website, which can't report while it is closed.
