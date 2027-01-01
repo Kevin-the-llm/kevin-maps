@@ -259,6 +259,17 @@ void main() {
     expect(_map(tester).choices.first.latitude, 41.5772);
   });
 
+  testWidgets('tells when to leave for a time that the person chose', (tester) async {
+    await _openDirections(tester);
+    await tester.tap(find.text('Leave now'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Done'));
+    await tester.pumpAndSettle();
+    // Nobody can be there this minute.
+    expect(find.textContaining("You can't make it by then."), findsOneWidget);
+    expect(find.textContaining('Arrive by'), findsOneWidget);
+  });
+
   testWidgets('a trip can start only where the person is', (tester) async {
     final started = <TripRoute>[];
     Future<String?> startTrip(TripRoute route, _, _, _, _) async {

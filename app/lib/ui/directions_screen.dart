@@ -6,17 +6,22 @@ import 'package:material_ui/material_ui.dart';
 import '../data/maps_server.dart';
 import '../data/models.dart';
 import '../data/my_places.dart';
+import '../data/phone_alarm.dart';
 import '../data/routes_api.dart';
 import '../data/search_api.dart';
+import '../data/trip_time.dart';
 import '../data/turn_list.dart';
 import '../data/unwanted_roads.dart';
 import 'close_for_sign_in.dart';
+import 'leave_alarm_button.dart';
 import 'map_view.dart';
 import 'road_news_words.dart';
 import 'route_choice.dart';
 import 'search_screen.dart';
 import 'travel_mode_picker.dart';
 import 'trip_ends_card.dart';
+import 'trip_time_dialog.dart';
+import 'trip_time_words.dart';
 import 'turn_list.dart';
 
 /// How much of the map's top the card with the two ends covers.
@@ -49,6 +54,7 @@ class DirectionsScreen extends StatefulWidget {
     required this.showsMyLocation,
     this.startTrip,
     this.unwantedRoads,
+    this.alarm,
     required this.buildMap,
   });
 
@@ -73,6 +79,9 @@ class DirectionsScreen extends StatefulWidget {
 
   /// Null where the person can't choose the roads: in the demo.
   final UnwantedRoads? unwantedRoads;
+
+  /// Null where the app can't set an alarm.
+  final PhoneAlarm? alarm;
   final BuildMap buildMap;
 
   @override
@@ -91,6 +100,9 @@ class _DirectionsScreenState extends State<DirectionsScreen> {
   /// list again.
   late List<GeoPoint> _stopPoints = _pointsOf(_stops);
   int _chosenRoute = 0;
+
+  /// Null when the person leaves now.
+  TripTime? _tripTime;
 
   /// What the server answered so far. A mode without an entry is still asked.
   Map<TravelMode, ModeRoutes> _answers = {};
@@ -230,6 +242,15 @@ class _DirectionsScreenState extends State<DirectionsScreen> {
     });
   }
 
+  Future<void> _chooseTime() async {
+    final choice = await showDialog<TripTimeChoice>(
+      context: context,
+      builder: (_) => TripTimeDialog(tripTime: _tripTime),
+    );
+    if (choice == null || !mounted) return;
+    setState(() => _tripTime = choice.tripTime);
+  }
+
   void _showTurns(List<RouteTurn> turns) {
     unawaited(
       showModalBottomSheet<void>(
@@ -343,6 +364,7 @@ class _DirectionsScreenState extends State<DirectionsScreen> {
             isChosen: index == _chosenRoute,
             onTap: () => setState(() => _chosenRoute = index),
           ),
+        if (_routes.isNotEmpty) ?_buildPlan(_routes[_chosenRoute]),
         if (_routes.isNotEmpty) Text(routesNoteText(_routes[_chosenRoute].news)),
         ?_buildTurnsButton(),
       ],
@@ -358,6 +380,26 @@ class _DirectionsScreenState extends State<DirectionsScreen> {
       onPressed: () => _showTurns(turns),
       icon: const Icon(Icons.format_list_bulleted),
       label: const Text('See all turns'),
+    );
+  }
+
+  /// Says when to leave and when the trip ends. Returns null when the person
+  /// leaves now. The traffic of now says nothing about later, so it is left out.
+  Widget? _buildPlan(TripRoute route) {
+    final tripTime = _tripTime;
+    if (tripTime == null) return null;
+    final words = tripPlanText(context, tripTime, route.duration, DateTime.now());
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: 8,
+      children: [
+        Text('$words This counts no traffic.', style: const TextStyle(fontSize: 17)),
+        LeaveAlarmButton(
+          leaveAt: tripTime.leaveAt(route.duration),
+          destination: _destination!.name,
+          alarm: widget.alarm,
+        ),
+      ],
     );
   }
 
@@ -380,6 +422,11 @@ class _DirectionsScreenState extends State<DirectionsScreen> {
     return Wrap(
       spacing: 8,
       children: [
+        ActionChip(
+          avatar: const Icon(Icons.schedule),
+          label: Text(tripTimeText(context, _tripTime, DateTime.now())),
+          onPressed: _chooseTime,
+        ),
         if (_stops.length < _mostStops)
           ActionChip(
             avatar: const Icon(Icons.add_location_alt_outlined),
