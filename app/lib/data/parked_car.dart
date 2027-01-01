@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
@@ -33,8 +34,13 @@ class ParkedCar extends ChangeNotifier {
   /// Null when nobody knows where the car is.
   ParkingSpot? get spot {
     final spot = _spot;
-    if (spot == null || now().difference(spot.parkedAt) > _longestStay) return null;
-    return spot;
+    if (spot == null) return null;
+    if (now().difference(spot.parkedAt) > _longestStay) {
+      // Off the phone too, not only off the screen.
+      _spot = null;
+      unawaited(_kept.remove(_name));
+    }
+    return _spot;
   }
 
   /// Reads the spot from before the app was closed.
@@ -47,7 +53,7 @@ class ParkedCar extends ChangeNotifier {
       point: readPosition(json),
       parkedAt: DateTime.parse(json['parked_at'] as String),
     );
-    notifyListeners();
+    if (spot != null) notifyListeners();
   }
 
   Future<void> park(GeoPoint point) async {

@@ -98,9 +98,27 @@ void main() {
     expect(nextDay.spot!.parkedAt, parkedAt);
     final later = ParkedCar(kept, now: () => DateTime(2027, 1, 5));
     await later.load();
+    expect(kept.values, isEmpty);
     expect(later.spot, isNull);
+  });
 
-    await nextDay.forget();
+  test('an app that stays open forgets the spot after two days too', () async {
+    final kept = MemoryKeptValues();
+    var time = DateTime(2027, 1, 2, 15);
+    final car = ParkedCar(kept, now: () => time);
+    await car.park(_shop);
+    time = DateTime(2027, 1, 5);
+    expect(car.spot, isNull);
+    await pumpEventQueue();
+    expect(kept.values, isEmpty);
+  });
+
+  test('forgetting leaves nothing on the phone', () async {
+    final kept = MemoryKeptValues();
+    final car = ParkedCar(kept);
+    await car.park(_shop);
+    await car.forget();
+    expect(car.spot, isNull);
     expect(kept.values, isEmpty);
   });
 }
