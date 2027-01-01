@@ -88,7 +88,8 @@ the `name` that the map has written there, or an empty one. It answers the `plac
 name, else the nearest address within 80 m, or null.
 
 `POST /v1/routes` takes `stops`, a list of 2 to 10 positions with a `latitude` and a
-`longitude`, and `mode`, which is `drive`, `walk` or `cycle`. It answers up to three routes
+`longitude`, and `mode`, which is `drive`, `walk` or `cycle`. By car, `avoid` can list `tolls`
+and `highways`, which a route then uses only when there is no other way. It answers up to three routes
 as Valhalla writes them, the best one first. Next to them, `events` has the closures, crashes
 and roadwork on each route, `avoided` the closed roads that the routes go around, and
 `knows_events` says whether the service has news about the roads at all.

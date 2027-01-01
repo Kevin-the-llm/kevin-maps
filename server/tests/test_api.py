@@ -65,8 +65,9 @@ class FakeRoutes:
         self.asked = []
         self.trouble = None
 
-    def find(self, stops, mode, avoid=()):
+    def find(self, stops, mode, avoid=(), unwanted_roads=()):
         self.asked.append((stops, mode))
+        self.unwanted_roads = unwanted_roads
         if self.trouble:
             raise self.trouble
         # The packed line goes 111 m to the north.
@@ -267,6 +268,15 @@ class ApiTest(unittest.TestCase):
         self.assertEqual(body["routes"][0]["distance"], 58657)
         self.assertEqual((body["events"], body["avoided"], body["knows_events"]), ([[]], [], False))
         self.assertEqual(self.routes.asked, [([(41.59, -93.61), (42.03, -93.63)], "drive")])
+
+    def test_routes_without_the_roads_that_somebody_avoids(self):
+        self.ask("POST", "/v1/routes", {**TRIP, "avoid": ["tolls"]})
+        self.assertEqual(self.routes.unwanted_roads, ["tolls"])
+        self.ask("POST", "/v1/routes", {**TRIP, "mode": "walk", "avoid": ["tolls"]})
+        self.assertEqual(self.routes.unwanted_roads, [])
+        for wrong in ["tolls", ["hills"], [3], None]:
+            with self.subTest(wrong=wrong):
+                self.assertEqual(self.ask("POST", "/v1/routes", {**TRIP, "avoid": wrong})[0], 400)
 
     def test_routes_tell_what_happens_on_them(self):
         position = decode_polyline("_eywnA~xaxqDo}@?")[0]

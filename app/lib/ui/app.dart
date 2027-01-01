@@ -22,6 +22,7 @@ import '../data/sentence_recorder.dart';
 import '../data/sharing_api.dart';
 import '../data/trip_guide.dart';
 import '../data/trips.dart';
+import '../data/unwanted_roads.dart';
 import 'look.dart';
 import 'map_screen.dart';
 import 'map_view.dart';
@@ -44,14 +45,14 @@ SignInSettings makeSignInSettings([PlaceSharing? placeSharing]) => SignInSetting
 );
 
 /// What the car's screen can use, or null while nobody is signed in.
-CarServices? carServices(KevinSession? session) {
+CarServices? carServices(KevinSession? session, UnwantedRoads unwantedRoads) {
   final guide = phoneTripGuide(session?.serviceAddress);
   if (session == null || guide == null) return null;
   final server = MapsServer(session);
   return CarServices(
     places: HttpPlacesApi(server),
     search: HttpSearchApi(server),
-    routes: HttpRoutesApi(server),
+    routes: HttpRoutesApi(server, unwantedRoads),
     guide: guide,
   );
 }
@@ -62,6 +63,7 @@ class KevinApp extends StatelessWidget {
     super.key,
     required this.signIn,
     required this.trips,
+    required this.unwantedRoads,
     this.placeSharing,
     this.buildMap = MapView.new,
     this.locationAccess = const DeviceLocationAccess(),
@@ -69,6 +71,7 @@ class KevinApp extends StatelessWidget {
 
   final KevinSignIn signIn;
   final Trips trips;
+  final UnwantedRoads unwantedRoads;
 
   /// Null on the website.
   final PlaceSharing? placeSharing;
@@ -89,7 +92,7 @@ class KevinApp extends StatelessWidget {
           final server = MapsServer(session);
           return _buildFirstScreen(
             HttpSearchApi(server),
-            HttpRoutesApi(server),
+            HttpRoutesApi(server, unwantedRoads),
             HttpPlacesApi(server),
             HttpKevinApi(server),
             HttpSharingApi(server),
@@ -99,6 +102,7 @@ class KevinApp extends StatelessWidget {
             alarm: phoneAlarm(),
             links: phoneLinks(),
             placeSharing: placeSharing,
+            unwantedRoads: unwantedRoads,
           );
         },
         buildDemo: (context) => _buildFirstScreen(
@@ -125,6 +129,7 @@ class KevinApp extends StatelessWidget {
     PhoneAlarm? alarm,
     AppLinks? links,
     PlaceSharing? placeSharing,
+    UnwantedRoads? unwantedRoads,
   }) {
     return MapScreen(
       api: api,
@@ -139,6 +144,7 @@ class KevinApp extends StatelessWidget {
       alarm: alarm,
       links: links,
       placeSharing: placeSharing,
+      unwantedRoads: unwantedRoads,
       buildMap: buildMap,
       locationAccess: locationAccess,
       onSignOut: (context) => askToSignOut(context, signIn),

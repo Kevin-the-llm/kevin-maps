@@ -19,7 +19,7 @@ from kevinmaps.api.values import read_degrees, read_text
 from kevinmaps.mapassets import read_letters, read_sprite
 from kevinmaps.mapfile import open_map_file, read_tile
 from kevinmaps.polyline import decode_polyline
-from kevinmaps.routes import COSTINGS, NoRoute, RoutesDown
+from kevinmaps.routes import COSTINGS, UNWANTED_ROADS, NoRoute, RoutesDown
 from kevinmaps.search.along import distances_ahead, find_along_route
 from kevinmaps.search.at_point import find_at_point
 from kevinmaps.search.find import open_search_file, search
@@ -121,6 +121,19 @@ def read_mode(body):
     return mode
 
 
+def read_unwanted_roads(body, mode):
+    """Returns the kinds of road that the person wants to avoid. An older app
+    sends none."""
+    names = body.get("avoid", [])
+    if not isinstance(names, list):
+        raise bad_request("avoid must be a list")
+    for name in names:
+        if not isinstance(name, str) or name not in UNWANTED_ROADS:
+            raise bad_request(f"avoid can have: {', '.join(UNWANTED_ROADS)}")
+    # No highway lets anybody walk or cycle on it.
+    return names if mode == "drive" else []
+
+
 def event_on_route_json(found):
     """Makes the JSON of an event, with where the route comes to it."""
     spot = found.first_spot
@@ -156,13 +169,14 @@ def post_routes(request):
     body = request.read_json()
     stops = read_positions(body, "stops", MAX_STOPS)
     mode = read_mode(body)
+    unwanted_roads = read_unwanted_roads(body, mode)
     services = request.server.services
     if services.routes is None:
         raise routes_down()
     road_events = known_road_events(services, mode)
     speeds = known_speeds(services, mode)
     try:
-        found = find_open_routes(services.routes, stops, mode, road_events or [], speeds)
+        found = find_open_routes(services.routes, stops, mode, road_events or [], speeds, unwanted_roads)
     except NoRoute:
         raise no_route() from None
     except RoutesDown:

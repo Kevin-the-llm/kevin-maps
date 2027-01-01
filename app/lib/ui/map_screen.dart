@@ -23,6 +23,7 @@ import '../data/sharing_api.dart';
 import '../data/trip_guide.dart';
 import '../data/trip_voice.dart';
 import '../data/trips.dart';
+import '../data/unwanted_roads.dart';
 import 'ask_kevin_screen.dart';
 import 'directions_screen.dart';
 import 'follow_screen.dart';
@@ -60,6 +61,7 @@ class MapScreen extends StatefulWidget {
     this.alarm,
     this.links,
     this.placeSharing,
+    this.unwantedRoads,
     this.buildMap = MapView.new,
     this.locationAccess = const DeviceLocationAccess(),
   });
@@ -90,6 +92,9 @@ class MapScreen extends StatefulWidget {
 
   /// Null where the app can't share a place: on the website and in the demo.
   final PlaceSharing? placeSharing;
+
+  /// Null in the demo, whose routes never change.
+  final UnwantedRoads? unwantedRoads;
   final BuildMap buildMap;
   final LocationAccess locationAccess;
 
@@ -410,6 +415,7 @@ class _MapScreenState extends State<MapScreen> {
           stop: stop,
           showsMyLocation: _showsMyLocation,
           startTrip: widget.tripGuide == null ? null : _startTrip,
+          unwantedRoads: widget.unwantedRoads,
           buildMap: widget.buildMap,
         ),
       ),

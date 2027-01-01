@@ -6,7 +6,7 @@ import json
 import unittest
 import urllib.error
 
-from kevinmaps.routes import NoRoute, RoutesDown, ValhallaRoutes
+from kevinmaps.routes import NoRoute, RoutesDown, ValhallaRoutes, route_question
 
 VALHALLA_URL = "http://kevin-maps-routes.kevin.svc.cluster.local:8002"
 HOME = (41.59, -93.61)
@@ -58,6 +58,11 @@ class ValhallaRoutesTest(unittest.TestCase):
         self.assertEqual(len(self.question["locations"]), 3)
         self.assertEqual(self.question["costing"], "bicycle")
         self.assertNotIn("alternates", self.question)
+
+    def test_avoids_what_the_person_does_not_want(self):
+        question = route_question((HOME, AMES), "drive", unwanted_roads=["tolls", "highways"])
+        self.assertEqual(question["costing_options"], {"auto": {"use_tolls": 0, "use_highways": 0}})
+        self.assertNotIn("costing_options", route_question((HOME, AMES), "drive"))
 
     def test_no_road_is_not_trouble(self):
         with self.assertRaises(NoRoute):

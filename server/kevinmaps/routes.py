@@ -23,6 +23,10 @@ MOST_CLOSED_POINTS = 50
 # What the app calls each way to travel, and what Valhalla calls it.
 COSTINGS = {"drive": "auto", "walk": "pedestrian", "cycle": "bicycle"}
 
+# The kinds of road that a person can ask to avoid, and what Valhalla calls their
+# use. It still takes one when there is no other way.
+UNWANTED_ROADS = {"tolls": "use_tolls", "highways": "use_highways"}
+
 
 # How far before and after a place the trip may leave its route, in kilometers.
 DETOUR_KM = {"drive": 5, "walk": 1, "cycle": 2}
@@ -38,9 +42,9 @@ class RoutesDown(Exception):
     """Valhalla did not answer, or its answer makes no sense."""
 
 
-def route_question(stops, mode, avoid=()):
+def route_question(stops, mode, avoid=(), unwanted_roads=()):
     """Writes the question for Valhalla. Stops, and points of closed roads to
-    avoid, are (latitude, longitude)."""
+    avoid, are (latitude, longitude). Unwanted roads are names in UNWANTED_ROADS."""
     locations = [{"lat": latitude, "lon": longitude} for latitude, longitude in stops]
     question = {
         "locations": locations,
@@ -53,6 +57,9 @@ def route_question(stops, mode, avoid=()):
         "banner_instructions": True,
         "voice_instructions": True,
     }
+    if unwanted_roads:
+        uses = {UNWANTED_ROADS[name]: 0 for name in unwanted_roads}
+        question["costing_options"] = {COSTINGS[mode]: uses}
     # Valhalla only knows other ways for a trip without a stop between.
     if len(stops) == 2:
         question["alternates"] = OTHER_WAYS
@@ -127,10 +134,10 @@ class ValhallaRoutes:
         self._times_url = routes_url.rstrip("/") + "/sources_to_targets"
         self._open_url = open_url
 
-    def find(self, stops, mode, avoid=()):
+    def find(self, stops, mode, avoid=(), unwanted_roads=()):
         """Returns the routes, the best one first. None uses a road at a point to
         avoid."""
-        answer = self._ask(self._route_url, route_question(stops, mode, avoid))
+        answer = self._ask(self._route_url, route_question(stops, mode, avoid, unwanted_roads))
         routes = answer.get("routes") if isinstance(answer, dict) else None
         if not isinstance(routes, list) or not routes:
             log("routes_failed", error="no routes in the answer")
