@@ -10,6 +10,7 @@ import '../data/sharing_api.dart';
 import '../data/trip_guide.dart';
 import '../data/trip_sharing.dart';
 import '../data/trip_voice.dart';
+import '../data/turn_list.dart';
 import 'along_route_panel.dart';
 import 'map_view.dart';
 import 'road_event_sign.dart';
@@ -17,6 +18,7 @@ import 'share_trip_panel.dart';
 import 'trip_bar.dart';
 import 'trip_voice_bar.dart';
 import 'turn_banner.dart';
+import 'turn_list.dart';
 
 /// Closer than this, the driver sees what happens on the road ahead.
 const _eventShownMeters = 8000.0;
@@ -72,6 +74,7 @@ class _TripScreenState extends State<TripScreen> {
   bool _isSearchOpen = false;
   bool _isVoiceOpen = false;
   bool _isSharingOpen = false;
+  bool _areTurnsOpen = false;
 
   /// Ends with this screen, which stays open as long as the trip.
   late final _sharing = TripSharing(_trip, widget.sharingApi);
@@ -180,6 +183,11 @@ class _TripScreenState extends State<TripScreen> {
     if (problem != null && mounted) _tell(problem);
   }
 
+  /// Whether something has the place of the bar at the bottom.
+  bool get _isPanelOpen => _isSearchOpen || _isVoiceOpen || _isSharingOpen || _areTurnsOpen;
+
+  void _openTurns() => setState(() => _areTurnsOpen = true);
+
   void _openVoice() {
     setState(() => _isVoiceOpen = true);
     _trip.beginQuiet();
@@ -278,6 +286,12 @@ class _TripScreenState extends State<TripScreen> {
         onClose: () => setState(() => _isSharingOpen = false),
       );
     }
+    if (_areTurnsOpen && update.phase == TripPhase.going) {
+      return TurnList(
+        turns: _turnsAhead(update),
+        onClose: () => setState(() => _areTurnsOpen = false),
+      );
+    }
     final voice = widget.voice;
     if (_isVoiceOpen && voice != null && update.phase == TripPhase.going) {
       return TripVoiceBar(
@@ -295,6 +309,13 @@ class _TripScreenState extends State<TripScreen> {
       onShare: () => setState(() => _isSharingOpen = true),
       onEnd: widget.onEnd,
     );
+  }
+
+  List<RouteTurn> _turnsAhead(TripUpdate update) {
+    return [
+      for (final routeTurn in turnsOf(_trip.routes.single))
+        if (routeTurn.metersFromEnd <= update.metersLeft) routeTurn,
+    ];
   }
 
   Widget _buildMap() {
@@ -335,15 +356,14 @@ class _TripScreenState extends State<TripScreen> {
       mainAxisSize: MainAxisSize.min,
       spacing: 8,
       children: [
-        TurnBanner(update: update),
+        TurnBanner(update: update, onTap: _isPanelOpen ? null : _openTurns),
         if (next != null) RoadEventSign(event: next.$1, metersAhead: next.$2),
       ],
     );
   }
 
   Widget _buildButtons() {
-    final isPanelOpen = _isSearchOpen || _isVoiceOpen || _isSharingOpen;
-    final canAsk = _trip.update?.phase == TripPhase.going && !isPanelOpen;
+    final canAsk = _trip.update?.phase == TripPhase.going && !_isPanelOpen;
     return Column(
       spacing: 12,
       children: [

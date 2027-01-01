@@ -206,6 +206,24 @@ Future<FakeTripGuide> _say(
 FakeMap _map(WidgetTester tester) => tester.widget<FakeMap>(find.byType(FakeMap));
 
 void main() {
+  testWidgets('a tap on the next turn lists the turns still to come', (tester) async {
+    final guide = FakeTripGuide();
+    await _openTrip(tester, guide, route: readShortRoute());
+    await _send(tester, guide, _going(metersLeft: 300));
+    await tester.tap(find.byType(TurnBanner));
+    await tester.pump();
+    expect(find.text('Drive west on East Walnut Street.'), findsNothing);
+    expect(find.text('Turn left onto East 4th Street.'), findsOneWidget);
+    expect(find.byTooltip('Search along the route'), findsNothing);
+
+    await _send(tester, guide, _going(metersLeft: 20));
+    expect(find.text('Turn left onto East 4th Street.'), findsNothing);
+    expect(find.text('You have arrived at your destination.'), findsOneWidget);
+    await tester.tap(find.byTooltip('Close the turns'));
+    await tester.pump();
+    expect(find.text('End'), findsOneWidget);
+  });
+
   test('reads an update as the phone writes it', () {
     final update = TripUpdate.fromMap({
       'phase': 'going',
