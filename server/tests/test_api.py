@@ -18,7 +18,7 @@ from kevinmaps.api.server import Services, make_api_server
 from kevinmaps.kevin import KevinBusy
 from kevinmaps.kevin.client import ScriptedKevin
 from kevinmaps.kevin.service import MapsKevin
-from kevinmaps.mapfile import add_tile, create_map_file, finish_map_file
+from kevinmaps.mapfile import add_tile, create_map_file, finish_map_file, write_photo_year
 from kevinmaps.models import Person
 from kevinmaps.polyline import decode_polyline
 from kevinmaps.routes import NoRoute, RoutesDown
@@ -602,6 +602,21 @@ class ApiTest(unittest.TestCase):
 
     def test_tile_before_the_first_map_says_so(self):
         self.assertEqual(self.load("/v1/map/tiles/0/0/0")[0].status, 503)
+
+    def test_photos_from_above(self):
+        self.services.satellite_file = self.map_file
+        self.assertEqual(self.ask("GET", "/v1/map/satellite", token=None), (200, {"year": None}))
+        self.assertEqual(self.load("/v1/map/satellite/16/3930/6080")[0].status, 404)
+        connection = create_map_file(self.map_file)
+        add_tile(connection, 16, 3930, 6080, b"a photo")
+        write_photo_year(connection, 2023)
+        finish_map_file(connection)
+        self.assertEqual(self.ask("GET", "/v1/map/satellite", token=None), (200, {"year": 2023}))
+        response, content = self.load("/v1/map/satellite/16/3930/6080")
+        self.assertEqual((response.status, response.headers["Content-Type"]), (200, "image/webp"))
+        self.assertEqual(content, b"a photo")
+        for outside in ("16/0/0", "17/0/0"):
+            self.assertEqual(self.load(f"/v1/map/satellite/{outside}")[0].status, 404)
 
     def test_fonts_and_icons(self):
         response, content = self.load("/v1/map/fonts/Noto%20Sans%20Regular/0-255.pbf")

@@ -21,6 +21,23 @@ void main() {
     });
   }
 
+  test('the photos hide the ground, and the names stay on top', () async {
+    final style = await loadMapStyle(
+      isDark: false,
+      serverAddress: 'https://maps.example',
+      satelliteYear: 2023,
+    );
+    final parts = jsonDecode(style) as Map<String, Object?>;
+    final layers = (parts['layers'] as List<Object?>).cast<Map<String, Object?>>();
+    final ids = [for (final layer in layers) layer['id'] as String];
+    expect(ids.toSet(), hasLength(ids.length));
+    expect(ids.indexOf('photos'), greaterThan(ids.indexOf('buildings')));
+    expect(ids.indexOf('photos'), lessThan(ids.indexOf('roads_minor')));
+    expect(ids.last, 'places_country');
+    expect(style, contains('https://maps.example/v1/map/satellite/{z}/{x}/{y}'));
+    expect(style, contains('USGS, 2023'));
+  });
+
   test('the demo map needs no server', () async {
     final style = await loadMapStyle(isDark: false, serverAddress: null);
     final parts = jsonDecode(style) as Map<String, Object?>;

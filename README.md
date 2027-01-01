@@ -8,7 +8,8 @@ server works out every search and every route, so no company learns where you go
 can search for places and addresses around the middle of the map, and see one of them on
 it, with buttons to call it, open its website or share it. A tap on a name on the map shows
 that place, and holding a finger on any spot shows its address. On the website, a click does
-both. All results of a search can show on the map, with a number each. Directions show up to three
+both. All results of a search can show on the map, with a number each. A button shows
+photos of Iowa from above, with the names on top. Directions show up to three
 ways to get there by car, on foot or by bike. You can add up to eight stops in any
 order, avoid tolls and highways, and see a list of all turns, also during a trip. For a time to
 leave or to arrive, the app says when to go, and can set an alarm for it. It counts no
@@ -73,6 +74,7 @@ Every setting is an environment variable.
 | `KEVINMAPS_CA_FILE` | Optional: a CA file for LibreChat, if its certificate is not public |
 | `KEVINMAPS_SEARCH_FILE` | The search file, default `/data/search.sqlite`. A new one is used at the next search |
 | `KEVINMAPS_MAP_FILE` | The map file, default `/data/map.sqlite`. A new one is used at the next request |
+| `KEVINMAPS_SATELLITE_FILE` | The photos from above, default `/data/satellite/satellite.sqlite`. Without the file, the app has no button for them |
 | `KEVINMAPS_ROUTES_URL` | [Valhalla](https://valhalla.github.io/valhalla/), for directions. `https://`, or `http://` to a Service inside the cluster. Without it there are no directions |
 | `KEVINMAPS_TRAFFIC_URL` | Optional: the road news below, with the same rule. Without it, routes can use closed roads |
 | `KEVINMAPS_STORE_KEY` | Optional: the key that encrypts saved places and recent searches. Make one with `python -m kevinmaps.store.crypto`. Without it the app can't save places or share trips |
@@ -257,6 +259,24 @@ python -m mapbuild.build_map --cutout ../cutout.pmtiles --output map.sqlite
 | Iowa and its six neighbors | 2.6 GB | 3.1 GB | 1 minute |
 
 Any map made from it has to credit OpenStreetMap.
+
+## The photos from above
+
+`python -m mapbuild.satellite` downloads photos of all of Iowa from the
+[U.S. Geological Survey](https://imagery.nationalmap.gov/arcgis/rest/services/USGSNAIPImagery/ImageServer),
+which are in the public domain. The newest are from 2023. One pixel is about 0.9 meters, so
+you can see houses, driveways and cars.
+
+It makes `/data/satellite/satellite.sqlite`. That takes more than a day, because it asks for 47,000
+photos, four at a time. When it stops in the middle, the next run goes on from there. When the newest
+photos are in use already, it ends at once, so it can run every week. Your server has all of them
+before anybody looks, so nobody outside learns what you look at.
+
+| Region | File | Time |
+| --- | --- | --- |
+| Iowa | 14 GB | 31 hours |
+
+## How the map is drawn
 
 The app draws the map with [MapLibre](https://maplibre.org). Its colors are in
 `app/tool/map_style/colors.js`, and `npm ci && npm run build` in that folder writes the

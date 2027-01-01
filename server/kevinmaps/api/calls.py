@@ -17,7 +17,7 @@ from kevinmaps.api.sharing_calls import (
     get_people, get_shared, post_shared_place, post_shared_trip, post_stop_place, post_stop_trip)
 from kevinmaps.api.values import read_degrees, read_text
 from kevinmaps.mapassets import read_letters, read_sprite
-from kevinmaps.mapfile import open_map_file, read_tile
+from kevinmaps.mapfile import open_map_file, read_photo_year, read_tile
 from kevinmaps.polyline import decode_polyline
 from kevinmaps.routes import COSTINGS, UNWANTED_ROADS, NoRoute, RoutesDown
 from kevinmaps.search.along import distances_ahead, find_along_route
@@ -40,6 +40,7 @@ PLACES_SHOWN = 3
 # Among equal detours, the place that comes 10 km sooner wins one minute.
 SECONDS_PER_KM_AHEAD = 6
 MAX_ZOOM = 15
+MAX_PHOTO_ZOOM = 16
 ONE_DAY_SECONDS = 24 * 60 * 60
 TILE_TYPE = "application/vnd.mapbox-vector-tile"
 
@@ -304,12 +305,18 @@ def read_tile_number(text, end):
     return int(text)
 
 
-def get_tile(request):
-    """GET /v1/map/tiles/{zoom}/{x}/{y}"""
-    zoom = read_tile_number(request.path_values["zoom"], MAX_ZOOM + 1)
+def read_tile_address(request, max_zoom):
+    """Returns the zoom, x and y of a tile."""
+    zoom = read_tile_number(request.path_values["zoom"], max_zoom + 1)
     tiles_across = 2**zoom
     x = read_tile_number(request.path_values["x"], tiles_across)
     y = read_tile_number(request.path_values["y"], tiles_across)
+    return zoom, x, y
+
+
+def get_tile(request):
+    """GET /v1/map/tiles/{zoom}/{x}/{y}"""
+    zoom, x, y = read_tile_address(request, MAX_ZOOM)
     map_file = request.server.services.map_file
     if not os.path.exists(map_file):
         raise no_map_yet()
@@ -319,6 +326,27 @@ def get_tile(request):
         # The map ends here. That is no error.
         return FileAnswer(b"", TILE_TYPE, status=204)
     return FileAnswer(content, TILE_TYPE, is_gzipped=True)
+
+
+def get_satellite(request):
+    """GET /v1/map/satellite
+
+    The year of the photos, or null for a home that has none."""
+    return 200, {"year": read_photo_year(request.server.services.satellite_file)}
+
+
+def get_satellite_tile(request):
+    """GET /v1/map/satellite/{zoom}/{x}/{y}"""
+    zoom, x, y = read_tile_address(request, MAX_PHOTO_ZOOM)
+    satellite_file = request.server.services.satellite_file
+    if not os.path.exists(satellite_file):
+        raise not_found()
+    with contextlib.closing(open_map_file(satellite_file)) as connection:
+        content = read_tile(connection, zoom, x, y)
+    # The map would try to draw an empty answer.
+    if content is None:
+        raise not_found()
+    return FileAnswer(content, "image/webp")
 
 
 def get_letters(request):
@@ -365,6 +393,8 @@ ROUTES = compile_routes([
     ("POST", "/v1/shared/place", post_shared_place, True),
     ("POST", "/v1/shared/place/stop", post_stop_place, True),
     ("GET", "/v1/map/tiles/{zoom}/{x}/{y}", get_tile, False),
+    ("GET", "/v1/map/satellite", get_satellite, False),
+    ("GET", "/v1/map/satellite/{zoom}/{x}/{y}", get_satellite_tile, False),
     ("GET", "/v1/map/fonts/{font}/{letters}.pbf", get_letters, False),
     ("GET", "/v1/map/sprites/{name}", get_sprite, False),
 ])

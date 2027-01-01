@@ -113,6 +113,8 @@ class KevinApp extends StatelessWidget {
             links: phoneLinks(),
             placeSharing: placeSharing,
             parkedCar: trips.parkedCar,
+            findSatelliteYear: () =>
+                server.load('/v1/map/satellite', (answer) => answer['year'] as int?),
             unwantedRoads: unwantedRoads,
           );
         },
@@ -141,6 +143,7 @@ class KevinApp extends StatelessWidget {
     AppLinks? links,
     PlaceSharing? placeSharing,
     ParkedCar? parkedCar,
+    Future<int?> Function()? findSatelliteYear,
     UnwantedRoads? unwantedRoads,
   }) {
     return MapScreen(
@@ -157,6 +160,7 @@ class KevinApp extends StatelessWidget {
       links: links,
       placeSharing: placeSharing,
       parkedCar: parkedCar,
+      findSatelliteYear: findSatelliteYear,
       unwantedRoads: unwantedRoads,
       buildMap: buildMap,
       locationAccess: locationAccess,

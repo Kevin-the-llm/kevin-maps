@@ -53,6 +53,8 @@ class Services:
     calendar: HomeCalendar | None = None
     # None until the home has a web search.
     web: HomeWeb | None = None
+    # The file is there only when the home downloads photos from above.
+    satellite_file: str = ""
     # Proves a call of Kevin's own server. Empty refuses them all.
     service_secret: str = ""
     # Kept in memory only.
