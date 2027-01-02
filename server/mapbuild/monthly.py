@@ -10,6 +10,7 @@ import datetime
 import os
 import shutil
 import subprocess
+import time
 
 from mapbuild import build_map, build_search, check_searches, download, folders, roads, speed_limits
 from mapbuild.osm_hours import read_osm_hours
@@ -30,6 +31,8 @@ REGION_BOX = [-104.06, 35.99, -86.8, 49.4]
 
 DEFAULT_DATA_FOLDER = "/data"
 DEFAULT_THREADS = 4
+# Protomaps can cut the download off. A longer break each time gives it rest.
+MINUTES_BETWEEN_CUTS = [1, 5, 15, 30]
 
 
 def download_states(work_folder):
@@ -58,12 +61,26 @@ def make_roads(road_files, work_folder, map_folder, threads):
     roads.check_roads(map_folder)
 
 
+def cut_region(planet_url, cutout):
+    """Downloads only the region's part of the planet's map. Tries again when the
+    connection breaks."""
+    command = ["go-pmtiles", "extract", planet_url, cutout, f"--region={REGION_FILE}"]
+    # With HTTP/2 all downloads share one connection, and end together when it breaks.
+    settings = os.environ | {"GODEBUG": "http2client=0"}
+    for minutes in MINUTES_BETWEEN_CUTS:
+        if subprocess.run(command, env=settings, check=False).returncode == 0:
+            return
+        print(f"The download broke. The next try is in {minutes} minutes", flush=True)
+        time.sleep(minutes * 60)
+    subprocess.run(command, env=settings, check=True)
+
+
 def make_map(work_folder, map_folder, today):
     """Cuts the region out of the planet's map, and builds the map file."""
     planet_url = download.newest_map_url(today)
     print(f"Cutting the region out of {planet_url}", flush=True)
     cutout = os.path.join(work_folder, "cutout.pmtiles")
-    subprocess.run(["go-pmtiles", "extract", planet_url, cutout, f"--region={REGION_FILE}"], check=True)
+    cut_region(planet_url, cutout)
     build_map.build(cutout, os.path.join(map_folder, "map.sqlite"))
 
 

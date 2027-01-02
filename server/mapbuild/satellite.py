@@ -6,11 +6,12 @@ The photos are from the U.S. Geological Survey. They are in the public domain, a
 need no login. The state gets new ones every two or three years. So this runs apart
 from the monthly map, and ends at once when it already has the newest.
 
-It takes about a day. When it stops in the middle, the next run goes on from there.
+It takes a day or more. When it stops in the middle, the next run goes on from there.
 """
 
 import concurrent.futures
 import contextlib
+import fcntl
 import io
 import json
 import math
@@ -45,8 +46,10 @@ PHOTO_PIXELS = TILE_PIXELS * 2 ** (BEST_ZOOM - PHOTO_ZOOM)
 # The photo only makes the way here. Its own tiles are smaller.
 DOWNLOAD_QUALITY = 90
 TILE_QUALITY = 60
-DOWNLOADS_AT_ONCE = 4
+DOWNLOADS_AT_ONCE = 8
 PHOTOS_BETWEEN_SAVES = 40
+# How often to go through the photos that did not arrive.
+ROUNDS = 3
 # Half of the world's width in the map's own meters.
 HALF_WORLD = math.pi * 6378137
 
@@ -162,8 +165,14 @@ def cut_photo(photo, x, y):
 
 
 def make_tiles(position):
-    """Downloads and cuts the photo at a position."""
-    return cut_photo(download_photo(*position), *position)
+    """Downloads and cuts the photo at a position. Returns no tiles when it does not
+    arrive, so that one slow photo doesn't end a run of a day."""
+    try:
+        photo = download_photo(*position)
+    except (OSError, ValueError, KeyError) as error:
+        print(f"Photo {position} did not arrive: {error!r}", flush=True)
+        return []
+    return cut_photo(photo, *position)
 
 
 def open_unfinished(path):
@@ -175,18 +184,40 @@ def open_unfinished(path):
     return connection
 
 
-def add_photos(connection):
-    """Downloads every photo that the file lacks."""
+def list_missing(connection):
+    """Lists the photos that the file lacks."""
     known = set(connection.execute("SELECT x, y FROM tiles WHERE zoom = ?", (PHOTO_ZOOM,)))
     missing = [photo for photo in list_photos() if photo not in known]
     print(f"{len(missing)} photos to download, {len(known)} are there", flush=True)
+    return missing
+
+
+def add_missing(connection, missing):
+    """Downloads these photos. Skips one that does not arrive, but stops when a whole
+    group does not: then the survey's server is down."""
     with concurrent.futures.ThreadPoolExecutor(DOWNLOADS_AT_ONCE) as downloads:
         # Little by little, so that finished tiles don't wait in the memory.
         for first in range(0, len(missing), PHOTOS_BETWEEN_SAVES):
+            arrived = 0
             for tiles in downloads.map(make_tiles, missing[first:first + PHOTOS_BETWEEN_SAVES]):
+                if tiles:
+                    arrived += 1
                 for tile in tiles:
                     add_tile(connection, *tile)
             connection.commit()
+            if arrived == 0:
+                raise OSError("The survey's server sends no photos")
+
+
+def add_photos(connection):
+    """Downloads every photo that the file lacks, in a few rounds."""
+    for _ in range(ROUNDS):
+        missing = list_missing(connection)
+        if not missing:
+            return
+        add_missing(connection, missing)
+    if list_missing(connection):
+        raise OSError("Some photos did not arrive")
 
 
 def join_tiles(connection, zoom, x, y):
@@ -220,15 +251,30 @@ def remove_other_unfinished(folder, year):
             os.remove(os.path.join(folder, name))
 
 
+def is_only_run(folder):
+    """Says whether no other run is at work, and keeps others out from now on."""
+    # The handle stays open on purpose: the lock ends with the program.
+    handle = os.open(folder, os.O_RDONLY)
+    try:
+        fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        return True
+    except BlockingIOError:
+        os.close(handle)
+        return False
+
+
 def make_satellite(data_folder):
     """Makes the file of the newest photos, and puts it in use only at the end."""
     folder = os.path.join(data_folder, FOLDER)
     finished_path = os.path.join(folder, FINISHED_FILE)
+    os.makedirs(folder, exist_ok=True)
+    if not is_only_run(folder):
+        print("Another run downloads the photos already", flush=True)
+        return
     year = newest_year()
     if read_photo_year(finished_path) == year:
         print(f"The photos of {year} are in use already", flush=True)
         return
-    os.makedirs(folder, exist_ok=True)
     remove_other_unfinished(folder, year)
     unfinished_path = os.path.join(folder, f"{year}.unfinished")
     with contextlib.closing(open_unfinished(unfinished_path)) as connection:
