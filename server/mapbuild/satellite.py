@@ -50,8 +50,6 @@ TILE_QUALITY = 60
 # The server is public, and slow on some days. So this stays gentle.
 DOWNLOADS_AT_ONCE = 4
 PHOTOS_BETWEEN_SAVES = 40
-# How often to go through the photos that did not arrive.
-ROUNDS = 3
 MINUTES_OF_REST = 15
 # What can go wrong with an answer. A picture that Pillow can't read is an OSError too.
 ANSWER_ERRORS = (OSError, ValueError, KeyError)
@@ -233,14 +231,15 @@ def add_missing(connection, missing):
 
 
 def add_photos(connection):
-    """Downloads every photo that the file lacks, in a few rounds."""
-    for _ in range(ROUNDS):
-        missing = list_missing(connection)
-        if not missing:
-            return
+    """Downloads every photo that the file lacks. Asks again for those that did not
+    arrive, and rests first when none of them did."""
+    missing = list_missing(connection)
+    while missing:
         add_missing(connection, missing)
-    if list_missing(connection):
-        raise OSError("Some photos did not arrive")
+        still_missing = list_missing(connection)
+        if len(still_missing) == len(missing):
+            rest()
+        missing = still_missing
 
 
 def join_tiles(connection, zoom, x, y):

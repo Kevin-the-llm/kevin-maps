@@ -111,7 +111,8 @@ class SatelliteTest(unittest.TestCase):
         steps = mock.patch.multiple(
             satellite, list_photos=lambda: photos, DOWNLOADS_AT_ONCE=1,
             download_photo=mock.Mock(side_effect=answers))
-        with steps, contextlib.redirect_stdout(io.StringIO()):
+        with (steps, mock.patch.object(satellite.time, "sleep"),
+              contextlib.redirect_stdout(io.StringIO())):
             satellite.add_photos(connection)
             self.assertEqual(satellite.list_missing(connection), [])
 
@@ -123,18 +124,19 @@ class SatelliteTest(unittest.TestCase):
             self.assertEqual(satellite.newest_year(), 2023)
         self.assertEqual(sleep.call_count, 2)
 
-    def test_rests_when_a_full_group_does_not_arrive(self):
-        connection = satellite.open_unfinished(os.path.join(self.data, "photos"))
-        self.addCleanup(connection.close)
+    def test_rests_as_long_as_no_photo_arrives(self):
         photo = Image.new("RGB", (satellite.PHOTO_PIXELS, satellite.PHOTO_PIXELS))
-        steps = mock.patch.multiple(
-            satellite, list_photos=lambda: [(3932, 6100)], PHOTOS_BETWEEN_SAVES=1,
-            download_photo=mock.Mock(side_effect=[OSError("504")] * 5 + [photo]))
-        with (steps, mock.patch.object(satellite.time, "sleep") as sleep,
-              contextlib.redirect_stdout(io.StringIO())):
-            satellite.add_photos(connection)
-        # More often than there are rounds.
-        self.assertEqual(sleep.call_count, 5)
+        # The photo fills its group, or is the last one of a bigger group.
+        for group_size in (1, 40):
+            connection = satellite.open_unfinished(os.path.join(self.data, f"photos-{group_size}"))
+            self.addCleanup(connection.close)
+            steps = mock.patch.multiple(
+                satellite, list_photos=lambda: [(3932, 6100)], PHOTOS_BETWEEN_SAVES=group_size,
+                download_photo=mock.Mock(side_effect=[OSError("504")] * 5 + [photo]))
+            with (steps, mock.patch.object(satellite.time, "sleep") as sleep,
+                  contextlib.redirect_stdout(io.StringIO())):
+                satellite.add_photos(connection)
+            self.assertEqual(sleep.call_count, 5)
 
     def test_two_runs_never_work_at_once(self):
         self.assertTrue(satellite.is_only_run(self.data))
