@@ -129,11 +129,12 @@ class SatelliteTest(unittest.TestCase):
         photo = Image.new("RGB", (satellite.PHOTO_PIXELS, satellite.PHOTO_PIXELS))
         steps = mock.patch.multiple(
             satellite, list_photos=lambda: [(3932, 6100)], PHOTOS_BETWEEN_SAVES=1,
-            download_photo=mock.Mock(side_effect=[OSError("504"), photo]))
+            download_photo=mock.Mock(side_effect=[OSError("504")] * 5 + [photo]))
         with (steps, mock.patch.object(satellite.time, "sleep") as sleep,
               contextlib.redirect_stdout(io.StringIO())):
             satellite.add_photos(connection)
-        sleep.assert_called_once()
+        # More often than there are rounds.
+        self.assertEqual(sleep.call_count, 5)
 
     def test_two_runs_never_work_at_once(self):
         self.assertTrue(satellite.is_only_run(self.data))

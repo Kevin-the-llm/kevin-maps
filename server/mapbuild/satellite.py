@@ -207,22 +207,29 @@ def list_missing(connection):
     return missing
 
 
+def add_group(connection, downloads, group):
+    """Downloads and saves a few photos. Returns how many arrived."""
+    arrived = 0
+    for tiles in downloads.map(make_tiles, group):
+        if tiles:
+            arrived += 1
+        for tile in tiles:
+            add_tile(connection, *tile)
+    connection.commit()
+    return arrived
+
+
 def add_missing(connection, missing):
-    """Downloads these photos. Skips one that does not arrive, and rests when a full
-    group does not: then the survey's server is down."""
+    """Downloads these photos. Skips one that does not arrive. When a full group does
+    not, the survey's server is down: then it rests, and asks for the same group again."""
     with concurrent.futures.ThreadPoolExecutor(DOWNLOADS_AT_ONCE) as downloads:
         # Little by little, so that finished tiles don't wait in the memory.
         for first in range(0, len(missing), PHOTOS_BETWEEN_SAVES):
             group = missing[first:first + PHOTOS_BETWEEN_SAVES]
-            arrived = 0
-            for tiles in downloads.map(make_tiles, group):
-                if tiles:
-                    arrived += 1
-                for tile in tiles:
-                    add_tile(connection, *tile)
-            connection.commit()
-            if arrived == 0 and len(group) == PHOTOS_BETWEEN_SAVES:
+            arrived = add_group(connection, downloads, group)
+            while arrived == 0 and len(group) == PHOTOS_BETWEEN_SAVES:
                 rest()
+                arrived = add_group(connection, downloads, group)
 
 
 def add_photos(connection):
