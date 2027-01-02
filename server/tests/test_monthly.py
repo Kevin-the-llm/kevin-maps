@@ -72,6 +72,16 @@ class MonthlyTest(FoldersTest):
         self.make(DECEMBER)
         self.assertEqual(folders.map_in_use(self.data), "2026-12-01")
 
+    def test_the_map_download_tries_again_after_a_break(self):
+        broken = mock.Mock(returncode=1)
+        whole = mock.Mock(returncode=0)
+        with (mock.patch.object(monthly.subprocess, "run", side_effect=[broken, broken, whole]) as run,
+              mock.patch.object(monthly.time, "sleep") as sleep,
+              contextlib.redirect_stdout(io.StringIO())):
+            monthly.cut_region("https://example.com/planet.pmtiles", "cutout.pmtiles")
+        self.assertEqual(run.call_count, 3)
+        self.assertEqual([call.args[0] for call in sleep.call_args_list], [60, 300])
+
     def test_roads_that_arrive_broken_are_refused(self):
         path = os.path.join(self.data, "iowa.osm.pbf")
         good_checksum = hashlib.md5(b"roads").hexdigest()

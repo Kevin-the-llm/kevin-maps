@@ -47,7 +47,9 @@ class SatelliteTest(unittest.TestCase):
 
         steps = mock.patch.multiple(
             satellite, ask=answer, list_photos=lambda: photos, PHOTOS_BETWEEN_SAVES=1, DOWNLOADS_AT_ONCE=1)
-        with steps, contextlib.redirect_stdout(io.StringIO()):
+        # A lock ends with its program, and the runs of this test share one.
+        alone = mock.patch.object(satellite, "is_only_run", return_value=True)
+        with steps, alone, contextlib.redirect_stdout(io.StringIO()):
             satellite.make_satellite(self.data)
         return asked
 
@@ -99,6 +101,23 @@ class SatelliteTest(unittest.TestCase):
         self.assertFalse(os.path.exists(self.file))
         self.assertEqual(len(self.make(photos)), 1)
         self.assertEqual(os.listdir(os.path.dirname(self.file)), ["satellite.sqlite"])
+
+    def test_one_photo_that_does_not_arrive_is_no_problem(self):
+        connection = satellite.open_unfinished(os.path.join(self.data, "photos"))
+        self.addCleanup(connection.close)
+        photos = [(3932, 6100), (3933, 6100), (3934, 6100)]
+        photo = Image.new("RGB", (satellite.PHOTO_PIXELS, satellite.PHOTO_PIXELS))
+        answers = [photo, OSError("Too slow"), photo, OSError("Too slow"), photo]
+        steps = mock.patch.multiple(
+            satellite, list_photos=lambda: photos, DOWNLOADS_AT_ONCE=1,
+            download_photo=mock.Mock(side_effect=answers))
+        with steps, contextlib.redirect_stdout(io.StringIO()):
+            satellite.add_photos(connection)
+            self.assertEqual(satellite.list_missing(connection), [])
+
+    def test_two_runs_never_work_at_once(self):
+        self.assertTrue(satellite.is_only_run(self.data))
+        self.assertFalse(satellite.is_only_run(self.data))
 
     def test_tries_again_when_the_survey_answers_with_an_error(self):
         photo = io.BytesIO()
