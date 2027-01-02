@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.39.0](https://github.com/Kevin-the-llm/kevin-maps/compare/v0.38.0...v0.39.0) (2027-01-02)
+
+
+### Features
+
+* show photos of Iowa from above ([#97](https://github.com/Kevin-the-llm/kevin-maps/issues/97)) ([d0be87b](https://github.com/Kevin-the-llm/kevin-maps/commit/d0be87b56115c416c2a7a535b641d79b08d58006))
+
 ## [0.38.0](https://github.com/Kevin-the-llm/kevin-maps/compare/v0.37.0...v0.38.0) (2027-01-01)
 
 
