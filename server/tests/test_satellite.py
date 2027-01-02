@@ -107,7 +107,7 @@ class SatelliteTest(unittest.TestCase):
         self.addCleanup(connection.close)
         photos = [(3932, 6100), (3933, 6100), (3934, 6100)]
         photo = Image.new("RGB", (satellite.PHOTO_PIXELS, satellite.PHOTO_PIXELS))
-        answers = [photo, OSError("Too slow"), photo, photo]
+        answers = [photo, OSError("Too slow"), photo, OSError("Too slow"), photo]
         steps = mock.patch.multiple(
             satellite, list_photos=lambda: photos, DOWNLOADS_AT_ONCE=1,
             download_photo=mock.Mock(side_effect=answers))
