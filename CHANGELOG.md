@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.39.2](https://github.com/Kevin-the-llm/kevin-maps/compare/v0.39.1...v0.39.2) (2027-01-02)
+
+
+### Bug Fixes
+
+* wait for the photos from above while their server is down ([#102](https://github.com/Kevin-the-llm/kevin-maps/issues/102)) ([8aa5f6e](https://github.com/Kevin-the-llm/kevin-maps/commit/8aa5f6ecdf0df71246f913507d27734f4afee68b))
+
 ## [0.39.1](https://github.com/Kevin-the-llm/kevin-maps/compare/v0.39.0...v0.39.1) (2027-01-02)
 
 
