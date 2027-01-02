@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.39.1](https://github.com/Kevin-the-llm/kevin-maps/compare/v0.39.0...v0.39.1) (2027-01-02)
+
+
+### Bug Fixes
+
+* finish the map and photo downloads when a connection breaks ([#100](https://github.com/Kevin-the-llm/kevin-maps/issues/100)) ([be8da82](https://github.com/Kevin-the-llm/kevin-maps/commit/be8da82a1d8b74499d1bdc3a1a0d71cac90571e2))
+
 ## [0.39.0](https://github.com/Kevin-the-llm/kevin-maps/compare/v0.38.0...v0.39.0) (2027-01-02)
 
 
