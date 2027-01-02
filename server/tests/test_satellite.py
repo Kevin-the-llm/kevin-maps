@@ -39,7 +39,7 @@ class SatelliteTest(unittest.TestCase):
             if path == "query":
                 return read(json.dumps({"features": [{"attributes": {"Year": year}}]}))
             if trouble and len(asked) == trouble:
-                raise OSError("The connection broke")
+                raise SystemExit("Somebody stopped the job")
             asked.append(question["bbox"])
             photo = io.BytesIO()
             Image.new("RGB", (satellite.PHOTO_PIXELS, satellite.PHOTO_PIXELS), "gray").save(photo, "JPEG")
@@ -87,7 +87,7 @@ class SatelliteTest(unittest.TestCase):
 
     def test_a_new_year_removes_what_was_unfinished(self):
         photos = [(3932, 6100), (3933, 6100)]
-        with self.assertRaises(OSError):
+        with self.assertRaises(SystemExit):
             self.make(photos, trouble=1)
         folder = os.path.dirname(self.file)
         self.assertIn("2023.unfinished", os.listdir(folder))
@@ -96,7 +96,7 @@ class SatelliteTest(unittest.TestCase):
 
     def test_the_next_run_goes_on_where_the_last_one_stopped(self):
         photos = [(3932, 6100), (3933, 6100), (3934, 6100)]
-        with self.assertRaises(OSError):
+        with self.assertRaises(SystemExit):
             self.make(photos, trouble=2)
         self.assertFalse(os.path.exists(self.file))
         self.assertEqual(len(self.make(photos)), 1)
@@ -114,6 +114,26 @@ class SatelliteTest(unittest.TestCase):
         with steps, contextlib.redirect_stdout(io.StringIO()):
             satellite.add_photos(connection)
             self.assertEqual(satellite.list_missing(connection), [])
+
+    def test_waits_while_the_survey_is_down(self):
+        down = OSError("504")
+        with (mock.patch.object(satellite, "ask", side_effect=[down, down, 2023]),
+              mock.patch.object(satellite.time, "sleep") as sleep,
+              contextlib.redirect_stdout(io.StringIO())):
+            self.assertEqual(satellite.newest_year(), 2023)
+        self.assertEqual(sleep.call_count, 2)
+
+    def test_rests_when_a_full_group_does_not_arrive(self):
+        connection = satellite.open_unfinished(os.path.join(self.data, "photos"))
+        self.addCleanup(connection.close)
+        photo = Image.new("RGB", (satellite.PHOTO_PIXELS, satellite.PHOTO_PIXELS))
+        steps = mock.patch.multiple(
+            satellite, list_photos=lambda: [(3932, 6100)], PHOTOS_BETWEEN_SAVES=1,
+            download_photo=mock.Mock(side_effect=[OSError("504"), photo]))
+        with (steps, mock.patch.object(satellite.time, "sleep") as sleep,
+              contextlib.redirect_stdout(io.StringIO())):
+            satellite.add_photos(connection)
+        sleep.assert_called_once()
 
     def test_two_runs_never_work_at_once(self):
         self.assertTrue(satellite.is_only_run(self.data))

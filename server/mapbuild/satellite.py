@@ -7,6 +7,7 @@ need no login. The state gets new ones every two or three years. So this runs ap
 from the monthly map, and ends at once when it already has the newest.
 
 It takes a day or more. When it stops in the middle, the next run goes on from there.
+While the survey's server is down, it waits. Whoever starts it sets when to give up.
 """
 
 import concurrent.futures
@@ -46,10 +47,14 @@ PHOTO_PIXELS = TILE_PIXELS * 2 ** (BEST_ZOOM - PHOTO_ZOOM)
 # The photo only makes the way here. Its own tiles are smaller.
 DOWNLOAD_QUALITY = 90
 TILE_QUALITY = 60
-DOWNLOADS_AT_ONCE = 8
+# The server is public, and slow on some days. So this stays gentle.
+DOWNLOADS_AT_ONCE = 4
 PHOTOS_BETWEEN_SAVES = 40
 # How often to go through the photos that did not arrive.
 ROUNDS = 3
+MINUTES_OF_REST = 15
+# What can go wrong with an answer. A picture that Pillow can't read is an OSError too.
+ANSWER_ERRORS = (OSError, ValueError, KeyError)
 # Half of the world's width in the map's own meters.
 HALF_WORLD = math.pi * 6378137
 
@@ -104,8 +109,7 @@ def ask(path, question, read):
         try:
             with download.open_url(url) as response:
                 return read(response.read())
-        # A picture that Pillow can't read is an OSError too.
-        except (OSError, ValueError, KeyError):
+        except ANSWER_ERRORS:
             if tries_left == 0:
                 raise
             time.sleep(download.SECONDS_BETWEEN_TRIES)
@@ -117,12 +121,23 @@ def read_newest_year(content):
     return max(int(feature["attributes"]["Year"]) for feature in json.loads(content)["features"])
 
 
+def rest():
+    """Waits until the survey's server had some time to recover."""
+    print(f"The survey's server is down. Waiting {MINUTES_OF_REST} minutes", flush=True)
+    time.sleep(MINUTES_OF_REST * 60)
+
+
 def newest_year():
     """Returns the year of the newest photos of Iowa."""
     question = {
         "where": "State='IA'", "returnDistinctValues": "true", "outFields": "Year",
         "returnGeometry": "false", "f": "json"}
-    return ask("query", question, read_newest_year)
+    while True:
+        try:
+            return ask("query", question, read_newest_year)
+        except ANSWER_ERRORS as error:
+            print(f"The newest year did not arrive: {error!r}", flush=True)
+            rest()
 
 
 def read_photo(content):
@@ -169,7 +184,7 @@ def make_tiles(position):
     arrive, so that one slow photo doesn't end a run of a day."""
     try:
         photo = download_photo(*position)
-    except (OSError, ValueError, KeyError) as error:
+    except ANSWER_ERRORS as error:
         print(f"Photo {position} did not arrive: {error!r}", flush=True)
         return []
     return cut_photo(photo, *position)
@@ -193,7 +208,7 @@ def list_missing(connection):
 
 
 def add_missing(connection, missing):
-    """Downloads these photos. Skips one that does not arrive, but stops when a full
+    """Downloads these photos. Skips one that does not arrive, and rests when a full
     group does not: then the survey's server is down."""
     with concurrent.futures.ThreadPoolExecutor(DOWNLOADS_AT_ONCE) as downloads:
         # Little by little, so that finished tiles don't wait in the memory.
@@ -207,7 +222,7 @@ def add_missing(connection, missing):
                     add_tile(connection, *tile)
             connection.commit()
             if arrived == 0 and len(group) == PHOTOS_BETWEEN_SAVES:
-                raise OSError("The survey's server sends no photos")
+                rest()
 
 
 def add_photos(connection):
